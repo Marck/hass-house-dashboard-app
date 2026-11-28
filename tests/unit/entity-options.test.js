@@ -109,3 +109,39 @@ test('a person with a picture gets it from the backend; without one, or with an 
   assert.equal((html.match(/\/api\/ha\/avatar\//g) || []).length, 1, 'only for a valid id with a picture');
   assert.ok(!html.includes('<script>'));
 });
+
+test('people: the household chooses who the home screen shows; kept through export and import', async () => {
+  const { edit: e, normalizeConfig: norm, serializeConfig: ser, personHidden } = await import('../../app/frontend/js/config.js');
+  const { d, cfg } = setup();
+  const [first, second] = d.people.map((p) => p.id);
+  assert.ok(first && second, 'the fixture has people');
+  assert.ok(e.togglePerson(cfg, first));
+  assert.ok(personHidden(cfg, first) && !personHidden(cfg, second));
+  assert.deepEqual(norm(JSON.parse(ser(cfg)), d).people, { hidden: [first] });
+  assert.deepEqual(norm({ ...JSON.parse(ser(cfg)), people: { hidden: ['Bad Id', 7, first, first] } }, d).people, { hidden: [first] }, 'valid ids only, once');
+  assert.deepEqual(norm({ ...JSON.parse(ser(cfg)), people: 'x' }, d).people, { hidden: [] });
+  const many = Array.from({ length: 150 }, (_, i) => `person.p${i}`);
+  assert.equal(norm({ ...JSON.parse(ser(cfg)), people: { hidden: many } }, d).people.hidden.length, 100, 'capped');
+  assert.ok(!e.togglePerson(cfg, 'Bad Id'));
+  e.togglePerson(cfg, first);
+  assert.ok(!personHidden(cfg, first), 'shown again');
+});
+
+test('a hidden person is not on the home screen; the settings list every person with a switch, in every layout and language', () => {
+  const { d } = setup();
+  const [first, second] = d.people.map((p) => p.id);
+  for (const lang of ['en', 'nl']) {
+    for (const layout of LAYOUTS) {
+      const tweak = (cfg) => edit.togglePerson(cfg, first);
+      const home = render({ lang, tweak, state: { layout } });
+      const strip = home.slice(home.indexOf('<ul class="people"'), home.indexOf('</ul>', home.indexOf('<ul class="people"')));
+      assert.equal((strip.match(/class="person"/g) || []).length, d.people.length - 1, `${lang} ${layout}`);
+      const settings = render({ lang, tweak, state: { layout, settings: true, me: { signedIn: true, kind: 'person' } } });
+      assert.match(settings, new RegExp(`aria-checked="false"[^>]*data-action="person-toggle" data-arg="${first}"`), 'hidden person: switch off');
+      assert.match(settings, new RegExp(`aria-checked="true"[^>]*data-action="person-toggle" data-arg="${second}"`), 'shown person: switch on');
+      const device = render({ lang, tweak, state: { layout, settings: true, me: { signedIn: true, kind: 'device' } } });
+      assert.ok(!device.includes('data-action="person-toggle"'), 'a paired device cannot change who is shown');
+      assert.ok(!/\[[a-z]+\.[a-zA-Z.]+\]/.test(settings), `missing translation ${lang} ${layout}`);
+    }
+  }
+});

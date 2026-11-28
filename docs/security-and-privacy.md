@@ -69,11 +69,11 @@ The dashboard shows who is home, by zone (home, away or a zone's name), and a pe
 
 - Both reach only signed-in people and paired devices. A paired device is a household tablet by design; removing it under Settings refuses its next request at once, including a picture.
 - The browser never gets coordinates, the picture's address or an account id: people, trackers and zones send their name only, and a picture is served by the backend from Home Assistant's own address (`/local/` and `/api/image/serve/` paths, PNG, JPEG, WebP or GIF up to 1 MB).
-- A picture response is `private`, so no shared proxy keeps it; a browser keeps it for up to 10 minutes. A removed device can therefore still show a picture it already loaded for those minutes (follow-up in the plan).
+- A picture response is `private, no-cache` with an ETag: no shared proxy keeps it, and the browser asks again on every use (a 304 when unchanged). Each ask passes the sign-in check, so a removed device stops showing a picture at once (tested).
 - Pictures and presence are never logged and are not part of a configuration export or the diagnostics. Screenshots of a live dashboard show the household: keep them out of the repository, issues and pull requests (use the demo).
-- Presence is derived from Home Assistant's own zones, and the dashboard shows every person Home Assistant has, to anyone who can open it. There is no per-person setting yet (follow-up in the plan).
+- Presence is derived from Home Assistant's own zones. The household chooses who the home screen shows (Settings, People; only a signed-in person can change it, a paired device cannot); a hidden person is left out of the home screen, though their state still reaches signed-in browsers.
 
-The live-state filter is still partly a denylist: people, trackers and zones are on an allowlist, other domains drop known credential, network and location attributes. Turning the rest into an allowlist is a follow-up in the plan.
+The live-state filter is an allowlist for every domain (`ALLOWED_ATTR` in `app/backend/ha.js`): a state carries only the attributes the dashboard reads, so a new attribute in Home Assistant never reaches the browser by accident. A test fails when the frontend starts reading an attribute that is not listed. Checked on the real instance on 2026-11-29: 1097 states, no address, no picture address.
 
 ## Demo isolation
 

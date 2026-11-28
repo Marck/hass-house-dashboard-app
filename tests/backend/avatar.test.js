@@ -43,7 +43,9 @@ test('createAvatars: fetched from Home Assistant with the token, raster images u
   let answer = {};
   const { calls, fetchImpl } = fakeFetch(() => answer);
   const avatars = createAvatars({ base: 'http://ha-backend.example.invalid:8123/', token: () => 'tok', fetchImpl, now: () => now });
-  assert.deepEqual(await avatars.get('/local/a.png'), { type: 'image/png', body: PNG });
+  const first = await avatars.get('/local/a.png');
+  assert.deepEqual([first.type, first.body], ['image/png', PNG]);
+  assert.match(first.etag, /^"[A-Za-z0-9_-]{27}"$/, 'a strong ETag from the image itself');
   assert.deepEqual(calls[0], { url: 'http://ha-backend.example.invalid:8123/local/a.png', auth: 'Bearer tok', redirect: 'error' });
   await avatars.get('/local/a.png');
   assert.equal(calls.length, 1, 'cached');
@@ -86,21 +88,25 @@ test('/api/ha/avatar: the picture from Home Assistant, 404 without one, 401 sign
   const server = createServer(createHandler({ mode: 'live', root: dir, ha, avatars, auth, log: quiet }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   ha.start();
-  const get = (path) => new Promise((done) => request({ host: '127.0.0.1', port: server.address().port, path }, (res) => {
+  const get = (path, headers = {}) => new Promise((done) => request({ host: '127.0.0.1', port: server.address().port, path, headers }, (res) => {
     const chunks = [];
     res.on('data', (c) => chunks.push(c));
-    res.on('end', () => done({ status: res.statusCode, type: res.headers['content-type'], cache: res.headers['cache-control'], body: Buffer.concat(chunks) }));
+    res.on('end', () => done({ status: res.statusCode, type: res.headers['content-type'], cache: res.headers['cache-control'], etag: res.headers.etag, body: Buffer.concat(chunks) }));
   }).end());
   try {
     for (let i = 0; i < 200 && !ha.states(); i += 1) await new Promise((r) => setTimeout(r, 10));
     const one = await get('/api/ha/avatar/person.one');
-    assert.deepEqual([one.status, one.type, one.cache], [200, 'image/png', 'private, max-age=600']);
+    assert.deepEqual([one.status, one.type, one.cache], [200, 'image/png', 'private, no-cache'], 'revalidated on every use, never kept by a shared cache');
+    const again = await get('/api/ha/avatar/person.one', { 'If-None-Match': one.etag });
+    assert.deepEqual([again.status, again.body.length, again.etag], [304, 0, one.etag], 'unchanged: 304 without the image');
+    assert.equal((await get('/api/ha/avatar/person.one', { 'If-None-Match': '"other"' })).status, 200);
     assert.ok(one.body.equals(PNG));
     assert.deepEqual(seen, [{ url: '/local/images/one.png', host: new URL(own.url).host, auth: `Bearer ${TOKEN}` }], 'fetched from Home Assistant itself, with the token');
     for (const id of ['person.two', 'person.three', 'person.nobody', 'light.lamp_one', '..%2Fapi%2Fstates']) assert.equal((await get(`/api/ha/avatar/${id}`)).status, 404, id);
     assert.equal(seen.length, 1, 'nothing else was fetched');
     signedIn = false;
     assert.equal((await get('/api/ha/avatar/person.one')).status, 401);
+    assert.equal((await get('/api/ha/avatar/person.one', { 'If-None-Match': one.etag })).status, 401, 'a removed device cannot revalidate its cached copy');
   } finally {
     ha.stop();
     server.close();

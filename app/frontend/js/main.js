@@ -598,6 +598,9 @@ const actions = {
     if (on && !confirmed(`ro:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'readOnly', !on)) commit();
   },
+  'person-toggle'(id) {
+    if (edit.togglePerson(cfg, id)) commit();
+  },
   'entity-ignore'(entityId) {
     if (edit.setEntityOption(cfg, entityId, 'ignoreOffline', !entityOption(cfg, entityId, 'ignoreOffline'))) commit();
   },

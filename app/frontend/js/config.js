@@ -66,8 +66,13 @@ export function defaultConfig(d) {
     net: { unifi: true, zigbee: true },
     music: defaultMusic(d),
     entities: {},
+    people: { hidden: [] },
   };
 }
+
+const PEOPLE_MAX = 100;
+/** True when the household chose not to show this person (settings, People). */
+export const personHidden = (cfg, id) => Boolean(cfg.people && cfg.people.hidden.includes(id));
 
 /** Per-entity options, set in a room's settings but kept with the entity, so they hold in every room that shows it. */
 export const ENTITY_OPTIONS = ['readOnly', 'ignoreOffline'];
@@ -178,7 +183,8 @@ export function normalizeConfig(raw, d) {
     };
   }
 
-  return { version: CONFIG_VERSION, floors, rooms, cards, ev, energy, net, music, entities: normalizeEntities(raw.entities) };
+  const people = { hidden: ids(raw.people && raw.people.hidden).slice(0, PEOPLE_MAX) };
+  return { version: CONFIG_VERSION, floors, rooms, cards, ev, energy, net, music, entities: normalizeEntities(raw.entities), people };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -305,6 +311,14 @@ export const edit = {
     const room = cfg.rooms[roomId];
     if (!room || !room.include.includes(entityId)) return false;
     room.include.splice(room.include.indexOf(entityId), 1);
+    return true;
+  },
+  /** Show or hide a person on the home screen. */
+  togglePerson(cfg, id) {
+    if (!isId(id)) return false;
+    if (!cfg.people) cfg.people = { hidden: [] };
+    if (!cfg.people.hidden.includes(id) && cfg.people.hidden.length >= PEOPLE_MAX) return false;
+    toggleIn(cfg.people.hidden, id);
     return true;
   },
   /** Switch a per-entity option (ENTITY_OPTIONS) on or off. */

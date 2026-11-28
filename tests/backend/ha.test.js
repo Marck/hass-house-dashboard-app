@@ -16,7 +16,7 @@ const createHa = (options) => {
 };
 import { createHandler, settings } from '../../app/backend/app.js';
 import { startFakeHa, TOKEN, DATA } from './fake-ha.js';
-import { cleanState, isAddress } from '../../app/backend/ha.js';
+import { cleanState, isAddress, allowedAttributes } from '../../app/backend/ha.js';
 
 // Backoff and timeouts run 100 times faster here.
 const fast = {
@@ -177,7 +177,7 @@ test('live states: loaded, kept current, and never with a credential or who did 
   await until(() => changes.some((c) => c.remove && c.remove.length));
   const last = changes.filter((c) => !c.reset);
   const set = Object.assign({}, ...last.map((c) => c.set));
-  assert.deepEqual(set['light.lamp_one'], { s: 'off', a: { brightness: 0 }, lc: 3 });
+  assert.deepEqual(set['light.lamp_one'], { s: 'off', a: {}, lc: 3 }, 'brightness is not on the allowlist (the dashboard does not read it)');
   assert.deepEqual(set['sensor.new_one'], { s: '21', a: {}, lc: 4 });
   assert.ok(last.some((c) => c.remove.includes('camera.door_one')));
   assert.ok(!ha.states()['camera.door_one']);
@@ -198,8 +198,8 @@ test('after a reconnect the browser gets every state again', async () => {
   ha.stop();
 });
 
-test('cleanState keeps ordinary attributes and drops anything that looks like a credential', () => {
-  const st = cleanState({ s: 'playing', a: { volume_level: 0.4, entity_picture: '/x?token=y', entity_picture_local: '/p?token=y', api_token: 'z', Password: 'p' }, c: 'ctx', lu: 9 });
+test('cleanState keeps the allowed attributes and drops anything that looks like a credential', () => {
+  const st = cleanState({ s: 'playing', a: { volume_level: 0.4, entity_picture: '/x?token=y', entity_picture_local: '/p?token=y', api_token: 'z', Password: 'p' }, c: 'ctx', lu: 9 }, 'media_player.x');
   assert.deepEqual(st, { s: 'playing', a: { volume_level: 0.4 }, lc: 9 });
 });
 
@@ -219,21 +219,45 @@ test('cleanState drops network identifiers and coordinates, and states that are 
     s: 'home',
     a: { friendly_name: 'Phone', source_type: 'router', ip: IP4, mac: MAC, host_name: 'h', oui: 'o', ap_mac: MAC, essid: 'w', note: 'n', latitude: 1, longitude: 2, altitude: 3, gps_accuracy: 4, vertical_accuracy: 5, in_zones: ['zone.home'] },
     lc: 1,
-  });
-  assert.deepEqual(tracker.a, { friendly_name: 'Phone', source_type: 'router' });
-  assert.deepEqual(cleanState({ s: 'heat', a: { temperature: 20, MAC_Address: 'x', uplink: MAC, gateway: IP6 } }).a, { temperature: 20 });
+  }, 'device_tracker.phone');
+  assert.deepEqual(tracker.a, { friendly_name: 'Phone' });
+  assert.deepEqual(cleanState({ s: 'heat', a: { temperature: 20, MAC_Address: 'x', uplink: MAC, gateway: IP6 } }, 'climate.x').a, { temperature: 20 });
+  assert.deepEqual(cleanState({ s: 'on', a: { friendly_name: MAC } }, 'switch.x').a, {}, 'an allowed attribute whose value is an address is still dropped');
   for (const s of [MAC, IP4, IP6]) assert.equal(cleanState({ s, a: {} }), null);
-  assert.deepEqual(cleanState({ s: 'x', a: { message: 'm', location: 'street 1' } }).a, { message: 'm' }, 'a calendar event loses its location');
+  assert.deepEqual(cleanState({ s: 'x', a: { message: 'm', location: 'street 1' } }, 'calendar.x').a, {}, 'a calendar event sends neither its text nor its location');
 });
 
 test('people, trackers and zones keep their name only; location and Wi-Fi name sensors are not sent', () => {
   const person = cleanState({ s: 'Work', a: { friendly_name: 'P', user_id: 'u', id: 'i', source: 'device_tracker.t', device_trackers: ['device_tracker.t'], editable: true, latitude: 1, longitude: 2, entity_picture: '/p' } }, 'person.p');
   assert.deepEqual(person, { s: 'Work', a: { friendly_name: 'P' }, lc: null });
-  assert.deepEqual(cleanState({ s: 'home', a: { friendly_name: 'T', source_type: 'gps', battery_level: 50, course: 1 } }, 'device_tracker.t').a, { friendly_name: 'T', source_type: 'gps' });
-  assert.deepEqual(cleanState({ s: '1', a: { friendly_name: 'Home', icon: 'mdi:home', radius: 100, persons: ['person.p'], latitude: 1 } }, 'zone.home').a, { friendly_name: 'Home', icon: 'mdi:home' });
+  assert.deepEqual(cleanState({ s: 'home', a: { friendly_name: 'T', source_type: 'gps', battery_level: 50, course: 1 } }, 'device_tracker.t').a, { friendly_name: 'T' });
+  assert.deepEqual(cleanState({ s: '1', a: { friendly_name: 'Home', icon: 'mdi:home', radius: 100, persons: ['person.p'], latitude: 1 } }, 'zone.home').a, { friendly_name: 'Home' });
   assert.equal(cleanState({ s: 'Street 1, Town', a: { Location: [1, 2], Thoroughfare: 't' } }, 'sensor.renamed'), null, 'geocoded, by its attributes');
   for (const id of ['sensor.phone_geocoded_location', 'sensor.phone_ssid', 'sensor.phone_bssid']) assert.equal(cleanState({ s: 'x', a: {} }, id), null, id);
   assert.ok(cleanState({ s: '-60', a: {} }, 'sensor.meter_wifi_strength'), 'a signal strength is not a network name');
+});
+
+test('the filter is an allowlist: an unknown attribute is dropped in every domain', () => {
+  const domains = ['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'device_tracker', 'zone', 'camera', 'calendar', 'weather', 'update', 'some_new_domain'];
+  for (const domain of domains) {
+    const allowed = allowedAttributes(domain);
+    const raw = { brand_new_attribute: 'x', entity_picture: '/p', friendly_name: 'Name' };
+    for (const key of allowed) raw[key] ??= 1;
+    const st = cleanState({ s: 'on', a: raw }, `${domain}.one`);
+    assert.ok(!('brand_new_attribute' in st.a) && !('entity_picture' in st.a), domain);
+    assert.deepEqual(Object.keys(st.a).sort(), [...allowed].sort(), `${domain} sends exactly its allowlist`);
+  }
+});
+
+test('the allowlist covers every attribute the frontend reads from a state', async () => {
+  const { readFileSync } = await import('node:fs');
+  const files = ['live.js', 'energy-live.js'].map((f) => readFileSync(new URL(`../../app/frontend/js/${f}`, import.meta.url), 'utf8'));
+  // Attributes the live code reads as a.<name> or .a.<name> on a state; registry and energy snapshot fields are not states.
+  const NOT_STATE = new Set(['floor', 'id', 'name', 'level', 'kwh']);
+  const read = new Set(files.flatMap((src) => [...src.matchAll(/(?:\.a|\ba|attributes)\??\.([a-z_]+)/g)].map((m) => m[1])).filter((k) => !NOT_STATE.has(k)));
+  assert.ok(read.size >= 15 && read.has('hvac_action') && read.has('volume_level'), 'the scan found the attributes it should');
+  const allowed = new Set(['climate', 'media_player', 'light', 'person'].flatMap((d) => allowedAttributes(d)).concat('picture'));
+  assert.deepEqual([...read].filter((k) => !allowed.has(k)), [], 'add a key to ALLOWED_ATTR in ha.js when the frontend starts reading it');
 });
 
 test('the stream never sends an address, and a state that becomes one is removed', async () => {
