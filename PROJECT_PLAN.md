@@ -783,7 +783,7 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 
 ### Phase 2 milestone tracker
 
-The preview runs release v0.4.0 (2026-11-26). Work merged after that is not in the preview yet.
+The preview runs release v0.5.0 (2026-11-29). Work merged after that is not in the preview yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -801,7 +801,7 @@ The preview runs release v0.4.0 (2026-11-26). Work merged after that is not in t
 | 9. Music, read-only | No | No | No | No |
 | 10. Commands | No: blocked, needs its own approval | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
-| Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes, once merged | Yes | Partly: the filter run on the real instance; not in the preview yet | Not tested |
+| Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
 | Security review (7.4) | No: after step 10, gate before production | | | |
