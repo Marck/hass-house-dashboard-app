@@ -823,6 +823,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
 | Phase 3 | Cluster/container/Helm work beyond the preview | No |
 | Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | No |
+| Preview releases | Merge and release to the preview without a go per release | Yes, standing, 2026-11-29 |
 | Production rollout | Deploy approved cluster changes, after the security review | No |
 
 ### Approval boundaries
@@ -830,7 +831,8 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 - Phase 0 and Phase 1: approved and closed.
 - Phase 2: approved, being built. Read-only only until step 10 is approved.
 - Phase 3: only the preview is approved, read-only. The preview approval is not a production approval.
-- Each of these needs the owner's explicit go, even inside an approved phase: publishing an image, changing the chart or anything in the cluster, turning on commands, giving the cluster a new Home Assistant credential.
+- Standing permission since 2026-11-29: merging pull requests in this repository and releasing them to the preview (version, GitHub release, image, and the image pin in the dashboard's chart), each after the local checks and CI pass.
+- Each of these still needs the owner's explicit go, even inside an approved phase: turning on commands (step 10), production or any other Phase 3 work, other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
 - Merging a pull request in this repository changes neither the image nor the cluster.
 
 ### External review
