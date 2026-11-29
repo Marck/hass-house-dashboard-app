@@ -98,10 +98,11 @@ export const entityOption = (cfg, entityId, key) => Boolean(cfg.entities && cfg.
  * configuration; the demo fills them in.
  */
 function defaultMusic(d) {
-  const all = Object.keys(d.speakers);
+  // Live players say whether they are managed by default (speakers and groups); demo players all are.
+  const all = Object.keys(d.speakers).filter((id) => d.speakers[id].suggested !== false);
   const members = {};
   all.filter((id) => d.speakers[id].kind === 'group').forEach((id) => {
-    members[id] = [...d.speakers[id].members];
+    members[id] = [...(d.speakers[id].members || [])];
   });
   // Tabs by default; the list replaces them when it is switched on. Never both.
   return { multi: true, overview: false, players: all, names: {}, preferred: null, show: [...MUSIC_SHOW], members };

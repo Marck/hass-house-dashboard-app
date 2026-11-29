@@ -740,7 +740,7 @@ export default {
   'music.others': 'Not available for grouping',
   'music.tempGroups': 'Temporary groups',
   'music.groupLead': 'Play the same music on several speakers. The group lasts until you dissolve it.',
-  'music.groupNone': 'Fewer than two speakers here can be grouped.',
+  'music.groupNone': 'Fewer than two speakers here can be grouped. Google Cast speakers cannot be grouped from Home Assistant: make a group in the Google Home app and it appears here as a permanent group.',
   'music.groupNote': 'Only speakers that report grouping to Home Assistant can be picked. Permanent groups are never changed.',
   'music.startOn.one': 'Play on {n} speaker',
   'music.startOn.other': 'Play on {n} speakers',
