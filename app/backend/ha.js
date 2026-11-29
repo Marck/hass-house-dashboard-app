@@ -46,7 +46,8 @@ const BASE_ATTR = ['friendly_name', 'device_class', 'unit_of_measurement'];
 const ALLOWED_ATTR = {
   climate: [...BASE_ATTR, 'temperature', 'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'target_temp_low', 'target_temp_high',
     'hvac_modes', 'hvac_action', 'fan_mode'],
-  media_player: [...BASE_ATTR, 'media_title', 'media_artist', 'volume_level', 'supported_features'],
+  // restored: Home Assistant only restored it after a restart; its integration no longer provides it.
+  media_player: [...BASE_ATTR, 'media_title', 'media_artist', 'volume_level', 'supported_features', 'restored'],
   // People, their trackers and zones send their name only: a person's state is
   // the zone they are in (home, not_home or a zone's name), never where in it.
   person: ['friendly_name'],
@@ -131,6 +132,9 @@ export function haSettings(env) {
 /** What the browser gets: the fields the dashboard uses, nothing else. */
 export function shapeRegistry({ floors = [], areas = [], devices = [], entities = [] }) {
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id || null]));
+  // A permanent speaker group is its own media player; Home Assistant's cast
+  // integration says so only through the device's model (2026.11.1).
+  const groups = new Set(devices.filter((d) => d.model === 'Google Cast Group').map((d) => d.id));
   return {
     floors: floors.map((f) => ({ id: f.floor_id, name: f.name, level: f.level ?? null })),
     areas: areas.map((a) => ({ id: a.area_id, name: a.name, floor: a.floor_id || null })),
@@ -145,6 +149,7 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
         hidden: Boolean(e.hidden_by),
         // config or diagnostic: an integration's settings, not something to show
         category: e.entity_category === 'config' || e.entity_category === 'diagnostic' ? e.entity_category : null,
+        ...(e.entity_id.startsWith('media_player.') && groups.has(e.device_id) ? { group: true } : {}),
       })),
   };
 }

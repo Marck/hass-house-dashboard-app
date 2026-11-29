@@ -81,7 +81,7 @@ export function buildLive(d, registry, states) {
     const st = states[e.id];
     const kind = kindOf(e.id, st && st.a);
     if (!kind || e.hidden || e.category) return;
-    d.ha.entities[e.id] = { kind, area: e.area, name: nameOf(e, st) };
+    d.ha.entities[e.id] = { kind, area: e.area, name: nameOf(e, st), ...(e.group === true ? { group: true } : {}) };
   });
   // Not live yet: no camera event or weather in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.
@@ -143,8 +143,10 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       };
     } else if (e.kind === 'speaker') {
       const bits = Number(a.supported_features) || 0;
+      // Managed by default: speakers and permanent groups, not TVs, boxes, account players or players Home Assistant only restored.
+      const suggested = (e.group === true || a.device_class === 'speaker') && a.restored !== true;
       d.speakers[id] = {
-        kind: 'speaker', nameKey, state: ok ? (PLAYER[st.s] || 'unavailable') : 'unavailable',
+        kind: e.group === true ? 'group' : 'speaker', suggested, nameKey, state: ok ? (PLAYER[st.s] || 'unavailable') : 'unavailable',
         titleKey: a.media_title ? lit(a.media_title) : null, artistKey: a.media_artist ? lit(a.media_artist) : null, art: null,
         volume: Math.round((num(a.volume_level) || 0) * 100),
         features: Object.keys(FEATURE).filter((f) => bits & FEATURE[f]),

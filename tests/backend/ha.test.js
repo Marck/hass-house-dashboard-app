@@ -351,3 +351,14 @@ test('a registry change reloads the registry and sends every state again', async
     await own.close();
   }
 });
+
+test('the registry flags a permanent Cast group, by its device model, and nothing else', () => {
+  const reg = shapeRegistry({
+    devices: [{ id: 'g', model: 'Google Cast Group' }, { id: 's', model: 'Some Speaker' }],
+    entities: [
+      { entity_id: 'media_player.group', device_id: 'g' }, { entity_id: 'media_player.speaker', device_id: 's' },
+      { entity_id: 'sensor.on_group_device', device_id: 'g' },
+    ],
+  });
+  assert.deepEqual(reg.entities.map((e) => [e.id, e.group === true]), [['media_player.group', true], ['media_player.speaker', false], ['sensor.on_group_device', false]]);
+});

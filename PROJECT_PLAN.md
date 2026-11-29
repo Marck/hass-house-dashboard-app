@@ -1,6 +1,6 @@
 # Home Assistant Dashboard: Project Plan
 
-**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 8, release v0.4.0 in the preview); music (step 9) and device commands (step 10) not started. Details in section 11.  
+**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10) not approved. Details in section 11.  
 **Delivery model:** Approval-gated. No implementation phase begins without explicit approval.  
 **Repository visibility:** Public from day one. Treat every committed byte, Git history entry, build log, artifact, issue, screenshot, and test fixture as public.
 
@@ -473,13 +473,14 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 
 ### 6.8 Music with several speakers (step 9)
 
-Not started. Step 9 has its own approval, separate from the Phase 2 approval: given 2026-11-27, read-only; the design goes to the owner before it is built (approval log).
+Step 9 has its own approval, separate from the Phase 2 approval: given 2026-11-27, read-only; design approved and built 2026-11-29. Status in the milestone tracker.
 
-- [ ] Media player discovery and live state for the managed players, with each player's real capabilities.
-- [ ] Group membership chosen by the user; nothing inferred where Home Assistant does not report it.
-- [ ] Permanent versus temporary groups; temporary grouping only where `join` and `unjoin` are reported, verified on the owner's speakers. Google Cast limits stated plainly.
+- [x] Media player discovery and live state for the managed players, with each player's real capabilities.
+- [x] Group membership chosen by the user (the settings already have the picker); nothing inferred: the cast integration does not report members.
+- Design: `docs/phase-2-architecture.md`, step 9.
+- [x] Permanent groups (Cast groups) shown as groups. Temporary grouping left out: checked 2026-11-29, no player here reports `join` or `unjoin`, and Home Assistant's cast integration supports neither. Google Cast limits stated plainly in the screen and the docs.
 - [ ] Independent stop and playback per player, chosen by capability; correct room assignment; unavailable speakers shown as such.
-- [ ] Test single speakers and groups, missing metadata and speakers that disconnect.
+- [x] Test single speakers and groups, missing metadata and speakers that disconnect.
 
 ### 6.9 Sign-in, pairing and setup
 
@@ -776,7 +777,7 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 |---|---|---|
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
-| Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 9 are implemented (1 to 8 and 6b), none is verified on a device; step 9 not started; step 10 not approved |
+| Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
 | Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18. Everything else in Phase 3 is not started and needs its own approval |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23 (`docs/security-and-privacy.md`) |
 | Target-device testing | Not started | Only "the preview opens on the iPad Air 2 after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
@@ -798,7 +799,7 @@ The preview runs release v0.5.0 (2026-11-29). Work merged after that is not in t
 | Registry changes at once | Yes | Yes | Partly: the real instance accepts the subscriptions (no refusal in the log, 2026-11-24) | n/a |
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
-| 9. Music, read-only | No | No | No | No |
+| 9. Music, read-only | Yes, once merged | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); not in the preview yet | Not tested |
 | 10. Commands | No: blocked, needs its own approval | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
@@ -952,6 +953,13 @@ Append an entry whenever meaningful work is completed:
 - Phase: 2. The three follow-ups of the third review round, built; not released.
 - Completed: the live-state filter is an allowlist for every domain; picture responses are revalidated on every use (`no-cache` with an ETag), so a removed device stops showing a picture at once; the household chooses which people the home screen shows.
 - Tests/evidence: an unknown attribute is dropped in every domain; a test fails when the frontend reads an attribute that is not allowed; ETag, 304 and a removed device's 401 even when revalidating; people settings, export round trip and every layout and language. The new filter run on the real instance: 1097 states, no address, no picture address.
+- Blockers: the device checklists and the step 10 approval.
+
+## Progress update: 2026-11-29, step 9
+
+- Phase: 2. Step 9, music read-only, built after the owner approved the design.
+- Completed: permanent Cast groups recognised (the backend flags them by their device model in the registry); speakers and groups managed by default, TVs, boxes, account players and restored players not; group members only from the household's configuration; controls by each player's capabilities, read-only until step 10; the music screen says plainly that Cast speakers cannot be grouped from Home Assistant.
+- Tests/evidence: defaults, group kind, members, capabilities, a member shown once under its playing group, odd and unavailable states in every layout and language, every music control classified as a command, no service call in the backend's command list. On the real instance: 13 players, 5 managed by default.
 - Blockers: the device checklists and the step 10 approval.
 
 ## 12. Open questions / required inputs
