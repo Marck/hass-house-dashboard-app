@@ -129,3 +129,15 @@ Browser, against the fake Home Assistant: totals, balance, top consumers, gas an
 
 Unavailable and odd states (2026-11-24): every entity kind gets each of Home Assistant's no-value states (`unavailable`, `unknown`) and values a broken integration can send (empty, `None`, `nan`, `inf`, `1e999`, `0x10`, text), with attributes missing, null or of the wrong type, every `hvac_action` and unknown media player states. No screen breaks, nothing reads as 0, NaN or Infinity (`live.test.js`, `energy-live.test.js`). A number that is not finite is printed as "-" everywhere.
 
+## Network (step 8), 2026-11-25
+
+Mocked: UniFi and ZHA with no source, one source, offline devices, missing sensors and odd values; the speedtest in every unit and missing; a privacy test on `/api/ha/network` (`tests/backend/network.test.js`, `tests/unit/network-live.test.js`). Real instance: the map builder and the speedtest reader run in the pod, counts only, no address in the output. Not tested: the screen on a device.
+
+## Entity options, person pictures, people and the allowlist, 2026-11-26 to 2026-11-29
+
+Mocked: read-only tiles without a control and every action refusing them; ignored entities not counted; picture paths, types, sizes, another host ignored, ETag, 304, and a removed device's 401; people shown and hidden; an unknown attribute dropped in every domain, and a check that the allowlist covers every attribute the frontend reads (`tests/unit/entity-options.test.js`, `tests/backend/avatar.test.js`, `tests/backend/ha.test.js`). Real instance: both pictures fetched by the deployed code; 1097 states through the allowlist with no address. Not tested: the screens on a device.
+
+## Music (step 9), 2026-11-29
+
+Mocked: speakers, a permanent group, a TV, an account player and a restored player; defaults, group kind, members from the configuration only, capabilities, a member shown once under its playing group, odd and unavailable states in every layout and language, every music control classified as a command, and no service call in the backend's command list (`tests/unit/music-live.test.js`). Real instance: 13 players, 3 groups (one restored), 5 managed by default. Not tested: the screen on a device; any command (step 10).
+

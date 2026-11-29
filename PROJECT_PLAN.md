@@ -199,7 +199,7 @@ An extension of the existing music card, not a separate music application.
 Checked against the Home Assistant source (`cast/media_player.py` and `media_player/const.py` on the `dev` branch, 2026-11-16), because it limits what can be built:
 
 - Google Cast players do not report the grouping capability and have no `join`. Home Assistant cannot create a temporary group of Cast speakers; those groups are made in the Google Home app and appear as their own media player. Temporary grouping therefore works only for integrations that do report it.
-- A playing Cast group makes its members report the group's media, and Home Assistant does not expose which speakers belong to a group. The dashboard has to learn the membership: chosen by the user in the settings, or inferred by the backend. Decide in Phase 2.
+- A playing Cast group makes its members report the group's media, and Home Assistant does not expose which speakers belong to a group. The membership is chosen by the user in the settings; nothing is inferred (decided 2026-11-29, step 9).
 - For a Cast player `turn_off` quits the casting app, which is what "stop casting" means; `media_stop` only stops the media. Other integrations may differ, so the backend picks the service per player.
 
 ### 2.13 First-run setup, sign-in and device pairing (added 2026-11-16)
@@ -479,7 +479,8 @@ Step 9 has its own approval, separate from the Phase 2 approval: given 2026-11-2
 - [x] Group membership chosen by the user (the settings already have the picker); nothing inferred: the cast integration does not report members.
 - Design: `docs/phase-2-architecture.md`, step 9.
 - [x] Permanent groups (Cast groups) shown as groups. Temporary grouping left out: checked 2026-11-29, no player here reports `join` or `unjoin`, and Home Assistant's cast integration supports neither. Google Cast limits stated plainly in the screen and the docs.
-- [ ] Independent stop and playback per player, chosen by capability; correct room assignment; unavailable speakers shown as such.
+- [x] Correct room assignment (through the area links) and unavailable speakers shown as such, without controls.
+- [ ] Independent stop and playback per player, chosen by capability: the controls are there and read-only; sending them is step 10.
 - [x] Test single speakers and groups, missing metadata and speakers that disconnect.
 
 ### 6.9 Sign-in, pairing and setup
@@ -778,8 +779,8 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18. Everything else in Phase 3 is not started and needs its own approval |
-| Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23 (`docs/security-and-privacy.md`) |
+| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.6.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
+| Privacy baseline | Verified, partly current | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23 (`docs/security-and-privacy.md`). Images published since (v0.2.0 to v0.6.0) have not been rescanned; the live states were scanned on the real instance on 2026-11-25 and 2026-11-29 |
 | Target-device testing | Not started | Only "the preview opens on the iPad Air 2 after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
@@ -793,14 +794,14 @@ The preview runs release v0.6.0 (2026-11-29). Work merged after that is not in t
 | 3. Pairing | Yes | Yes, including that removing a device ends its live stream | No | **Not tested:** pairing on the iPad Air 2 after a Safari restart and after 7 days |
 | 4. Home Assistant, read-only | Yes | Yes | Yes: connected to the real instance, one reconnect seen in the log | n/a |
 | 5. Configuration in the backend | Yes | Yes, including the sync between devices | Reported: browser checks against the real backend | Not tested |
-| 6. Live states, backend | Yes | Yes, including the credential, network identifier and location filters | Yes: every state it served was scanned on 2026-11-25 (v0.2.0): no address, coordinate, account or tracker id, geocoded address or Wi-Fi name | n/a |
+| 6. Live states, backend | Yes | Yes, including the allowlist filter (every domain since 2026-11-29) and the address and location drops | Yes: every state it served was scanned on 2026-11-25 (v0.2.0) and with the allowlist on 2026-11-29 (v0.5.0): no address, coordinate, account or tracker id, geocoded address, Wi-Fi name or picture address | n/a |
 | 6b. Live states, frontend | Yes | Yes | No: checked against the fake Home Assistant only | Not tested |
 | Theme from the sun state | Yes | Yes | Not checked yet (in v0.1.0) | Not tested |
 | Registry changes at once | Yes | Yes | Partly: the real instance accepts the subscriptions (no refusal in the log, 2026-11-24) | n/a |
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
 | 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
-| 10. Commands | No: blocked, needs its own approval | | | |
+| 10. Commands | No: not approved (owner, 2026-11-27); must enforce read-only in the backend with authorization tests | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
