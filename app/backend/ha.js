@@ -36,22 +36,25 @@ export const ENERGY_READ = Object.freeze(['energy/get_prefs', 'energy/solar_fore
 /** Every command this connection may send. Nothing here can change anything. */
 export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ]);
 
-// Attributes that can carry a credential never leave the backend: a camera's or
-// media player's entity_picture, and a media player's entity_picture_local, hold
-// an access token in their URL.
-const SECRET_ATTR = /^entity_picture|token|password|secret/i;
-// Attributes that identify the network or where someone is: a network
-// tracker's addresses, host name, vendor prefix, access point and Wi-Fi name,
-// and the coordinates of people, phones and zones. The dashboard uses none.
-// A calendar event's location is an address too.
-const PRIVATE_ATTR = new Set([
-  'ip', 'ip_address', 'mac', 'mac_address', 'host_name', 'hostname', 'oui', 'ap_mac', 'bssid', 'essid', 'ssid', 'note',
-  'latitude', 'longitude', 'altitude', 'gps_accuracy', 'vertical_accuracy', 'in_zones', 'location', 'course', 'speed',
-]);
-// People, their trackers and zones send their name only: a person's state is
-// the zone they are in (home, not_home or a zone's name), never where in it.
-// Their account id, tracker ids and a zone's radius stay here.
-const ONLY_ATTR = { person: ['friendly_name'], device_tracker: ['friendly_name', 'source_type'], zone: ['friendly_name', 'icon'] };
+// The browser gets only the attributes the dashboard reads (an allowlist): a
+// new attribute in Home Assistant never reaches it by accident. Anything that
+// can carry a credential (entity_picture, tokens), identify the network (MAC
+// and IP addresses, host and Wi-Fi names) or locate someone (coordinates,
+// addresses) is left out because it is not listed. Adding a key here is a
+// deliberate change: check what its values can hold first.
+const BASE_ATTR = ['friendly_name', 'device_class', 'unit_of_measurement'];
+const ALLOWED_ATTR = {
+  climate: [...BASE_ATTR, 'temperature', 'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'target_temp_low', 'target_temp_high',
+    'hvac_modes', 'hvac_action', 'fan_mode'],
+  media_player: [...BASE_ATTR, 'media_title', 'media_artist', 'volume_level', 'supported_features'],
+  // People, their trackers and zones send their name only: a person's state is
+  // the zone they are in (home, not_home or a zone's name), never where in it.
+  person: ['friendly_name'],
+  device_tracker: ['friendly_name'],
+  zone: ['friendly_name'],
+};
+/** The attribute names an entity of this domain may send to the browser. */
+export const allowedAttributes = (domain) => ALLOWED_ATTR[domain] || BASE_ATTR;
 // Entities that are a location or a network name whatever their state: a
 // phone's geocoded location (its state is a street address) and its Wi-Fi name.
 const PRIVATE_ID = /^sensor\..*_(geocoded_location|b?ssid)$/;
@@ -68,18 +71,17 @@ const BATCH_MS = 500;
 const REGISTRY_SETTLE_MS = 2000;
 
 /**
- * One state as the browser gets it: the state, its attributes without
- * credentials, network identifiers or coordinates, and when it last changed.
- * Home Assistant's context (which user did it) is dropped. An entity that is
- * an address or a location (see PRIVATE_ID) is not sent at all: null.
+ * One state as the browser gets it: the state, the allowed attributes of its
+ * domain (ALLOWED_ATTR) whose value is not an address, and when it last
+ * changed. Home Assistant's context (which user did it) is dropped. An entity
+ * that is an address or a location (see PRIVATE_ID) is not sent at all: null.
  */
 export function cleanState(compressed, id = '') {
   const raw = (compressed && compressed.a) || {};
   if (isAddress(compressed && compressed.s) || PRIVATE_ID.test(id) || GEOCODED_ATTR.some((k) => k in raw)) return null;
-  const only = ONLY_ATTR[id.split('.')[0]];
   const attributes = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (only ? only.includes(key) : !SECRET_ATTR.test(key) && !PRIVATE_ATTR.has(key.toLowerCase()) && !isAddress(value)) attributes[key] = value;
+  for (const key of allowedAttributes(id.split('.')[0])) {
+    if (Object.hasOwn(raw, key) && !isAddress(raw[key])) attributes[key] = raw[key];
   }
   // A person's picture is served by the backend (avatar.js); the browser only learns that there is one.
   if (id.startsWith('person.') && avatarPath(raw.entity_picture)) attributes.picture = true;

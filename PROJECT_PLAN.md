@@ -801,6 +801,7 @@ The preview runs release v0.4.0 (2026-11-26). Work merged after that is not in t
 | 9. Music, read-only | No | No | No | No |
 | 10. Commands | No: blocked, needs its own approval | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
+| Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes, once merged | Yes | Partly: the filter run on the real instance; not in the preview yet | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
 | Security review (7.4) | No: after step 10, gate before production | | | |
@@ -944,6 +945,13 @@ Append an entry whenever meaningful work is completed:
 - Later that day: the dashboard's own token deployed and checked (section 12); step 9 approved, step 10 not; the three follow-ups approved.
 - Blockers: the device checklists and the step 10 approval. The revocation check was made optional (owner, 2026-11-27).
 
+## Progress update: 2026-11-29
+
+- Phase: 2. The three follow-ups of the third review round, built; not released.
+- Completed: the live-state filter is an allowlist for every domain; picture responses are revalidated on every use (`no-cache` with an ETag), so a removed device stops showing a picture at once; the household chooses which people the home screen shows.
+- Tests/evidence: an unknown attribute is dropped in every domain; a test fails when the frontend reads an attribute that is not allowed; ETag, 304 and a removed device's 401 even when revalidating; people settings, export round trip and every layout and language. The new filter run on the real instance: 1097 states, no address, no picture address.
+- Blockers: the device checklists and the step 10 approval.
+
 ## 12. Open questions / required inputs
 
 Resolve these at the appropriate gate; do not block the planning document on details that can safely wait.
@@ -956,9 +964,9 @@ Resolve these at the appropriate gate; do not block the planning document on det
 - [x] Owner: confirm the namespace decision A8 (own namespace, as deployed) as authoritative (section 2.6). Confirmed 2026-11-23.
 - [x] Confirm desired LAN/VPN access enforcement point during Phase 3 review. Direction 2026-11-15: forward auth at the ingress. Replaced 2026-11-17: OIDC by the backend (or a Home Assistant account), live in the preview since 2026-11-18.
 - [ ] Confirm minimum browser versions after checking iPad Air 2 installed iOS/Safari version. Assumed Safari 15 (iPadOS 15.8 is the last release for that model); the installed version is not confirmed.
-- [ ] Follow-up, approved 2026-11-27 (review of 2026-11-26): the live-state filter as an allowlist for every domain, not only people, trackers and zones.
-- [ ] Follow-up, approved 2026-11-27: picture responses `private, no-cache` (revalidated, so a removed device stops showing a picture at once), with a test that a removed device's next picture request is refused.
-- [ ] Follow-up, approved 2026-11-27: choose which people the dashboard shows.
+- [x] Follow-up, approved 2026-11-27 (review of 2026-11-26): the live-state filter as an allowlist for every domain, not only people, trackers and zones. Built 2026-11-29.
+- [x] Follow-up, approved 2026-11-27: picture responses `private, no-cache` (revalidated, so a removed device stops showing a picture at once), with a test that a removed device's next picture request is refused. Built 2026-11-29.
+- [x] Follow-up, approved 2026-11-27: choose which people the dashboard shows. Built 2026-11-29 (Settings, People).
 - [x] Owner: create a long-lived token for the dashboard's own Home Assistant user, so it no longer shares another application's token (decision A3, review item 10). Done 2026-11-27: sealed from the owner's file without being shown, deployed; checked in the cluster that the mounted token is the new one and differs from the other application's, and that the dashboard connects. The plaintext file is deleted; the revocation check is optional (`docs/deployment.md`, step 6).
 - [x] Phase 2: confirm which Zigbee integration is in use and which fields the UniFi and Zigbee integrations expose through Home Assistant. Answered 2026-11-25 on the real instance (step 8): ZHA; what each integration gives a non-admin user, and what it does not, is in `docs/phase-2-architecture.md`, step 8.
 - [ ] Phase 2: which of the owner's speakers report the grouping capability, and how group membership is learned (section 2.12).

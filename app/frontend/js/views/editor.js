@@ -3,7 +3,7 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats } from '../model.js';
-import { EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption } from '../config.js';
+import { EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
 import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../lock.js';
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
@@ -244,7 +244,13 @@ export function settingsSheet(c) {
       <section>${eyebrow(t('settings.household'))}<p class="menu-note">${t('settings.householdOnPhone')}</p></section>
       ${diagnosticsSection(c)}${aboutSection(c)}`);
   }
-  return sheet(c, head, `${device}${accessSettings(c)}${rooms}${lockSection(c)}<section>${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
+  // Who the home screen shows; Home Assistant has every person, the household may not want all of them on a wall tablet.
+  const people = d.people.length ? `<section>${eyebrow(t('settings.people'))}<p class="muted">${t('settings.people.hint')}</p><ul class="ed-list">${d.people.map((p) => {
+    const name = c.tx(p.nameKey);
+    return `<li class="tile ed-row"><span class="ic-box">${icon('user')}</span><span class="ed-name"><b>${t(p.nameKey)}</b></span>
+      ${toggle({ on: !personHidden(cfg, p.id), label: t('settings.people.show', { name }), action: 'person-toggle', arg: p.id })}</li>`;
+  }).join('')}</ul></section>` : '';
+  return sheet(c, head, `${device}${accessSettings(c)}${rooms}${people}${lockSection(c)}<section>${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
       <div class="tile ed-row"><span class="ic-box">${icon('car')}</span><span class="ed-name"><b>${t('settings.ev.show')}</b><small>${t('settings.ev.showHelp')}</small></span>
         ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
       <p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul></section>

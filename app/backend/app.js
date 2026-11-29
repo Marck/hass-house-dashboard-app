@@ -155,7 +155,14 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
       const path = ha.personPicture(pathname.slice('/api/ha/avatar/'.length));
       const image = path ? await avatars.get(path) : null;
       if (!image) return send(res, 404, TYPES['.json'], '{"error":"no picture"}', { 'Cache-Control': 'no-store' });
-      return send(res, 200, image.type, image.body, { 'Cache-Control': 'private, max-age=600' });
+      // Revalidated on every use, behind the sign-in check above: a removed device
+      // stops showing a picture at once instead of keeping a cached copy.
+      const cache = { 'Cache-Control': 'private, no-cache', ETag: image.etag };
+      if (String(req.headers['if-none-match'] || '').split(',').map((v) => v.trim()).includes(image.etag)) {
+        res.writeHead(304, { ...HEADERS, ...cache });
+        return res.end();
+      }
+      return send(res, 200, image.type, image.body, cache);
     }
     if (ha && pathname === '/api/ha/network') {
       const network = ha.network();

@@ -5,6 +5,8 @@
 // always fetched from Home Assistant's own address, so this can never be made to
 // fetch from anywhere else.
 
+import { createHash } from 'node:crypto';
+
 const PATH = /^\/(local|api\/image\/serve)\/[A-Za-z0-9._~\-/]{1,200}$/;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 export const AVATAR_MAX_BYTES = 1_000_000;
@@ -26,7 +28,7 @@ export function avatarPath(picture) {
 
 /**
  * Fetches and caches pictures. base is Home Assistant's http(s) address, token()
- * the dashboard's token. get(path) resolves to { type, body } or null.
+ * the dashboard's token. get(path) resolves to { type, body, etag } or null.
  */
 export function createAvatars({ base, token, fetchImpl = globalThis.fetch, now = Date.now }) {
   const cache = new Map(); // path -> { at, image }
@@ -41,7 +43,8 @@ export function createAvatars({ base, token, fetchImpl = globalThis.fetch, now =
       const size = Number(res.headers.get('content-length'));
       if (!res.ok || !TYPES.includes(type) || size > AVATAR_MAX_BYTES) return null;
       const body = Buffer.from(await res.arrayBuffer());
-      return body.length && body.length <= AVATAR_MAX_BYTES ? { type, body } : null;
+      if (!body.length || body.length > AVATAR_MAX_BYTES) return null;
+      return { type, body, etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"` };
     } catch {
       return null;
     } finally {
