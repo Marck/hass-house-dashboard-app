@@ -784,7 +784,7 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 
 ### Phase 2 milestone tracker
 
-The preview runs release v0.5.0 (2026-11-29). Work merged after that is not in the preview yet.
+The preview runs release v0.6.0 (2026-11-29). Work merged after that is not in the preview yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -799,7 +799,7 @@ The preview runs release v0.5.0 (2026-11-29). Work merged after that is not in t
 | Registry changes at once | Yes | Yes | Partly: the real instance accepts the subscriptions (no refusal in the log, 2026-11-24) | n/a |
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
-| 9. Music, read-only | Yes, once merged | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); not in the preview yet | Not tested |
+| 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
 | 10. Commands | No: blocked, needs its own approval | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
