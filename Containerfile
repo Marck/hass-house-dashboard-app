@@ -22,11 +22,15 @@ ARG BUILT_ON=""
 RUN GIT_SHA="$GIT_SHA" GIT_TAG="$GIT_TAG" GIT_MODIFIED="$GIT_MODIFIED" BUILD_CHANNEL="$BUILD_CHANNEL" BUILT_ON="$BUILT_ON" \
     node scripts/build-info.mjs
 
-# Stage 2 has no RUN step, so it builds for every architecture without emulation.
-# It copies the production dependencies from stage 1 (oauth4webapi, no further ones).
-# It writes nothing, so the root filesystem can be read-only. User 101 matches the
-# chart's securityContext; it only needs to read the files.
+# Stage 2 copies the production dependencies from stage 1 (oauth4webapi, no
+# further ones). Its one RUN step (emulated for other architectures) takes the
+# Alpine security fixes published after the base image and removes the package
+# managers, which the dashboard never runs and which carry their own
+# vulnerabilities. It writes nothing at run time, so the root filesystem can be
+# read-only. User 101 matches the chart's securityContext; it only reads files.
 FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 COPY --from=info /src/node_modules node_modules
 COPY app/backend backend

@@ -550,11 +550,11 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 - [x] Use multi-stage builds where useful; run as non-root; minimize image contents. Two stages, runtime dependencies only, user 101.
 - [x] Never bake credentials, private config or household data into image layers. Every published image scanned (2026-11-23 and 2026-11-29).
 - [x] Add safe health/readiness endpoints. `/healthz`.
-- [ ] Add CI for linting, unit/integration tests, build verification, dependency checks and secret scanning.
+- [x] Add CI for linting, unit/integration tests, build verification, dependency checks and secret scanning. Since 2026-11-30: `npm audit` and an image build with a health check on every pull request.
 - [x] Ensure CI logs/artifacts do not expose secrets or identifying data. CI logs checked 2026-11-23.
 - [x] Publish image/release to public GitHub repository only after approval. Preview releases under the standing permission of 2026-11-29.
 - [x] Pin dependencies/base images appropriately and document updates. Lockfile, base image by digest, Renovate.
-- [ ] Generate SBOM and scan built image where practical.
+- [x] Generate SBOM and scan built image where practical. Since 2026-11-30, in the image workflow: an SBOM artifact and a scan that fails on a critical finding.
 
 ### 7.3 Kubernetes deployment
 
