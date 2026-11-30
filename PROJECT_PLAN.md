@@ -262,19 +262,21 @@ Validate this proposal against the architecture diagram and older-device compati
 
 ## 4. Phase 0: Preparation and discovery
 
+Closed: approved 2026-11-15. Status of everything since lives in the milestone tracker (section 11).
+
 Planning/discovery only. This phase does not authorize implementation or live-system changes.
 
 ### Tasks
 
-- [ ] Confirm all four design screenshots are available to Claude Code as local reference assets.
-- [ ] Confirm `dashboard-architecture.png` is available and review it.
-- [ ] Review repository contents and Git history for accidental secrets before use.
-- [ ] Define public-repository safety baseline: `.gitignore`, secret scanning, dependency scanning, safe logging and sanitized fixtures.
-- [ ] Select a lightweight stack after checking iPad Air 2 browser compatibility.
-- [ ] Review current HA Helm chart and namespace layout read-only; do not modify.
-- [ ] Prepare a sanitized `ha-mcp` discovery checklist; do not export raw inventory.
+- [x] Confirm all four design screenshots are available to Claude Code as local reference assets. Supplied 2026-11-15 (section 12).
+- [x] Confirm `dashboard-architecture.png` is available and review it. Replaced by an equivalent diagram, redrawn in `docs/architecture.md`.
+- [x] Review repository contents and Git history for accidental secrets before use. Audit 2026-11-23 (`docs/security-and-privacy.md`).
+- [x] Define public-repository safety baseline: `.gitignore`, secret scanning, dependency scanning, safe logging and sanitized fixtures. `scripts/privacy-check.mjs` in every verify; Renovate for dependencies.
+- [x] Select a lightweight stack after checking iPad Air 2 browser compatibility. Dependency-free frontend, small Node backend (section 3).
+- [x] Review current HA Helm chart and namespace layout read-only; do not modify. Read-only, for the preview.
+- [x] Prepare a sanitized `ha-mcp` discovery checklist; do not export raw inventory. Every discovery recorded as counts and key names only.
 - [ ] Define measurable performance budgets and repeatable test procedures.
-- [ ] Agree how explicit approvals will be recorded.
+- [x] Agree how explicit approvals will be recorded. The approval log in section 11.
 
 ### Exit criteria
 
@@ -285,68 +287,70 @@ Planning/discovery only. This phase does not authorize implementation or live-sy
 
 ## 5. Phase 1: Design and artwork (mocked)
 
+Closed: the owner moved on to Phase 2 on 2026-11-15. Open items below need the owner's judgement or the devices (`docs/device-testing.md`).
+
 **Goal:** reproduce the four reference screens as closely as practical using synthetic data. No live Home Assistant calls or controls.
 
 ### 5.1 Discovery and visual specification
 
-- [ ] Extract layout, hierarchy, spacing, typography, color tokens, card styles, shadows, borders and interaction patterns from all four screenshots.
-- [ ] Review architecture diagram for context, without implementing the live architecture.
-- [ ] After explicit permission, use `ha-mcp` to inspect only the current minimalist dashboard's relevant room/device/entity categories.
-- [ ] Create a sanitized design inventory; exclude raw names, IDs, device identifiers, network details and personal data.
-- [ ] Map sanitized categories to generic room/device/entity fixture IDs.
-- [ ] Define floor-plan geometry only after the home layout is separately provided and approved. Use abstract/generic geometry in public assets.
+- [x] Extract layout, hierarchy, spacing, typography, color tokens, card styles, shadows, borders and interaction patterns from all four screenshots.
+- [x] Review architecture diagram for context, without implementing the live architecture.
+- [x] After explicit permission, use `ha-mcp` to inspect only the current minimalist dashboard's relevant room/device/entity categories.
+- [x] Create a sanitized design inventory; exclude raw names, IDs, device identifiers, network details and personal data.
+- [x] Map sanitized categories to generic room/device/entity fixture IDs.
+- [x] Define floor-plan geometry only after the home layout is separately provided and approved. Use abstract/generic geometry in public assets. Decision 2026-11-15: generated from the configured rooms, no real floor plan.
 
 ### 5.2 Reproduce all four screens
 
-- [ ] **Screen A: Room detail:** room header, temperature/occupancy, status chips, climate/heating controls, lighting availability, motion timeline and power/switch card.
-- [ ] **Screen B: Network:** network summary, topology map, node/device cards, connectivity status, active traffic and synthetic WAN diagnostics.
-- [ ] **Screen C: Energy/property overview:** isometric property artwork, solar production, battery state, energy balance, consumption and energy insight cards.
-- [ ] **Screen D: Whole-home overview:** floor-plan artwork, room states, occupancy/movement, door/window status, light/climate summaries, irrigation and approved dashboard categories.
-- [ ] Match the visual character of the screenshots while replacing all German text with English/Dutch.
-- [ ] Use synthetic values and generic labels. Do not embed real home imagery, maps, coordinates, personal names or unique device identifiers in public mock assets.
+- [x] **Screen A: Room detail:** room header, temperature/occupancy, status chips, climate/heating controls, lighting availability, motion timeline and power/switch card.
+- [x] **Screen B: Network:** network summary, topology map, node/device cards, connectivity status, active traffic and synthetic WAN diagnostics.
+- [x] **Screen C: Energy/property overview:** isometric property artwork, solar production, battery state, energy balance, consumption and energy insight cards.
+- [x] **Screen D: Whole-home overview:** floor-plan artwork, room states, occupancy/movement, door/window status, light/climate summaries, irrigation and approved dashboard categories.
+- [x] Match the visual character of the screenshots while replacing all German text with English/Dutch.
+- [x] Use synthetic values and generic labels. Do not embed real home imagery, maps, coordinates, personal names or unique device identifiers in public mock assets.
 
 ### 5.3 Interactive floor plan
 
-- [ ] Build a layered/isometric floor plan matching the approved home layout once supplied.
-- [ ] Make room regions and device markers selectable with practical touch targets.
-- [ ] Show selected, active, warning, offline and unavailable states.
-- [ ] Provide equivalent list/card navigation for accessibility and phone use.
-- [ ] Keep proportions and labels crisp on iPad/desktop.
-- [ ] On iPhone-width layouts, hide the large artwork entirely and show compact room cards/navigation. Never show a tiny scaled floor plan.
+- [x] Build a layered/isometric floor plan matching the approved home layout once supplied. Generated from the configured floors and rooms instead (2026-11-15).
+- [x] Make room regions and device markers selectable with practical touch targets.
+- [x] Show selected, active, warning, offline and unavailable states.
+- [x] Provide equivalent list/card navigation for accessibility and phone use.
+- [x] Keep proportions and labels crisp on iPad/desktop.
+- [x] On iPhone-width layouts, hide the large artwork entirely and show compact room cards/navigation. Never show a tiny scaled floor plan.
 
 ### 5.4 Language and theme
 
-- [ ] Implement English and Dutch translation dictionaries.
-- [ ] Add Language/Taal control with flag + EN and flag + NL choices.
-- [ ] Verify every visible string changes instantly without reload/loading state.
-- [ ] Implement Manual, Automatic (mock sun state) and Off theme modes.
-- [ ] Provide Light/Dark choice when Manual is selected.
-- [ ] Demonstrate Automatic switching with mock sun-up/sun-down states.
-- [ ] Audit contrast and readability of cards, charts, borders, controls and status states in both themes.
+- [x] Implement English and Dutch translation dictionaries.
+- [x] Add Language/Taal control with flag + EN and flag + NL choices.
+- [x] Verify every visible string changes instantly without reload/loading state.
+- [x] Implement Manual, Automatic (mock sun state) and Off theme modes.
+- [x] Provide Light/Dark choice when Manual is selected.
+- [x] Demonstrate Automatic switching with mock sun-up/sun-down states.
+- [x] Audit contrast and readability of cards, charts, borders, controls and status states in both themes.
 
 ### 5.5 Responsive and performance
 
-- [ ] Define tablet/desktop and narrow-phone layouts.
+- [x] Define tablet/desktop and narrow-phone layouts.
 - [ ] Test iPad Air 2 logical viewport sizes and iPhone 13 viewport sizes.
 - [ ] Test iPad portrait/landscape and iPhone portrait.
-- [ ] Avoid unnecessary animation and respect reduced-motion preferences.
-- [ ] Keep charts/artwork lightweight and avoid large runtime bundles.
-- [ ] Check keyboard navigation, visible focus, accessible names and touch targets.
+- [x] Avoid unnecessary animation and respect reduced-motion preferences.
+- [x] Keep charts/artwork lightweight and avoid large runtime bundles.
+- [x] Check keyboard navigation, visible focus, accessible names and touch targets.
 
 ### 5.6 Configurable layout and controls (mocked)
 
-- [ ] Heating target temperature control matching the AC control.
-- [ ] Reorder rooms within a floor and move rooms between floors.
-- [ ] Add, rename and remove floors, from an "Edit" button right of the floor plan.
-- [ ] Generate the floor plan from the configured floors and rooms.
-- [ ] "Edit layout" button left of the language button: reorder, remove and restore cards, reset to default.
-- [ ] Persist the configuration in browser storage, with no network calls.
+- [x] Heating target temperature control matching the AC control.
+- [x] Reorder rooms within a floor and move rooms between floors.
+- [x] Add, rename and remove floors, from an "Edit" button right of the floor plan.
+- [x] Generate the floor plan from the configured floors and rooms.
+- [x] "Edit layout" button left of the language button: reorder, remove and restore cards, reset to default.
+- [x] Persist the configuration in browser storage, with no network calls.
 
 ### 5.7 Area links, EV charging and network views (mocked)
 
-- [ ] Room editor: link synthetic areas to a room (several per room), list the discovered entities, include and exclude entities, show a missing-area warning.
-- [ ] Optional EV charging card with mock data, off by default, with entity pickers over synthetic entities and per-statistic visibility.
-- [ ] Network views All, UniFi and Zigbee with mock devices, and settings to switch each source on or off (both, one, neither).
+- [x] Room editor: link synthetic areas to a room (several per room), list the discovered entities, include and exclude entities, show a missing-area warning.
+- [x] Optional EV charging card with mock data, off by default, with entity pickers over synthetic entities and per-statistic visibility.
+- [x] Network views All, UniFi and Zigbee with mock devices, and settings to switch each source on or off (both, one, neither).
 
 ### 5.8 Wall tablet readiness (added 2026-11-16)
 
@@ -407,7 +411,7 @@ Accepted when: the tabs and the overview follow playback without a reload; a gro
 - [x] Network views follow the configured sources; with neither source the network screen is hidden. (Unit tests; browser check.)
 - [x] No live HA calls or credentials are present. (At Phase 1: Content-Security-Policy `connect-src 'none'`; privacy check. Since Phase 2 the page allows `connect-src 'self'` to reach its own backend; the demo mode refuses any Home Assistant setting.)
 - [x] Public-repository privacy review passes. (`scripts/privacy-check.mjs` and a manual review.)
-- [ ] User explicitly approves Phase 1 before Phase 2.
+- [x] User explicitly approves Phase 1 before Phase 2.
 
 ## 6. Phase 2: Functional local web application
 
@@ -507,13 +511,13 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 ### Phase 2 acceptance criteria
 
 - [ ] Approved controls operate intended HA entities through REST/service calls.
-- [ ] Live state changes arrive through WebSocket without page reload.
-- [ ] No HA credentials are exposed to browser code, storage or network responses.
-- [ ] Required integration categories work or have documented limitations.
+- [x] Live state changes arrive through WebSocket without page reload. Tested; running in the preview.
+- [x] No HA credentials are exposed to browser code, storage or network responses. Tests, the allowlist filter and the image scans.
+- [x] Required integration categories work or have documented limitations. Steps 4 to 9, limits in `docs/phase-2-architecture.md`.
 - [ ] iPad Air 2 and iPhone 13 usability/performance tests pass.
 - [ ] Language and theme behavior pass with live state.
-- [ ] Local setup is repeatable without committing secrets.
-- [ ] Public-repository privacy review passes.
+- [x] Local setup is repeatable without committing secrets. `README.md`, `docs/deployment.md`.
+- [x] Public-repository privacy review passes. Audit 2026-11-23, images rescanned 2026-11-29.
 - [ ] User explicitly approves Phase 2 before Phase 3.
 
 ## 7. Phase 3: Kubernetes/k3s cluster deployment
@@ -533,40 +537,40 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 
 ### 7.1 Pre-deployment review
 
-- [ ] Inspect cluster and HA Helm release read-only.
-- [ ] Confirm namespace, service names, ports, ingress exposure, NetworkPolicy support and storage needs.
-- [ ] Review architecture diagram and verify traffic paths.
-- [ ] Choose separate Deployment/Service versus sidecar only after documenting the decision.
+- [x] Inspect cluster and HA Helm release read-only. For the preview, 2026-11-15 to 2026-11-23.
+- [x] Confirm namespace, service names, ports, ingress exposure, NetworkPolicy support and storage needs. Decision A8 and the network section of `docs/phase-2-architecture.md`.
+- [x] Review architecture diagram and verify traffic paths. `docs/phase-2-architecture.md`.
+- [x] Choose separate Deployment/Service versus sidecar only after documenting the decision. A separate Deployment (2026-11-15).
 - [ ] Prepare change plan covering resources, rollback, downtime risk and verification.
 - [ ] Obtain explicit approval before cluster/Helm changes.
 
 ### 7.2 Container and CI
 
-- [ ] Create minimal reproducible Dockerfile using supported base image.
-- [ ] Use multi-stage builds where useful; run as non-root; minimize image contents.
-- [ ] Never bake credentials, private config or household data into image layers.
-- [ ] Add safe health/readiness endpoints.
+- [x] Create minimal reproducible Dockerfile using supported base image. `Containerfile`, pinned by digest.
+- [x] Use multi-stage builds where useful; run as non-root; minimize image contents. Two stages, runtime dependencies only, user 101.
+- [x] Never bake credentials, private config or household data into image layers. Every published image scanned (2026-11-23 and 2026-11-29).
+- [x] Add safe health/readiness endpoints. `/healthz`.
 - [ ] Add CI for linting, unit/integration tests, build verification, dependency checks and secret scanning.
-- [ ] Ensure CI logs/artifacts do not expose secrets or identifying data.
-- [ ] Publish image/release to public GitHub repository only after approval.
-- [ ] Pin dependencies/base images appropriately and document updates.
+- [x] Ensure CI logs/artifacts do not expose secrets or identifying data. CI logs checked 2026-11-23.
+- [x] Publish image/release to public GitHub repository only after approval. Preview releases under the standing permission of 2026-11-29.
+- [x] Pin dependencies/base images appropriately and document updates. Lockfile, base image by digest, Renovate.
 - [ ] Generate SBOM and scan built image where practical.
 
 ### 7.3 Kubernetes deployment
 
-- [ ] Add dashboard Deployment and ClusterIP Service in the dashboard's own namespace (A8).
-- [ ] Keep HA API endpoint cluster-internal, reachable from the dashboard namespace on its API port only.
-- [ ] Configure backend-to-HA communication using internal service DNS.
-- [ ] Keep HA credentials in operator-managed Kubernetes Secret or approved external secret manager; never commit Secret values.
-- [ ] Inject secrets only into backend container that requires them.
-- [ ] Never pass HA credentials to frontend assets or browser responses.
+- [x] Add dashboard Deployment and ClusterIP Service in the dashboard's own namespace (A8). The preview, since 2026-11-15.
+- [x] Keep HA API endpoint cluster-internal, reachable from the dashboard namespace on its API port only. Home Assistant admits the dashboard namespace on its API port; enforcement is proven in 7.4.
+- [x] Configure backend-to-HA communication using internal service DNS.
+- [x] Keep HA credentials in operator-managed Kubernetes Secret or approved external secret manager; never commit Secret values. A sealed Secret; the dashboard has its own token since 2026-11-27.
+- [x] Inject secrets only into backend container that requires them.
+- [x] Never pass HA credentials to frontend assets or browser responses. Tested.
 - [ ] Default-deny NetworkPolicy in the dashboard namespace; allow only the backend to Home Assistant's API port, DNS and the identity provider, and clients to the dashboard. Enforcement is proven in 7.4, not assumed from the configuration.
-- [ ] No browser traffic to Home Assistant: the page allows connections to its own origin only (`connect-src 'self'`); keep it that way.
+- [x] No browser traffic to Home Assistant: the page allows connections to its own origin only (`connect-src 'self'`); keep it that way.
 - [ ] Verify there is no public Ingress, NodePort or LoadBalancer path to HA API.
 - [ ] Restrict dashboard access to LAN and VPN paths only.
 - [ ] Add resource requests/limits, probes, security context and graceful shutdown.
-- [ ] Avoid persistent storage unless a documented requirement justifies it.
-- [ ] Do not add a second container to the HA pod or edit the HA Helm chart until architecture review explicitly approves it.
+- [x] Avoid persistent storage unless a documented requirement justifies it. One volume for the household configuration and paired devices (steps 3 and 5).
+- [x] Do not add a second container to the HA pod or edit the HA Helm chart until architecture review explicitly approves it. Kept: the dashboard is its own Deployment and changes nothing in Home Assistant's chart.
 
 ### 7.4 Security review and fixes (gate before production, added 2026-11-23)
 
@@ -665,29 +669,29 @@ Result
 
 ### Privacy and security
 
-- [ ] No secrets, personal information or household-identifying information in tracked files or Git history.
-- [ ] No sensitive values in logs, screenshots, recordings, CI artifacts, container layers or error responses.
-- [ ] Secret scanning and dependency scanning pass.
-- [ ] Public fixtures/screenshots are synthetic and sanitized.
-- [ ] Browser never receives HA credentials.
+- [x] No secrets, personal information or household-identifying information in tracked files or Git history. Audit 2026-11-23; the privacy check in every verify.
+- [x] No sensitive values in logs, screenshots, recordings, CI artifacts, container layers or error responses. Audit 2026-11-23, images rescanned 2026-11-29.
+- [x] Secret scanning and dependency scanning pass. Privacy check in every verify; `npm audit` 0 vulnerabilities on 2026-11-30.
+- [x] Public fixtures/screenshots are synthetic and sanitized.
+- [x] Browser never receives HA credentials. Tested.
 - [ ] Access boundaries match approved architecture.
 
 ### Accessibility and usability
 
-- [ ] Typography and contrast readable in light and dark themes.
+- [x] Typography and contrast readable in light and dark themes. Automated contrast tests (`tests/unit/contrast.test.js`); on the devices still to check.
 - [ ] Touch targets work on iPad and iPhone.
-- [ ] Keyboard focus is visible.
+- [x] Keyboard focus is visible.
 - [ ] Status is not conveyed by color alone.
-- [ ] English and Dutch labels are complete.
-- [ ] Phone layout remains useful with artwork hidden.
+- [x] English and Dutch labels are complete. `tests/unit/i18n.test.js` and the missing-translation sweeps.
+- [x] Phone layout remains useful with artwork hidden. Tested at 390 px in a browser.
 
 ### Compatibility and performance
 
 - [ ] iPad Air 2 tested on-device where possible.
 - [ ] iPhone 13 tested on-device.
-- [ ] Desktop tested.
-- [ ] Core functionality does not depend on unsupported browser APIs.
-- [ ] No avoidable heavy animation or excessive resource usage.
+- [x] Desktop tested.
+- [x] Core functionality does not depend on unsupported browser APIs. `eslint-plugin-compat` against the supported browsers.
+- [x] No avoidable heavy animation or excessive resource usage. Only the energy flow, off with reduced motion.
 - [ ] Long-running WebSocket behavior stable from Phase 2 onward.
 
 ## 9. Suggested repository structure
@@ -980,7 +984,7 @@ Resolve these at the appropriate gate; do not block the planning document on det
 - [x] Follow-up, approved 2026-11-27: choose which people the dashboard shows. Built 2026-11-29 (Settings, People).
 - [x] Owner: create a long-lived token for the dashboard's own Home Assistant user, so it no longer shares another application's token (decision A3, review item 10). Done 2026-11-27: sealed from the owner's file without being shown, deployed; checked in the cluster that the mounted token is the new one and differs from the other application's, and that the dashboard connects. The plaintext file is deleted; the revocation check is optional (`docs/deployment.md`, step 6).
 - [x] Phase 2: confirm which Zigbee integration is in use and which fields the UniFi and Zigbee integrations expose through Home Assistant. Answered 2026-11-25 on the real instance (step 8): ZHA; what each integration gives a non-admin user, and what it does not, is in `docs/phase-2-architecture.md`, step 8.
-- [ ] Phase 2: which of the owner's speakers report the grouping capability, and how group membership is learned (section 2.12).
+- [x] Phase 2: which of the owner's speakers report the grouping capability, and how group membership is learned (section 2.12). Answered 2026-11-29 (step 9): none reports grouping; members are chosen by the household.
 - [x] Phase 3: NetworkPolicy is enforced (verified 2026-11-01 in the helm-charts repo) and Home Assistant does not use host networking (checked 2026-11-17, read-only). (Answered 2026-11-16: the identity provider's normal login page does not work in Safari 15; its simplified page does, and the cluster now redirects old Safari there.)
 
 ## 13. Definition of done
