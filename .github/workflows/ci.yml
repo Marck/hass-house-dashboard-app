@@ -21,6 +21,7 @@ on:
       - '.browserslistrc'
       - '.node-version'
       - '.github/workflows/ci.yml'
+      - 'Containerfile'
   workflow_dispatch:
 
 permissions:
@@ -33,7 +34,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,3 +47,18 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Lint, test and privacy check
         run: npm run verify
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      # The image for amd64 only, never pushed: it must build and answer its health check.
+      - name: Build the image and check that it starts
+        run: |
+          set -eu
+          docker build --platform linux/amd64 --file Containerfile --tag dashboard:ci .
+          docker run --detach --name dashboard-ci --publish 127.0.0.1:8080:8080 dashboard:ci
+          ok=0
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8080/healthz; then ok=1; break; fi
+            sleep 1
+          done
+          docker rm --force dashboard-ci >/dev/null
+          test "$ok" = 1

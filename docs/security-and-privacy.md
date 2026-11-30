@@ -99,7 +99,9 @@ Labels: Implemented; Automated-tested; Verified in preview (checked on the runni
 | Supply chain | Privacy check in every verify; history, CI logs and pull requests scanned 2026-11-23 | Implemented, Automated-tested |
 | | Every published image scanned (2026-11-23, v0.2.0 to v0.6.0 on 2026-11-29) | Implemented |
 | | `npm audit`: no known vulnerability (2026-11-30) | Implemented |
-| | SBOM and an image vulnerability scan for every release | Not yet verified (being added) |
+| | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Implemented, Automated-tested |
+| | Every published image: an SBOM (workflow artifact) and a vulnerability scan that fails on a critical finding, findings listed in the run summary | Implemented; first run with the next release |
+| | Runtime image without package managers, with Alpine's security fixes (scan 2026-11-30: v0.7.0 had 1 critical and 24 high findings; the hardened build has no critical and 10 high, all in Alpine's OpenSSL packages with no fixed version yet, which Node does not use: it bundles its own OpenSSL, updated with Node releases) | Implemented, Automated-tested |
 | Commands | No service call can be sent; step 10 not approved | Implemented, Automated-tested |
 
 ## People and pictures
