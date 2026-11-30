@@ -1,6 +1,6 @@
 # Deployment
 
-Only the **early preview** is approved: first the demo, since 2026-11-18 the live backend, read-only (approved as Phase 2 step 4). The rest of Phase 3, publishing a new image and any chart or cluster change each need the owner's approval. Environments: [phase-2-architecture.md](phase-2-architecture.md#environments).
+Only the **early preview** is approved: first the demo, since 2026-11-18 the live backend, read-only (approved as Phase 2 step 4). Releasing to the preview (a version, the image and its pin in the dashboard's chart) has a standing permission since 2026-11-29. The rest of Phase 3, any other chart or cluster change and production each need the owner's approval (`PROJECT_PLAN.md`, approval boundaries). Environments: [phase-2-architecture.md](phase-2-architecture.md#environments).
 
 ## Early preview
 

@@ -533,7 +533,7 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 - Image: built by a manually dispatched workflow in this repository and published to the GitHub container registry.
 - Rollout: a chart in a separate, private Helm repository. Nothing changes in the cluster until the owner merges it.
 - State 2026-11-23 (checked read-only in the cluster): no demo runs in the cluster any more. The one deployment is the preview in live, read-only mode, behind OIDC, in its own namespace. The public artifacts are the repository and the image, which starts in demo mode by default.
-- The preview approval is not an approval for production. Publishing an image, changing the chart or the cluster, and turning on commands each need their own approval (section 11, approval boundaries).
+- The preview approval is not an approval for production. Since 2026-11-29 a standing permission covers releasing to the preview: merging, a version, a GitHub release, the image, and the image pin in the dashboard's chart. Every other chart or cluster change, the security test pod, turning on commands and production each need their own approval (section 11, approval boundaries).
 
 ### 7.1 Pre-deployment review
 
@@ -833,6 +833,17 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Production rollout | Deploy approved cluster changes, after the security review | No |
 
 ### Approval boundaries
+
+| Activity | Approval |
+|---|---|
+| Phase 2 read-only integration | Approved |
+| Step 9, music read-only | Approved (2026-11-27) |
+| Step 10, device commands | Not approved |
+| Preview releases (merge, version, release, image, image pin in the dashboard's chart) | Standing permission since 2026-11-29, within that scope |
+| Security review test pod | Separate approval required |
+| Other cluster or infrastructure changes | Separate approval required |
+| Full Phase 3 and production | Not approved |
+
 
 - Phase 0 and Phase 1: approved and closed.
 - Phase 2: approved, being built. Read-only only until step 10 is approved.

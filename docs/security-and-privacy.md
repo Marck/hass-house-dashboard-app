@@ -64,6 +64,44 @@ Checked without reproducing any value. This summary follows the rule of plan sec
 | Personal and account references | Removed from the current documentation on 2026-11-23. Older commits and two pull request descriptions mentioned a private application's name; no credential, so history is not rewritten |
 | Exposed credential to rotate | None found |
 
+## Security control status, 2026-11-30
+
+Labels: Implemented; Automated-tested; Verified in preview (checked on the running preview, read-only); Verified on physical device; Not yet verified; Requires owner approval. A label says how far a control has been shown to work, not more: a passing unit test is not a security review (section 7.4 of the plan is that review).
+
+| Area | Control | Status |
+|---|---|---|
+| Data minimisation | Only the shown domains reach a browser, as states and in the registry; hidden people stay in the backend | Implemented, Automated-tested, Verified in preview (domains and counts checked in the pod) |
+| | Attribute allowlist per domain; address, geocoded location and Wi-Fi name entities dropped | Implemented, Automated-tested, Verified in preview |
+| | No coordinates, addresses, account ids or picture addresses in browser responses | Implemented, Automated-tested, Verified in preview |
+| Credential | Token only in the backend's mounted Secret, read from a file; never in a page, browser storage, an API response, a log or an error | Implemented, Automated-tested |
+| | Backend answers with its own shapes, never a raw Home Assistant response | Implemented, Automated-tested |
+| | Missing or empty settings stop the backend with a message that names the setting, not its value; a refused token is retried every 5 minutes without crashing | Implemented, Automated-tested |
+| | Dashboard's own non-admin user and token; the old one no longer used | Implemented, Verified in preview (compared in the cluster, value never shown) |
+| | Rotation: new token for the same user, resealed (`docs/deployment.md`); revoking it affects only the dashboard | Implemented (procedure); revocation check optional, not run |
+| | Home Assistant is not a least-privilege boundary: a non-admin user may still call services, so the backend is the authorization boundary; today it can send read commands only | Implemented, Automated-tested (only read commands can be sent) |
+| Sign-in and sessions | OIDC authorization code with PKCE, state, nonce and a fixed redirect address | Implemented, Automated-tested |
+| | Cookies `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`; session ids from 32 random bytes, stored hashed | Implemented, Automated-tested |
+| | No session token in browser storage (it holds preferences, the configuration and the child lock only) | Implemented (checked in the code) |
+| | Safari 15 cookie persistence on the iPad, after restarts | Not yet verified |
+| Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Implemented, Automated-tested |
+| | Removing a device refuses its next request at once and ends its live stream; a picture must be revalidated, so it stops too | Implemented, Automated-tested |
+| | Pairing on the iPad after a Safari restart and after 7 days | Not yet verified |
+| Pictures | Only Home Assistant picture paths, always fetched from Home Assistant's own address, no redirects followed, raster types up to 1 MB, no SVG; odd encodings refused; sign-in checked on every request | Implemented, Automated-tested, Verified in preview |
+| Demo isolation | The public image starts in demo mode and refuses to start with Home Assistant settings, even with a reachable Home Assistant and a valid token | Implemented, Automated-tested |
+| Robustness | Body size limits, reconnect backoff, bounded registry reloads | Implemented, Automated-tested |
+| | At most 20 live streams, command timeouts | Implemented; not yet covered by a test |
+| | Memory and stability over long sessions | Not yet verified |
+| Network isolation | Network policies exist in the chart | Implemented |
+| | Their configuration matches the design | Not yet verified (part of 7.4) |
+| | The cluster enforces them, and unauthorized traffic fails | Not yet verified; needs the test pod: Requires owner approval |
+| | LAN and VPN only for the dashboard; Home Assistant's API not public | Not yet verified (part of 7.4) |
+| | No browser traffic to Home Assistant (`connect-src 'self'`) | Implemented |
+| Supply chain | Privacy check in every verify; history, CI logs and pull requests scanned 2026-11-23 | Implemented, Automated-tested |
+| | Every published image scanned (2026-11-23, v0.2.0 to v0.6.0 on 2026-11-29) | Implemented |
+| | `npm audit`: no known vulnerability (2026-11-30) | Implemented |
+| | SBOM and an image vulnerability scan for every release | Not yet verified (being added) |
+| Commands | No service call can be sent; step 10 not approved | Implemented, Automated-tested |
+
 ## People and pictures
 
 The dashboard shows who is home, by zone (home, away or a zone's name), and a person's picture when Home Assistant has one. That is personal data, so:

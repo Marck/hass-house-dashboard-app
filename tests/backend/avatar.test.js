@@ -114,3 +114,24 @@ test('/api/ha/avatar: the picture from Home Assistant, 404 without one, 401 sign
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('odd picture paths are refused: double encoding, backslashes, null bytes, other schemes, very long', () => {
+  for (const bad of ['/local/%252e%252e/secrets.yaml', '/local/..%2fsecrets', '/local\\..\\secrets', '/local/a%00.png', '/local/a\u0000.png',
+    'file:///local/a.png'.replace('file://', 'file:'), 'ftp://x/local/../api/states', '/local/' + 'a'.repeat(300) + '.png', '/local/ä.png', '/LOCAL/a.png']) {
+    const path = avatarPath(bad);
+    assert.ok(path === null || (path.startsWith('/local/') && !path.includes('..') && !path.includes('%')), `${bad} -> ${path}`);
+  }
+});
+
+test('a picture answer that redirects is refused, never followed', async () => {
+  const hits = [];
+  const target = createServer((req, res) => { hits.push(req.url); res.writeHead(302, { Location: '/api/states' }); res.end(); });
+  await new Promise((done) => target.listen(0, '127.0.0.1', done));
+  try {
+    const avatars = createAvatars({ base: `http://127.0.0.1:${target.address().port}/`, token: () => 't' });
+    assert.equal(await avatars.get('/local/a.png'), null);
+    assert.deepEqual(hits, ['/local/a.png'], 'the redirect target was never requested');
+  } finally {
+    target.close();
+  }
+});

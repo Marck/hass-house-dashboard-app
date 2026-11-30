@@ -103,7 +103,13 @@ Each step is one or a few small pull requests, merged only with green checks, an
    - Allowlist: `restored` is added to the media player attributes; nothing else.
    - A saved configuration keeps its own list of managed players; the defaults apply where none is saved. Group members are picked under Settings, Music.
    - Tests: discovery and defaults (speakers and groups managed, TVs and restored players not); group kind from the registry; members from the configuration only; capabilities from `supported_features`; unavailable, restored and odd states in every layout and language; no service call is ever sent (the command list stays read-only).
-10. **Commands:** refuse entities set to read-only in the household configuration, in the backend, with authorization tests that send crafted requests (not through the UI) for a read-only entity, from a person and from a paired device, and expect a refusal; allow-list, audit of what is offered, confirmation for anything that affects more than one device; tested with the owner present, never by automated tests on real devices.
+10. **Commands (not approved; requirements for when it is):**
+   - The backend is the authorization boundary: Home Assistant's non-admin user can still call services, so every command is decided by the backend, never by the interface.
+   - Every command is an allowlisted pair of service and entity domain; unknown services, unknown entities and capabilities the entity does not report are refused.
+   - Read-only entities (household configuration) are refused in the backend; authorization tests send crafted requests, not through the interface, from a person and from a paired device, and expect a refusal.
+   - Paired devices get only the commands explicitly allowed for devices; anything else is refused.
+   - A failed or timed-out command never reports success; each command has a defined authorization path and error path, and the interface shows the real outcome.
+   - Then: allow-list, audit of what is offered, confirmation for anything that affects more than one device; tested with the owner present, never by automated tests on real devices.
 
 Then Phase 3: chart for the backend, network policies as above, sealed Secret.
 
