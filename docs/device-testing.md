@@ -57,6 +57,20 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 
 A failure is anything that needs a second tap, anything cut off or overlapping, text below roughly 13 px, a red bar, or a failed diagnostic.
 
+## Performance budgets
+
+Measured on the devices themselves, live mode, signed in, over the LAN. A budget missed is a failure to report, not to round away.
+
+| Measure | iPad Air 2 (Safari 15) | iPhone 13 |
+|---|---|---|
+| First screen usable after opening (warm cache) | 3 s | 2 s |
+| First screen usable after a Safari restart (cold cache) | 6 s | 4 s |
+| A tap answers visibly (sheet opens, tab switches) | 200 ms | 100 ms |
+| A state change in Home Assistant shown | 2 s | 2 s |
+| Back to live after Wi-Fi off and on, or a wake from sleep | 15 s | 15 s |
+| Page memory after an hour (Safari, Develop menu or a reload never happening by itself) | under 150 MB, no growth after the first 10 minutes | under 150 MB, no growth after the first 10 minutes |
+| Endurance | 24 hours on the wall: no reload by itself, no frozen live view | 1 hour |
+
 ## A wall tablet
 
 - Switch on the child lock in Settings. It belongs to the device, so other devices are not affected.
