@@ -168,18 +168,17 @@ test('live states: loaded, kept current, and never with a credential or who did 
   ha.start();
   await until(() => ha.states());
   const all = ha.states();
-  assert.deepEqual(Object.keys(all).sort(), ['camera.door_one', 'light.lamp_one']);
-  assert.deepEqual(all['camera.door_one'], { s: 'idle', a: {}, lc: 2 }, 'picture with token, access token and context dropped');
+  assert.deepEqual(Object.keys(all).sort(), ['light.lamp_one'], 'a camera is not a domain the dashboard shows, so it is not sent at all');
   assert.equal(ha.status().states, 2);
   await until(() => changes.some((c) => c.reset));
   fake.pushStates({ c: { 'light.lamp_one': { '+': { s: 'off', a: { brightness: 0 }, lc: 3 }, '-': { a: ['friendly_name'] } } } });
   fake.pushStates({ a: { 'sensor.new_one': { s: '21', a: {}, lc: 4 } }, r: ['camera.door_one'] });
-  await until(() => changes.some((c) => c.remove && c.remove.length));
+  await until(() => changes.some((c) => c.set && 'sensor.new_one' in c.set));
   const last = changes.filter((c) => !c.reset);
   const set = Object.assign({}, ...last.map((c) => c.set));
   assert.deepEqual(set['light.lamp_one'], { s: 'off', a: {}, lc: 3 }, 'brightness is not on the allowlist (the dashboard does not read it)');
   assert.deepEqual(set['sensor.new_one'], { s: '21', a: {}, lc: 4 });
-  assert.ok(last.some((c) => c.remove.includes('camera.door_one')));
+  assert.ok(!last.some((c) => c.remove.includes('camera.door_one')), 'its removal is not announced either');
   assert.ok(!ha.states()['camera.door_one']);
   ha.stop();
   const text = JSON.stringify(changes);
@@ -266,8 +265,8 @@ test('the stream never sends an address, and a state that becomes one is removed
   ha.onChange((c) => changes.push(c));
   ha.start();
   await until(() => ha.states());
-  fake.pushStates({ a: { 'sensor.uplink_one': { s: MAC, a: {}, lc: 7 }, 'device_tracker.phone_one': { s: 'home', a: { ip: IP4, latitude: 1 }, lc: 7 }, 'switch.addr_one': { s: 'on', a: {}, lc: 7 } } });
-  await until(() => changes.some((c) => c.set && 'device_tracker.phone_one' in c.set));
+  fake.pushStates({ a: { 'sensor.uplink_one': { s: MAC, a: {}, lc: 7 }, 'sensor.phone_one': { s: 'home', a: { ip: IP4, latitude: 1 }, lc: 7 }, 'switch.addr_one': { s: 'on', a: {}, lc: 7 } } });
+  await until(() => changes.some((c) => c.set && 'sensor.phone_one' in c.set));
   fake.pushStates({ c: { 'switch.addr_one': { '+': { s: IP6 } } } });
   await until(() => changes.some((c) => c.remove && c.remove.includes('switch.addr_one')));
   const now = ha.states();
@@ -362,3 +361,37 @@ test('the registry flags a permanent Cast group, by its device model, and nothin
   });
   assert.deepEqual(reg.entities.map((e) => [e.id, e.group === true]), [['media_player.group', true], ['media_player.speaker', false], ['sensor.on_group_device', false]]);
 });
+
+test('only the dashboard\'s domains are streamed, and withheld (hidden) people never are', async () => {
+  let hidden = new Set(['person.two']);
+  const states = {
+    'person.one': { s: 'home', a: { friendly_name: 'One' }, lc: 1 }, 'person.two': { s: 'not_home', a: { friendly_name: 'Two' }, lc: 1 },
+    'device_tracker.phone': { s: 'home', a: {}, lc: 1 }, 'zone.home': { s: '1', a: {}, lc: 1 }, 'camera.x': { s: 'idle', a: {}, lc: 1 },
+    'automation.x': { s: 'on', a: {}, lc: 1 }, 'light.x': { s: 'on', a: {}, lc: 1 }, 'sun.sun': { s: 'above_horizon', a: {}, lc: 1 },
+  };
+  const own = await startFakeHa({ states });
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast, withhold: () => hidden });
+  const changes = [];
+  ha.onChange((c) => changes.push(c));
+  ha.start();
+  try {
+    await until(() => ha.states());
+    assert.deepEqual(Object.keys(ha.states()).sort(), ['light.x', 'person.one', 'sun.sun']);
+    own.pushStates({ c: { 'person.two': { '+': { s: 'home' } } } });
+    own.pushStates({ a: { 'light.y': { s: 'off', a: {}, lc: 2 } } });
+    await until(() => changes.some((c) => c.set && 'light.y' in c.set));
+    assert.ok(!JSON.stringify(changes).includes('person.two'), 'a hidden person is never named, not even in a change');
+    hidden = new Set();
+    ha.resend();
+    await until(() => changes.some((c) => c.reset && c.set['person.two']));
+    hidden = new Set(['person.one']);
+    ha.resend();
+    await until(() => changes.filter((c) => c.reset).length >= 3 && !('person.one' in changes.filter((c) => c.reset).at(-1).set));
+    const reg = shapeRegistry({ entities: Object.keys(states).map((entity_id) => ({ entity_id })) });
+    assert.deepEqual(reg.entities.map((e) => e.id).sort(), ['light.x', 'person.one', 'person.two', 'sun.sun'], 'the registry carries the shown domains only');
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
+

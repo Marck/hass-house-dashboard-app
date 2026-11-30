@@ -145,3 +145,16 @@ test('a hidden person is not on the home screen; the settings list every person 
     }
   }
 });
+
+test('a hidden person, withheld by the backend, is still listed in the settings so it can be shown again', () => {
+  const tweak = (cfg, d) => {
+    cfg.people.hidden = ['person.away_one'];
+    d.ha = { ...(d.ha || {}), people: { 'person.away_one': 'Named in HA' } };
+    d.people = d.people.filter((p) => p.id !== 'person.away_one');
+  };
+  const html = render({ tweak, state: { settings: true, me: { signedIn: true, kind: 'person' } } });
+  assert.match(html, /aria-checked="false"[^>]*data-action="person-toggle" data-arg="person\.away_one"/);
+  assert.match(html, /Named in HA/);
+  const noName = render({ tweak: (cfg, d) => { tweak(cfg, d); d.ha.people = {}; }, state: { settings: true, me: { signedIn: true, kind: 'person' } } });
+  assert.match(noName, />away_one</, 'without a registry name, the id part');
+});
