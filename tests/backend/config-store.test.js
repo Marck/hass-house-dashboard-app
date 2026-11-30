@@ -83,3 +83,22 @@ test('kept across a restart, in a file only the backend may read', async () => {
   assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.ok(JSON.parse(readFileSync(file, 'utf8')).config);
 });
+
+test('a saved configuration is reported once to the backend (so withheld people are re-applied), a refused one is not', async () => {
+  const saved = [];
+  const own = createConfigStore({ store: jsonFile(join(dir, 'other.json')), onSave: (config) => saved.push(config.label) });
+  const srv = createServer(createHandler({ mode: 'demo', root: dir, auth: fakeAuth, configStore: own }));
+  await new Promise((done) => srv.listen(0, '127.0.0.1', done));
+  const put = (who, body) => new Promise((done) => {
+    const req = request({ host: '127.0.0.1', port: srv.address().port, path: '/api/config', method: 'PUT', headers: { 'x-who': who, 'content-type': 'application/json' } }, (res) => { res.resume(); res.on('end', () => done(res.statusCode)); });
+    req.end(JSON.stringify(body));
+  });
+  try {
+    assert.equal(await put('person', { revision: 0, config: cfg('a') }), 200);
+    assert.equal(await put('device', { revision: 1, config: cfg('b') }), 403);
+    assert.equal(await put('person', { revision: 0, config: cfg('c') }), 409);
+    assert.deepEqual(saved, ['a']);
+  } finally {
+    srv.close();
+  }
+});

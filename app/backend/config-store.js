@@ -16,7 +16,7 @@ const json = (res, status, value) => {
 };
 
 /** `store` is a jsonFile(). Writes carry the revision they were based on, so a stale device cannot overwrite a newer edit. */
-export function createConfigStore({ store }) {
+export function createConfigStore({ store, onSave = () => {} }) {
   const loaded = store.read();
   let state = loaded && Number.isInteger(loaded.revision) && loaded.config && typeof loaded.config === 'object'
     ? { revision: loaded.revision, config: loaded.config } : { revision: 0, config: null };
@@ -37,6 +37,7 @@ export function createConfigStore({ store }) {
     const next = { revision: state.revision + 1, config };
     store.write(next);
     state = next;
+    onSave(state.config);
     return json(res, 200, { revision: state.revision }), true;
   }
 

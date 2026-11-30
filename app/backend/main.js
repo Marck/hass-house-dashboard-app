@@ -29,14 +29,19 @@ try {
   const sign = authSettings(process.env);
   if (config.mode === 'live') {
     const haConfig = haSettings(process.env);
-    ha = createHa(haConfig);
+    // Hidden people never leave the backend (the household's configuration, Settings, People).
+    const hiddenPeople = () => {
+      const people = configStore && configStore.get().config && configStore.get().config.people;
+      return new Set(people && Array.isArray(people.hidden) ? people.hidden.filter((id) => typeof id === 'string' && id.startsWith('person.')) : []);
+    };
+    ha = createHa({ ...haConfig, withhold: hiddenPeople });
     energy = createEnergy({ ha });
     avatars = createAvatars(haConfig);
   }
   if (sign.mode === 'oidc') {
     auth = createAuth({ ...sign, devices: createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) }) });
     // The household's configuration; without sign-in it stays in each browser.
-    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`) });
+    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend() });
   }
 } catch (error) {
   console.error(`Not started: ${error.message}`);

@@ -54,6 +54,12 @@ const ALLOWED_ATTR = {
   device_tracker: ['friendly_name'],
   zone: ['friendly_name'],
 };
+// Only the domains the dashboard shows reach the browser, as states and as
+// registry entries: no device trackers, zones, cameras, calendars, scripts or
+// anything else Home Assistant has. Add a domain only with a documented reason.
+export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person']);
+const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
+
 /** The attribute names an entity of this domain may send to the browser. */
 export const allowedAttributes = (domain) => ALLOWED_ATTR[domain] || BASE_ATTR;
 // Entities that are a location or a network name whatever their state: a
@@ -89,10 +95,14 @@ export function cleanState(compressed, id = '') {
   return { s: String(compressed && compressed.s), a: attributes, lc: Number(compressed && (compressed.lc || compressed.lu)) || null };
 }
 
-/** Every state that may reach the browser, cleaned; the ones that may not are left out. */
-function cleanAll(entries) {
+/**
+ * Every state that may reach the browser, cleaned; the ones that may not are
+ * left out: other domains, and entities the household withholds (hidden people).
+ */
+function cleanAll(entries, withheld = new Set()) {
   const out = {};
   for (const [id, st] of entries) {
+    if (!streamed(id) || withheld.has(id)) continue;
     const clean = cleanState(st, id);
     if (clean) out[id] = clean;
   }
@@ -140,7 +150,7 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
     areas: areas.map((a) => ({ id: a.area_id, name: a.name, floor: a.floor_id || null })),
     devices: devices.length,
     entities: entities
-      .filter((e) => !e.disabled_by)
+      .filter((e) => !e.disabled_by && streamed(e.entity_id))
       .map((e) => ({
         id: e.entity_id,
         domain: e.entity_id.split('.')[0],
@@ -158,7 +168,11 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
  * `WebSocketImpl` and `timers` are for tests. `status()` and `registry()` are
  * what the API serves.
  */
-export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log = console, now = Date.now, timers = globalThis }) {
+/**
+ * `withhold()` returns the entity ids the household does not want in browsers
+ * (hidden people); they stay in the backend. Call `resend()` after it changes.
+ */
+export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log = console, now = Date.now, timers = globalThis, withhold = () => new Set() }) {
   let ws = null;
   let state = 'stopped'; // connecting, connected, auth_failed, unreachable, stopped
   let version = null;
@@ -254,10 +268,12 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     let out;
     if (pending.reset) out = { reset: true, set: snapshot() };
     else {
-      const set = cleanAll([...pending.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]));
+      const withheld = withhold();
+      const set = cleanAll([...pending.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld);
       // A state that turned into an address is removed, so its last value does not linger.
-      const hidden = [...pending.set].filter((id) => states.has(id) && !(id in set));
-      out = { set, remove: [...pending.remove, ...hidden] };
+      // A removed entity that was never streamed, or is withheld, is not named either.
+      const hidden = [...pending.set].filter((id) => states.has(id) && streamed(id) && !withheld.has(id) && !(id in set));
+      out = { set, remove: [...pending.remove].filter((id) => streamed(id) && !withheld.has(id)).concat(hidden) };
     }
     pending = null;
     for (const fn of listeners) {
@@ -269,7 +285,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     }
   }
 
-  const snapshot = () => cleanAll(states);
+  const snapshot = () => cleanAll(states, withhold());
 
   /** Home Assistant's state message: a = added (full), c = changed (diff), r = removed. */
   function onStates(event) {
@@ -440,6 +456,10 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     },
     /** The UniFi and Zigbee map (network.js): opaque ids, no addresses. */
     network: () => (state === 'connected' && !fresh && netRegistry ? buildNetwork(netRegistry, states, now()) : null),
+    /** Send every state again (for example after the household hid or showed a person). */
+    resend() {
+      if (state === 'connected' && !fresh) queue({ reset: true });
+    },
     /** fn({ reset, set, remove }) after each batch; returns a function that stops it. */
     onChange(fn) {
       listeners.add(fn);

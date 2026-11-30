@@ -61,7 +61,7 @@ export function buildLive(d, registry, states) {
     d.floorDefs[fl.id] = { nameKey: lit(fl.name), tabKey: lit(fl.name), rooms: [] };
   });
   d.roomDefs = {};
-  d.ha = { areas: {}, devices: {}, entities: {} };
+  d.ha = { areas: {}, devices: {}, entities: {}, people: {} };
   d.lights = {};
   d.switches = {};
   d.climate = {};
@@ -79,6 +79,8 @@ export function buildLive(d, registry, states) {
   });
   registry.entities.forEach((e) => {
     const st = states[e.id];
+    // A hidden person's state stays in the backend; the settings still list them by their registry name.
+    if (e.domain === 'person') d.ha.people[e.id] = e.name || null;
     const kind = kindOf(e.id, st && st.a);
     if (!kind || e.hidden || e.category) return;
     d.ha.entities[e.id] = { kind, area: e.area, name: nameOf(e, st), ...(e.group === true ? { group: true } : {}) };

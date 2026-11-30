@@ -245,7 +245,12 @@ export function settingsSheet(c) {
       ${diagnosticsSection(c)}${aboutSection(c)}`);
   }
   // Who the home screen shows; Home Assistant has every person, the household may not want all of them on a wall tablet.
-  const people = d.people.length ? `<section>${eyebrow(t('settings.people'))}<p class="muted">${t('settings.people.hint')}</p><ul class="ed-list">${d.people.map((p) => {
+  // Hidden people are withheld by the backend, so they are listed from the configuration with their registry name.
+  const known = new Set(d.people.map((p) => p.id));
+  const hiddenRows = ((cfg.people && cfg.people.hidden) || []).filter((id) => !known.has(id) && id.startsWith('person.'))
+    .map((id) => ({ id, nameKey: { text: (d.ha && d.ha.people && d.ha.people[id]) || id.split('.')[1] } }));
+  const everyone = d.people.concat(hiddenRows);
+  const people = everyone.length ? `<section>${eyebrow(t('settings.people'))}<p class="muted">${t('settings.people.hint')}</p><ul class="ed-list">${everyone.map((p) => {
     const name = c.tx(p.nameKey);
     return `<li class="tile ed-row"><span class="ic-box">${icon('user')}</span><span class="ed-name"><b>${t(p.nameKey)}</b></span>
       ${toggle({ on: !personHidden(cfg, p.id), label: t('settings.people.show', { name }), action: 'person-toggle', arg: p.id })}</li>`;
