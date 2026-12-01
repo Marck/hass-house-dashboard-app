@@ -978,6 +978,12 @@ Append an entry whenever meaningful work is completed:
 - Tests/evidence: defaults, group kind, members, capabilities, a member shown once under its playing group, odd and unavailable states in every layout and language, every music control classified as a command, no service call in the backend's command list. On the real instance: 13 players, 5 managed by default.
 - Blockers: the device checklists and the step 10 approval.
 
+## Progress update: 2026-12-01
+
+- Phase: 2. Follow-up of the security review answers; nothing outside the standing preview-release permission.
+- Completed: the system OpenSSL removed from the runtime image with the only two programs that used it (Alpine's package manager and busybox's TLS helper); the release scan has no high finding left in image packages. Residual findings documented with identifiers and exposure, including Node's bundled OpenSSL, which scanners do not see; their acceptance needs the owner. Tests for the 20-stream limit (boundary, concurrent opens, slots freed) and read-command timeouts (cleanup, reset, recovery). A log check added to the privacy regression tests. The control status table has one column per label. A per-check results record for the devices. A network isolation test plan, kept private, waits for the owner's approval.
+- Blockers: the test pod (owner approval), the device checklists, acceptance of the residual image findings.
+
 ## 12. Open questions / required inputs
 
 Resolve these at the appropriate gate; do not block the planning document on details that can safely wait.

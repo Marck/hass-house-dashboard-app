@@ -64,45 +64,55 @@ Checked without reproducing any value. This summary follows the rule of plan sec
 | Personal and account references | Removed from the current documentation on 2026-11-23. Older commits and two pull request descriptions mentioned a private application's name; no credential, so history is not rewritten |
 | Exposed credential to rotate | None found |
 
-## Security control status, 2026-11-30
+## Security control status, 2026-12-01
 
-Labels: Implemented; Automated-tested; Verified in preview (checked on the running preview, read-only); Verified on physical device; Not yet verified; Requires owner approval. A label says how far a control has been shown to work, not more: a passing unit test is not a security review (section 7.4 of the plan is that review).
+One column per label, so no cell mixes two statuses: Implemented, Automated-tested, Verified in preview (checked on the running preview), Verified on physical device. A cell says Yes, Not yet verified, Requires owner approval, or n/a when the check does not apply. An automated test is never deployment-level proof; the security review (plan, section 7.4) is.
 
-| Area | Control | Status |
-|---|---|---|
-| Data minimisation | Only the shown domains reach a browser, as states and in the registry; hidden people stay in the backend | Implemented, Automated-tested, Verified in preview (domains and counts checked in the pod) |
-| | Attribute allowlist per domain; address, geocoded location and Wi-Fi name entities dropped | Implemented, Automated-tested, Verified in preview |
-| | No coordinates, addresses, account ids or picture addresses in browser responses | Implemented, Automated-tested, Verified in preview |
-| Credential | Token only in the backend's mounted Secret, read from a file; never in a page, browser storage, an API response, a log or an error | Implemented, Automated-tested |
-| | Backend answers with its own shapes, never a raw Home Assistant response | Implemented, Automated-tested |
-| | Missing or empty settings stop the backend with a message that names the setting, not its value; a refused token is retried every 5 minutes without crashing | Implemented, Automated-tested |
-| | Dashboard's own non-admin user and token; the old one no longer used | Implemented, Verified in preview (compared in the cluster, value never shown) |
-| | Rotation: new token for the same user, resealed (`docs/deployment.md`); revoking it affects only the dashboard | Implemented (procedure); revocation check optional, not run |
-| | Home Assistant is not a least-privilege boundary: a non-admin user may still call services, so the backend is the authorization boundary; today it can send read commands only | Implemented, Automated-tested (only read commands can be sent) |
-| Sign-in and sessions | OIDC authorization code with PKCE, state, nonce and a fixed redirect address | Implemented, Automated-tested |
-| | Cookies `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`; session ids from 32 random bytes, stored hashed | Implemented, Automated-tested |
-| | No session token in browser storage (it holds preferences, the configuration and the child lock only) | Implemented (checked in the code) |
-| | Safari 15 cookie persistence on the iPad, after restarts | Not yet verified |
-| Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Implemented, Automated-tested |
-| | Removing a device refuses its next request at once and ends its live stream; a picture must be revalidated, so it stops too | Implemented, Automated-tested |
-| | Pairing on the iPad after a Safari restart and after 7 days | Not yet verified |
-| Pictures | Only Home Assistant picture paths, always fetched from Home Assistant's own address, no redirects followed, raster types up to 1 MB, no SVG; odd encodings refused; sign-in checked on every request | Implemented, Automated-tested, Verified in preview |
-| Demo isolation | The public image starts in demo mode and refuses to start with Home Assistant settings, even with a reachable Home Assistant and a valid token | Implemented, Automated-tested |
-| Robustness | Body size limits, reconnect backoff, bounded registry reloads | Implemented, Automated-tested |
-| | At most 20 live streams, command timeouts | Implemented; not yet covered by a test |
-| | Memory and stability over long sessions | Not yet verified |
-| Network isolation | Network policies exist in the chart | Implemented |
-| | Their configuration matches the design | Not yet verified (part of 7.4) |
-| | The cluster enforces them, and unauthorized traffic fails | Not yet verified; needs the test pod: Requires owner approval |
-| | LAN and VPN only for the dashboard; Home Assistant's API not public | Not yet verified (part of 7.4) |
-| | No browser traffic to Home Assistant (`connect-src 'self'`) | Implemented |
-| Supply chain | Privacy check in every verify; history, CI logs and pull requests scanned 2026-11-23 | Implemented, Automated-tested |
-| | Every published image scanned (2026-11-23, v0.2.0 to v0.6.0 on 2026-11-29) | Implemented |
-| | `npm audit`: no known vulnerability (2026-11-30) | Implemented |
-| | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Implemented, Automated-tested |
-| | Every published image: an SBOM (workflow artifact) and a vulnerability scan that fails on a critical finding, findings listed in the run summary | Implemented; first run with the next release |
-| | Runtime image without package managers, with Alpine's security fixes (scan 2026-11-30: v0.7.0 had 1 critical and 24 high findings; the hardened build has no critical and 10 high, all in Alpine's OpenSSL packages with no fixed version yet, which Node does not use: it bundles its own OpenSSL, updated with Node releases) | Implemented, Automated-tested |
-| Commands | No service call can be sent; step 10 not approved | Implemented, Automated-tested |
+| Area | Control | Implemented | Automated-tested | Verified in preview | Verified on physical device |
+|---|---|---|---|---|---|
+| Data minimisation | Only the shown domains reach a browser (states and registry); hidden people stay in the backend; nothing of them in changes, removals or logs | Yes | Yes | Yes | n/a |
+|  | Attribute allowlist per domain; no coordinates, addresses, account ids, Wi-Fi names or picture addresses in browser responses | Yes | Yes | Yes | n/a |
+| Credential | Token only in the backend's mounted Secret; never in a page, browser storage, an API response, a log or an error; no raw Home Assistant response | Yes | Yes | Not yet verified | n/a |
+|  | Missing or empty settings stop the backend with the setting's name, not its value; a refused token is retried every 5 minutes | Yes | Yes | Not yet verified | n/a |
+|  | The dashboard's own non-admin user and token; the old one unused | Yes | n/a | Yes | n/a |
+|  | Rotation procedure (new token, resealed); revocation check optional by the owner's decision | Yes | n/a | Not yet verified | n/a |
+|  | Read commands only; no service call path exists (the backend is the authorization boundary) | Yes | Yes | Not yet verified | n/a |
+| Sign-in and sessions | OIDC code flow with PKCE, state, nonce, fixed redirect address | Yes | Yes | Not yet verified | n/a |
+|  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Not yet verified | Not yet verified |
+|  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
+| Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
+|  | Removing a device refuses its next request, ends its stream and stops its pictures | Yes | Yes | Not yet verified | Not yet verified |
+| Pictures | Home Assistant paths only, fetched from Home Assistant's own address, no redirects, raster up to 1 MB, odd encodings refused, sign-in on every request | Yes | Yes | Yes | n/a |
+| Demo isolation | The public image runs as a demo and refuses Home Assistant settings, even with a reachable Home Assistant and a valid token | Yes | Yes | n/a | n/a |
+| Robustness | Body size limits, reconnect backoff, bounded registry reloads | Yes | Yes | Not yet verified | n/a |
+|  | At most 20 live streams: boundary, concurrent opens, slots freed on close | Yes | Yes | Not yet verified | n/a |
+|  | Read-command timeouts: a stuck command fails, nothing is left waiting, the connection resets and comes back | Yes | Yes | Not yet verified | n/a |
+|  | Memory and stability over long sessions | Yes | n/a | Not yet verified | Not yet verified |
+| Network isolation | Network policies exist in the chart | Yes | n/a | Not yet verified | n/a |
+|  | Their configuration matches the design | Not yet verified | n/a | Not yet verified | n/a |
+|  | The cluster enforces them; unauthorized traffic fails | Not yet verified | n/a | Requires owner approval | n/a |
+|  | LAN and VPN only; Home Assistant's API not public | Not yet verified | n/a | Not yet verified | n/a |
+|  | No browser traffic to Home Assistant (`connect-src 'self'`) | Yes | n/a | Not yet verified | n/a |
+| Supply chain | Privacy check on every verify; history, CI logs and pull requests scanned (2026-11-23) | Yes | Yes | n/a | n/a |
+|  | Every published image scanned for credentials (2026-11-23; v0.2.0 to v0.6.0 on 2026-11-29) | Yes | n/a | n/a | n/a |
+|  | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Yes | Yes | n/a | n/a |
+|  | Every published image: an SBOM (attached to the release) and a scan failing on a critical finding | Yes | Yes | n/a | n/a |
+|  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Not yet verified | n/a |
+| Commands | No service call can be sent; step 10 not approved | Yes | Yes | n/a | n/a |
+
+### Residual image findings, 2026-12-01
+
+The release image is not free of known vulnerabilities. What is left, with the evidence:
+
+| Where | Identifier | Severity | Fix | Exposure |
+|---|---|---|---|---|
+| busybox 1.37.0-r31 (Alpine package) | CVE-2025-60876 | Medium | none published | busybox `wget` request splitting; busybox runs only the image's start script (`sh`) and nothing runs `wget` |
+| Node's bundled OpenSSL 3.5.9 (inside the `node` binary, not seen by image scanners) | CVE-2026-107494, CVE-2026-124709 | High (as rated for OpenSSL) | with a Node release | QUIC only; the backend opens no QUIC connection |
+| | CVE-2026-121482 | High | with a Node release | CMS and PKCS#7 verification with CRL checks; Node's crypto API does not offer it |
+| | CVE-2026-84786 | High | with a Node release | DANE-enabled TLS clients; Node does not support DANE |
+| | CVE-2026-107493 | High | with a Node release | reading a failing PEM certificate list into a stack; the backend loads no external certificate files and sets no extra CAs |
+
+How this was established: the system OpenSSL packages (where the scanner reported the five identifiers ten times, once per library) are removed from the image together with the only two programs that linked them (`apk` and busybox's `ssl_client`, found by checking every executable and library in the image); Node links neither (checked with `ldd`) and uses its bundled CA certificates (no setting tells it otherwise; the identity provider's discovery loads over them). The exposure column for Node's bundled copy is an assessment from the published descriptions, not a test. Accepting these as monitored residual risk requires the owner's written acceptance; they are reassessed on every Node and Alpine release, and the image scan on every release fails on a critical finding.
 
 ## People and pictures
 

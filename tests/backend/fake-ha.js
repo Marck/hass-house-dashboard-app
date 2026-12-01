@@ -68,6 +68,7 @@ export async function startFakeHa({ token = TOKEN, data = DATA, states = STATES,
   const watchers = new Set(); // { say, id, eventType }
   const eventTypes = [];
   const sent = []; // full messages of commands answered by a function, to check their parameters
+  const silent = new Set(); // command types left unanswered, to test timeouts
   // Plain HTTP (pictures): answered by the test's own handler when it gives one.
   const server = createServer((req, res) => (http ? http(req, res) : (res.writeHead(404), res.end())));
   server.on('upgrade', (req, socket) => {
@@ -110,6 +111,7 @@ export async function startFakeHa({ token = TOKEN, data = DATA, states = STATES,
           if (result instanceof Error) say({ id: msg.id, type: 'result', success: false, error: { code: result.message, message: result.message } });
           else say({ id: msg.id, type: 'result', success: true, result });
         }
+        else if (silent.has(msg.type)) { /* never answered */ }
         else if (data[msg.type]) say({ id: msg.id, type: 'result', success: true, result: data[msg.type] });
         else say({ id: msg.id, type: 'result', success: false, error: { code: 'unknown_command', message: 'Unknown command.' } });
       }
@@ -131,6 +133,8 @@ export async function startFakeHa({ token = TOKEN, data = DATA, states = STATES,
     eventTypes,
     /** Fires a registry event (e.g. area_registry_updated) to whoever subscribed to it. */
     pushEvent: (eventType) => { for (const w of watchers) if (w.eventType === eventType) w.say({ id: w.id, type: 'event', event: { event_type: eventType, data: { action: 'update' } } }); },
+    /** Command types to leave unanswered from now on (a slow or stuck Home Assistant). */
+    silent,
     /** Cuts every open connection, as a restart of Home Assistant would. */
     dropAll: () => { for (const s of sockets) s.destroy(); },
     close: () => new Promise((done) => { for (const s of sockets) s.destroy(); server.close(done); }),

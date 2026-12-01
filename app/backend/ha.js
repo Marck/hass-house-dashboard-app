@@ -456,6 +456,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     },
     /** The UniFi and Zigbee map (network.js): opaque ids, no addresses. */
     network: () => (state === 'connected' && !fresh && netRegistry ? buildNetwork(netRegistry, states, now()) : null),
+    /** Read commands still waiting for an answer (tests: nothing may be left behind). */
+    pendingCommands: () => waiting.size,
     /** Send every state again (for example after the household hid or showed a person). */
     resend() {
       if (state === 'connected' && !fresh) queue({ reset: true });
