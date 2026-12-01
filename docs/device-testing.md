@@ -80,3 +80,9 @@ Measured on the devices themselves, live mode, signed in, over the LAN. A budget
 ## Record the result
 
 Note the device, the system version, the commit from Settings, About, whether it was a real device or an emulator, and what failed, in the test report in [testing.md](testing.md). Do not add screenshots that show names you typed.
+
+One row per check, never a single overall pass: a check counts as verified only on the real device, and a failure or limitation is written down as found.
+
+| Date | Device and system | Commit | Check (row of the checklist or budget) | Result: pass, fail or limited | Notes |
+|---|---|---|---|---|---|
+| | | | | | |

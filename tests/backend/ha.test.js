@@ -370,7 +370,8 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
     'automation.x': { s: 'on', a: {}, lc: 1 }, 'light.x': { s: 'on', a: {}, lc: 1 }, 'sun.sun': { s: 'above_horizon', a: {}, lc: 1 },
   };
   const own = await startFakeHa({ states });
-  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast, withhold: () => hidden });
+  const logged = quiet();
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: logged.log, timers: fast, withhold: () => hidden });
   const changes = [];
   ha.onChange((c) => changes.push(c));
   ha.start();
@@ -389,9 +390,42 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
     await until(() => changes.filter((c) => c.reset).length >= 3 && !('person.one' in changes.filter((c) => c.reset).at(-1).set));
     const reg = shapeRegistry({ entities: Object.keys(states).map((entity_id) => ({ entity_id })) });
     assert.deepEqual(reg.entities.map((e) => e.id).sort(), ['light.x', 'person.one', 'person.two', 'sun.sun'], 'the registry carries the shown domains only');
+    assert.ok(!logged.lines.some((l) => /person\.|device_tracker|zone\./.test(l)), 'no person, tracker or zone in the log');
   } finally {
     ha.stop();
     await own.close();
   }
 });
 
+
+test('a read command that is never answered times out, is cleaned up, and the next one works', async () => {
+  const own = await startFakeHa();
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast });
+  ha.start();
+  try {
+    await until(() => ha.states() && ha.registry());
+    own.silent.add('config/floor_registry/list');
+    const started = Date.now();
+    const stuck = [ha.command('config/floor_registry/list'), ha.command('config/floor_registry/list')];
+    assert.equal(ha.pendingCommands(), 2, 'two in flight at once');
+    const results = await Promise.allSettled(stuck);
+    assert.ok(results.every((r) => r.status === 'rejected'), 'both fail, neither hangs');
+    assert.equal(results[0].reason.message, 'timeout');
+    assert.ok(['timeout', 'disconnected'].includes(results[1].reason.message), 'the other ends with the reset connection');
+    assert.ok(Date.now() - started >= 250, 'after the timeout (30 s, 100 times faster here), not before');
+    assert.equal(ha.pendingCommands(), 0, 'nothing left waiting');
+    own.silent.clear();
+    // A stuck command resets the connection; it comes back by itself and answers again.
+    await until(() => ha.status().state === 'connected' && ha.states());
+    assert.ok(Array.isArray(await ha.command('config/floor_registry/list')), 'the next command is answered');
+    own.silent.add('config/area_registry/list');
+    const pending = ha.command('config/area_registry/list');
+    own.dropAll();
+    await assert.rejects(pending);
+    assert.equal(ha.pendingCommands(), 0, 'a lost connection cleans up what was waiting');
+    await assert.rejects(ha.command('call_service'), /refused/, 'only read commands exist');
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});

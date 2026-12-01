@@ -24,13 +24,15 @@ RUN GIT_SHA="$GIT_SHA" GIT_TAG="$GIT_TAG" GIT_MODIFIED="$GIT_MODIFIED" BUILD_CHA
 
 # Stage 2 copies the production dependencies from stage 1 (oauth4webapi, no
 # further ones). Its one RUN step (emulated for other architectures) takes the
-# Alpine security fixes published after the base image and removes the package
-# managers, which the dashboard never runs and which carry their own
-# vulnerabilities. It writes nothing at run time, so the root filesystem can be
+# Alpine security fixes published after the base image, removes the package
+# managers, which the dashboard never runs, and removes the system OpenSSL with
+# the only two programs that used it (apk and busybox's ssl_client): Node
+# bundles its own OpenSSL, zlib and CA certificates. It writes nothing at run time, so the root filesystem can be
 # read-only. User 101 matches the chart's securityContext; it only reads files.
 FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 RUN apk upgrade --no-cache \
- && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+ && apk del --no-cache apk-tools libapk ssl_client libssl3 libcrypto3
 WORKDIR /app
 COPY --from=info /src/node_modules node_modules
 COPY app/backend backend
