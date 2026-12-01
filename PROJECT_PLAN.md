@@ -596,7 +596,7 @@ Injection and input handling
 
 Authentication, sessions and authorization
 
-- [ ] An authorization matrix test: every route for no session, an expired or revoked session, a paired device and a person, including commands.
+- [x] An authorization matrix test: every route for no session, an expired or revoked session, a paired device and a person, including commands. Done 2026-12-01 (`tests/backend/authorization.test.js`, with a check that no API route escapes it; expired, forged and removed sessions in `tests/backend/auth.test.js`).
 - [ ] Cross-site requests (CSRF): every state-changing route refuses a foreign origin; cookies stay `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`.
 - [ ] OIDC: state, nonce, PKCE and the fixed redirect URI cannot be bypassed; session fixation is not possible.
 - [ ] Pairing: guessing is rate limited, codes expire, an anonymous flood cannot push out a real pairing, a device cannot approve or remove devices.

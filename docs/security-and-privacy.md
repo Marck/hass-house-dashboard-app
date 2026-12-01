@@ -80,6 +80,7 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 | Sign-in and sessions | OIDC code flow with PKCE, state, nonce, fixed redirect address | Yes | Yes | Not yet verified | n/a |
 |  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Not yet verified | Not yet verified |
 |  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
+| Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Not yet verified | n/a |
 | Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
 |  | Removing a device refuses its next request, ends its stream and stops its pictures | Yes | Yes | Not yet verified | Not yet verified |
 | Pictures | Home Assistant paths only, fetched from Home Assistant's own address, no redirects, raster up to 1 MB, odd encodings refused, sign-in on every request | Yes | Yes | Yes | n/a |
