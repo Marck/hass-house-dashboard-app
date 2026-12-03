@@ -198,3 +198,11 @@ test('people show their zone only: home, away, another zone or unknown, no batte
   assert.deepEqual(['state', 'nameKey'].map((k) => d.people.find((p) => p.id === 'person.a')[k]), ['unknown', { text: `Al ${EVIL}` }], 'a removed person shows as unknown, under their name');
   assert.equal(personOf('person.x', null).nameKey.text, 'x');
 });
+
+test('live: no EV card while nothing is mapped (no charger); it stays reachable while editing the layout', () => {
+  const { d, cfg } = live();
+  cfg.cards.energy = [...new Set([...cfg.cards.energy, 'ev'])];
+  const s = { ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'energy', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() };
+  assert.ok(!appView(context(s, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'hidden in live without a mapping');
+  assert.ok(appView(context({ ...s, edit: true }, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'visible while editing');
+});

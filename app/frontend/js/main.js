@@ -5,7 +5,7 @@ import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, MODES, SUN_STATES } from './theme.js';
 import { commands, applyConfig, readOnlyEntity } from './model.js';
 import { musicCommands, groupable, tempGroup } from './music.js';
-import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES } from './onboard.js';
+import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
 import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption } from './config.js';
 import { appView, context } from './views/app.js';
 import { climateVisual, climateStatus } from './views/room.js';
@@ -276,11 +276,8 @@ const sync = createConfigSync({
   adopt(config) {
     cfg = normalizeConfig(config, d);
     saveJson(CONFIG_KEY, serializeConfig(cfg));
-    // The household is set up already: this device skips the setup.
-    if (s.onboard) {
-      s.onboard = null;
-      saveSetup('done');
-    }
+    // The household is set up already: this device gets only its own steps (language and theme, child lock).
+    if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(DEVICE_STEPS);
     applyConfig(d, cfg);
     route();
     render();
@@ -691,14 +688,16 @@ const actions = {
       moveStep(s.onboard, 'next');
       return;
     }
-    applyOnboarding(cfg, s.onboard);
+    if (!deviceOnly(s.onboard)) applyOnboarding(cfg, s.onboard);
     actions['onboard-skip']();
   },
   /** Leave the setup. What was chosen so far stays; everything is in the settings too. */
   'onboard-skip'() {
+    // The device steps change only this device; the household's configuration is not saved again.
+    const household = !deviceOnly(s.onboard);
     s.onboard = null;
     saveSetup('done');
-    commit();
+    if (household) commit();
     toast('toast.setupDone');
   },
   // The next three are designs of what the backend will do. Nothing is contacted.

@@ -29,6 +29,8 @@ export function evCard(c) {
   const gear = `<button type="button" class="icon-btn is-small" aria-label="${t('ev.configure')}" ${act('settings')}>${icon('gear')}</button>`;
   const head = `<header class="card-head"><span class="ic-box">${icon('car')}</span><h2>${t('card.ev')}</h2>
     <span class="muted">${t('ev.count', { n: f.num(shown.length), total: f.num(EV_SLOTS.length) })}</span>${gear}</header>`;
+  // Live, with nothing mapped: no EV card at all (there is no charger to show); it stays reachable while editing the layout.
+  if (!shown.length && d.live && !s.edit) return '';
   if (!shown.length) {
     return `<section class="card" id="card-ev">${head}<p class="muted">${t('ev.empty')}</p>
       <div class="btn-row"><button type="button" class="btn" ${act('settings')}>${icon('gear')}<span>${t('ev.choose')}</span></button></div></section>`;

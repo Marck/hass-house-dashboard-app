@@ -7,6 +7,8 @@
 import { edit } from './config.js';
 
 export const ONBOARD_STEPS = ['welcome', 'connection', 'signin', 'rooms', 'features', 'lock'];
+/** A device that finds the household already set up gets only what belongs to the device. */
+export const DEVICE_STEPS = ['welcome', 'lock'];
 /** How people will sign in once there is a backend. */
 export const SIGNIN_MODES = ['oidc', 'hass'];
 /** Shown on the device that asks to be paired. Fixed in the demo; random and short-lived for real. */
@@ -23,7 +25,12 @@ export function needsOnboarding(storedConfig, setup) {
   return !storedConfig || state.started === true;
 }
 
-export const startOnboarding = () => ({ step: 0, skipRooms: [] });
+export const startOnboarding = (steps = ONBOARD_STEPS) => ({ step: 0, skipRooms: [], steps: [...steps] });
+
+/** The steps of this setup (a setup saved before steps existed is the full one). */
+export const stepsOf = (o) => (o && Array.isArray(o.steps) && o.steps.length ? o.steps : ONBOARD_STEPS);
+/** Only the device's own steps: language and theme, and the child lock. */
+export const deviceOnly = (o) => stepsOf(o).every((id) => DEVICE_STEPS.includes(id));
 
 /**
  * Connection and sign-in choices. Designs in Phase 1, kept per device so the
@@ -39,10 +46,10 @@ export function normalizeAccess(raw) {
   return { connected: raw.connected === true, signin: SIGNIN_MODES.includes(signin) ? signin : base.signin, paired: raw.paired === true };
 }
 
-export const isLastStep = (o) => o.step >= ONBOARD_STEPS.length - 1;
+export const isLastStep = (o) => o.step >= stepsOf(o).length - 1;
 
 export function moveStep(o, dir) {
-  o.step = Math.min(ONBOARD_STEPS.length - 1, Math.max(0, o.step + (dir === 'back' ? -1 : 1)));
+  o.step = Math.min(stepsOf(o).length - 1, Math.max(0, o.step + (dir === 'back' ? -1 : 1)));
 }
 
 export function toggleRoom(o, roomId) {
