@@ -472,7 +472,7 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 
 - [x] Registry discovery with update subscriptions; an entity's area through its device.
 - [x] Room-to-area links, inclusions and exclusions in the backend; missing areas are reported.
-- [ ] EV: live statistics. Still demo data in live mode; not scheduled.
+- [ ] EV: live statistics. Parked (2026-12-03): no charger in Home Assistant yet; the card keeps demo data and says so.
 - [x] Network from UniFi and ZHA through Home Assistant, checked against what each integration really exposes (step 8).
 
 ### 6.8 Music with several speakers (step 9)
@@ -609,8 +609,8 @@ Denial of service
 Supply chain and platform
 
 - [ ] Dependency audit (`npm audit`) and an image scan (Trivy or Grype) with no open high or critical issue; base image and dependencies pinned; an SBOM generated.
-- [x] NetworkPolicy enforcement proven with a test pod (needs approval): the dashboard reaches only DNS, the identity provider and the Home Assistant API port; nothing else in the cluster reaches the dashboard. In-cluster part done 2026-12-03 with the owner's approval (report private): enforced. The checks from outside the LAN are the next item.
-- [ ] Proof that the LAN and VPN restriction on the route holds for traffic from outside; if it does not, a working alternative.
+- [x] NetworkPolicy enforcement proven with a test pod (needs approval): the dashboard reaches only DNS, the identity provider and the Home Assistant API port; nothing else in the cluster reaches the dashboard. In-cluster part done 2026-12-03 with the owner's approval (report private): enforced. The checks from outside the LAN followed the same day.
+- [x] Proof that the LAN and VPN restriction on the route holds for traffic from outside; if it does not, a working alternative. Done 2026-12-03 from the owner's phone: refused without VPN, open with VPN; no tunnel route serves the dashboard or Home Assistant. A tunnel route for either would bypass lan-only (its allow list includes the pod network), so none may be added without a review.
 - [ ] Pod Security `restricted`, read-only root filesystem, no service account token, the token mounted read-only.
 
 Result
@@ -988,7 +988,8 @@ Append an entry whenever meaningful work is completed:
 
 - Phase: 2, security review (7.4), network part, with the owner's approval.
 - Completed: the in-cluster network test with two throwaway pods (removed afterwards, the dashboard untouched): the dashboard's egress is limited to DNS, the identity provider and Home Assistant's API, and an unrelated workload reaches neither the dashboard nor Home Assistant's API. Pod Security `restricted` is enforced in the dashboard namespace. The owner accepted the residual image findings as monitored risk. Report and details kept private.
-- Still to do: the checks from outside the LAN (with and without VPN, tunnel routes), with the owner's phone.
+- Later that day: the checks from outside the LAN, from the owner's phone: the dashboard and Home Assistant are refused without VPN and open with it; no tunnel route serves either host. The network isolation test is complete.
+- EV charging from live statistics parked until the owner has a charger in Home Assistant.
 
 ## 12. Open questions / required inputs
 
