@@ -89,10 +89,11 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 |  | At most 20 live streams: boundary, concurrent opens, slots freed on close | Yes | Yes | Not yet verified | n/a |
 |  | Read-command timeouts: a stuck command fails, nothing is left waiting, the connection resets and comes back | Yes | Yes | Not yet verified | n/a |
 |  | Memory and stability over long sessions | Yes | n/a | Not yet verified | Not yet verified |
-| Network isolation | Network policies exist in the chart | Yes | n/a | Not yet verified | n/a |
-|  | Their configuration matches the design | Not yet verified | n/a | Not yet verified | n/a |
-|  | The cluster enforces them; unauthorized traffic fails | Not yet verified | n/a | Requires owner approval | n/a |
-|  | LAN and VPN only; Home Assistant's API not public | Not yet verified | n/a | Not yet verified | n/a |
+| Network isolation | Network policies exist in the chart | Yes | n/a | Yes | n/a |
+|  | Their configuration matches the design (shown by the traffic they allow and refuse) | Yes | n/a | Yes | n/a |
+|  | The cluster enforces them inside the cluster: the dashboard reaches only DNS, the identity provider and Home Assistant's API; an unrelated workload reaches neither the dashboard nor Home Assistant's API (test pods, 2026-12-03, approved by the owner; report kept private) | Yes | n/a | Yes | n/a |
+|  | Pod Security `restricted` is enforced in the dashboard's namespace (a probe without a seccomp profile was refused at admission) | Yes | n/a | Yes | n/a |
+|  | LAN and VPN only; Home Assistant's API not public (checked from outside the LAN with the owner's phone) | Yes | n/a | Not yet verified | n/a |
 |  | No browser traffic to Home Assistant (`connect-src 'self'`) | Yes | n/a | Not yet verified | n/a |
 | Supply chain | Privacy check on every verify; history, CI logs and pull requests scanned (2026-11-23) | Yes | Yes | n/a | n/a |
 |  | Every published image scanned for credentials (2026-11-23; v0.2.0 to v0.6.0 on 2026-11-29) | Yes | n/a | n/a | n/a |
@@ -113,7 +114,7 @@ The release image is not free of known vulnerabilities. What is left, with the e
 | | CVE-2026-84786 | High | with a Node release | DANE-enabled TLS clients; Node does not support DANE |
 | | CVE-2026-107493 | High | with a Node release | reading a failing PEM certificate list into a stack; the backend loads no external certificate files and sets no extra CAs |
 
-How this was established: the system OpenSSL packages (where the scanner reported the five identifiers ten times, once per library) are removed from the image together with the only two programs that linked them (`apk` and busybox's `ssl_client`, found by checking every executable and library in the image); Node links neither (checked with `ldd`) and uses its bundled CA certificates (no setting tells it otherwise; the identity provider's discovery loads over them). The exposure column for Node's bundled copy is an assessment from the published descriptions, not a test. Accepting these as monitored residual risk requires the owner's written acceptance; they are reassessed on every Node and Alpine release, and the image scan on every release fails on a critical finding.
+How this was established: the system OpenSSL packages (where the scanner reported the five identifiers ten times, once per library) are removed from the image together with the only two programs that linked them (`apk` and busybox's `ssl_client`, found by checking every executable and library in the image); Node links neither (checked with `ldd`) and uses its bundled CA certificates (no setting tells it otherwise; the identity provider's discovery loads over them). The exposure column for Node's bundled copy is an assessment from the published descriptions, not a test. The owner accepted these as monitored residual risk on 2026-12-03. They are reassessed on every Node and Alpine release (a new Node base image arrives through Renovate), and the image scan on every release fails on a critical finding.
 
 ## People and pictures
 

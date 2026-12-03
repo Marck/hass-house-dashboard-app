@@ -609,7 +609,7 @@ Denial of service
 Supply chain and platform
 
 - [ ] Dependency audit (`npm audit`) and an image scan (Trivy or Grype) with no open high or critical issue; base image and dependencies pinned; an SBOM generated.
-- [ ] NetworkPolicy enforcement proven with a test pod (needs approval): the dashboard reaches only DNS, the identity provider and the Home Assistant API port; nothing else in the cluster reaches the dashboard.
+- [x] NetworkPolicy enforcement proven with a test pod (needs approval): the dashboard reaches only DNS, the identity provider and the Home Assistant API port; nothing else in the cluster reaches the dashboard. In-cluster part done 2026-12-03 with the owner's approval (report private): enforced. The checks from outside the LAN are the next item.
 - [ ] Proof that the LAN and VPN restriction on the route holds for traffic from outside; if it does not, a working alternative.
 - [ ] Pod Security `restricted`, read-only root filesystem, no service account token, the token mounted read-only.
 
@@ -983,6 +983,12 @@ Append an entry whenever meaningful work is completed:
 - Phase: 2. Follow-up of the security review answers; nothing outside the standing preview-release permission.
 - Completed: the system OpenSSL removed from the runtime image with the only two programs that used it (Alpine's package manager and busybox's TLS helper); the release scan has no high finding left in image packages. Residual findings documented with identifiers and exposure, including Node's bundled OpenSSL, which scanners do not see; their acceptance needs the owner. Tests for the 20-stream limit (boundary, concurrent opens, slots freed) and read-command timeouts (cleanup, reset, recovery). A log check added to the privacy regression tests. The control status table has one column per label. A per-check results record for the devices. A network isolation test plan, kept private, waits for the owner's approval.
 - Blockers: the test pod (owner approval), the device checklists, acceptance of the residual image findings.
+
+## Progress update: 2026-12-03
+
+- Phase: 2, security review (7.4), network part, with the owner's approval.
+- Completed: the in-cluster network test with two throwaway pods (removed afterwards, the dashboard untouched): the dashboard's egress is limited to DNS, the identity provider and Home Assistant's API, and an unrelated workload reaches neither the dashboard nor Home Assistant's API. Pod Security `restricted` is enforced in the dashboard namespace. The owner accepted the residual image findings as monitored risk. Report and details kept private.
+- Still to do: the checks from outside the LAN (with and without VPN, tunnel routes), with the owner's phone.
 
 ## 12. Open questions / required inputs
 
