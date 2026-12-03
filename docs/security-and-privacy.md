@@ -93,7 +93,7 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 |  | Their configuration matches the design (shown by the traffic they allow and refuse) | Yes | n/a | Yes | n/a |
 |  | The cluster enforces them inside the cluster: the dashboard reaches only DNS, the identity provider and Home Assistant's API; an unrelated workload reaches neither the dashboard nor Home Assistant's API (test pods, 2026-12-03, approved by the owner; report kept private) | Yes | n/a | Yes | n/a |
 |  | Pod Security `restricted` is enforced in the dashboard's namespace (a probe without a seccomp profile was refused at admission) | Yes | n/a | Yes | n/a |
-|  | LAN and VPN only; Home Assistant's API not public: refused from mobile data without VPN, open with VPN and on the LAN (owner's phone, 2026-12-03); no tunnel route serves either host | Yes | n/a | Yes | n/a |
+|  | LAN and VPN only; Home Assistant's API not public: refused from mobile data without VPN, open with VPN and on the LAN (owner's phone, 2026-12-03); no route through an in-cluster public tunnel serves either host (such a route would bypass the LAN restriction; none may be added without a review) | Yes | n/a | Yes | n/a |
 |  | No browser traffic to Home Assistant (`connect-src 'self'`) | Yes | n/a | Not yet verified | n/a |
 | Supply chain | Privacy check on every verify; history, CI logs and pull requests scanned (2026-11-23) | Yes | Yes | n/a | n/a |
 |  | Every published image scanned for credentials (2026-11-23; v0.2.0 to v0.6.0 on 2026-11-29) | Yes | n/a | n/a | n/a |
