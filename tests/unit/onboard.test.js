@@ -103,3 +103,28 @@ test('the connection and sign-in choices are validated when read back', () => {
   const stored = { connected: true, signin: 'oidc', paired: true };
   assert.deepEqual(normalizeAccess(stored), stored);
 });
+
+test('a device joining a set-up household gets two steps of its own: language and theme, then the child lock', async () => {
+  const { DEVICE_STEPS, deviceOnly, stepsOf } = await import('../../app/frontend/js/onboard.js');
+  const o = startOnboarding(DEVICE_STEPS);
+  assert.deepEqual(stepsOf(o), ['welcome', 'lock']);
+  assert.ok(deviceOnly(o) && !deviceOnly(startOnboarding()), 'the full setup is not device-only');
+  assert.ok(!deviceOnly({ step: 0, skipRooms: [] }), 'a setup saved before steps existed is the full one');
+  assert.ok(!isLastStep(o));
+  moveStep(o, 'next');
+  assert.ok(isLastStep(o));
+  moveStep(o, 'next');
+  assert.equal(o.step, 1, 'never past the last device step');
+  for (const lang of LANGS) {
+    for (const layout of LAYOUTS) {
+      for (const step of [0, 1]) {
+        const html = render({ lang, state: { layout, onboard: { ...startOnboarding(DEVICE_STEPS), step }, access: defaultAccess() } });
+        const sheet = html.split('class="sheet onboard"')[1];
+        assert.match(sheet, lang === 'en' ? /Step \d of 2|2/ : /2/, `${lang} ${layout} progress`);
+        assert.ok(!/data-action="(access-connect|onboard-room|card-toggle|net-source|speakers-flag)"/.test(sheet), 'no household step on a device');
+        assert.ok(!/\[[a-z]+\.[a-zA-Z.]+\]/.test(html), `missing translation ${lang} ${layout} ${step}`);
+      }
+    }
+  }
+  assert.match(render({ state: { onboard: startOnboarding(DEVICE_STEPS), access: defaultAccess() } }), /already set up/);
+});

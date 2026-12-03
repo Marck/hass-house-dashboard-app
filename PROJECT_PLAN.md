@@ -472,7 +472,7 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 
 - [x] Registry discovery with update subscriptions; an entity's area through its device.
 - [x] Room-to-area links, inclusions and exclusions in the backend; missing areas are reported.
-- [ ] EV: live statistics. Parked (2026-12-03): no charger in Home Assistant yet; the card keeps demo data and says so.
+- [ ] EV: live statistics. Parked (2026-12-03): no charger in Home Assistant yet. Off by default; in live mode the card is not shown until an EV statistic is mapped (it stays reachable while editing the layout).
 - [x] Network from UniFi and ZHA through Home Assistant, checked against what each integration really exposes (step 8).
 
 ### 6.8 Music with several speakers (step 9)
@@ -494,7 +494,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 - [x] Backend sessions, OIDC sign-in by the backend (decision 2026-11-17, replacing proxy headers and the Home Assistant account sign-in).
 - [x] Device pairing: short-lived code, approval by a signed-in person, long-lived revocable device session, paired devices in the settings; a removed device is refused on its next request.
 - [x] Setup once per installation in the backend.
-- [ ] Per-device setup steps: not built.
+- [x] Per-device setup steps (2026-12-03): a device that finds the household already set up gets two steps of its own, language and theme, then the child lock; they stay on the device and the household configuration is not saved again.
 - [ ] Threat review before use outside the local network: section 7.4.
 - [x] Signed-out, sign-in-failed, not-found and error pages in the site's style with EN/NL (2.14).
 - [x] Sheets close with a pull down on the handle (2.15). Still to check on the devices (`docs/device-testing.md`).

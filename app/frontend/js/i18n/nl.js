@@ -773,6 +773,8 @@ export default {
   'onboard.progress': 'Instellen, stap {n} van {total}',
   'onboard.step.welcome': 'Welkom',
   'onboard.lead.welcome': 'Een paar keuzes en het dashboard is van jou. Elke stap kun je overslaan en later wijzigen in de instellingen.',
+  'onboard.device.welcome': 'Dit huishouden is al ingesteld. Kies de taal en het thema voor dit apparaat; die blijven op dit apparaat.',
+  'onboard.device.lock': 'Een kinderslot alleen voor dit apparaat, bijvoorbeeld een wandtablet. Later aan te passen in de instellingen.',
   'onboard.theme': 'Donkere modus',
   'onboard.step.connection': 'Home Assistant',
   'onboard.lead.connection': 'Het dashboard toont en bedient wat Home Assistant kent.',

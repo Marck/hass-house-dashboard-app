@@ -773,6 +773,8 @@ export default {
   'onboard.progress': 'Setup, step {n} of {total}',
   'onboard.step.welcome': 'Welcome',
   'onboard.lead.welcome': 'A few choices and the dashboard is yours. Every step can be skipped and changed later in the settings.',
+  'onboard.device.welcome': 'This household is already set up. Choose the language and theme for this device; they stay on this device.',
+  'onboard.device.lock': 'A child lock for this device only, for example a wall tablet. It can be changed later in the settings.',
   'onboard.theme': 'Dark mode',
   'onboard.step.connection': 'Home Assistant',
   'onboard.lead.connection': 'The dashboard shows and controls what Home Assistant knows.',
