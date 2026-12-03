@@ -610,7 +610,7 @@ Supply chain and platform
 
 - [ ] Dependency audit (`npm audit`) and an image scan (Trivy or Grype) with no open high or critical issue; base image and dependencies pinned; an SBOM generated.
 - [x] NetworkPolicy enforcement proven with a test pod (needs approval): the dashboard reaches only DNS, the identity provider and the Home Assistant API port; nothing else in the cluster reaches the dashboard. In-cluster part done 2026-12-03 with the owner's approval (report private): enforced. The checks from outside the LAN followed the same day.
-- [x] Proof that the LAN and VPN restriction on the route holds for traffic from outside; if it does not, a working alternative. Done 2026-12-03 from the owner's phone: refused without VPN, open with VPN; no tunnel route serves the dashboard or Home Assistant. A tunnel route for either would bypass lan-only (its allow list includes the pod network), so none may be added without a review.
+- [x] Proof that the LAN and VPN restriction on the route holds for traffic from outside; if it does not, a working alternative. Done 2026-12-03 from the owner's phone: refused without VPN, open with VPN; no route through an in-cluster tunnel that forwards public traffic serves the dashboard or Home Assistant. Such a route would bypass lan-only (its allow list includes the pod network, where the tunnel's traffic comes from), so none may be added for either without a review. The VPN is the intended way in and is not affected.
 - [ ] Pod Security `restricted`, read-only root filesystem, no service account token, the token mounted read-only.
 
 Result
@@ -988,7 +988,7 @@ Append an entry whenever meaningful work is completed:
 
 - Phase: 2, security review (7.4), network part, with the owner's approval.
 - Completed: the in-cluster network test with two throwaway pods (removed afterwards, the dashboard untouched): the dashboard's egress is limited to DNS, the identity provider and Home Assistant's API, and an unrelated workload reaches neither the dashboard nor Home Assistant's API. Pod Security `restricted` is enforced in the dashboard namespace. The owner accepted the residual image findings as monitored risk. Report and details kept private.
-- Later that day: the checks from outside the LAN, from the owner's phone: the dashboard and Home Assistant are refused without VPN and open with it; no tunnel route serves either host. The network isolation test is complete.
+- Later that day: the checks from outside the LAN, from the owner's phone: the dashboard and Home Assistant are refused without VPN and open with it; no route through the in-cluster public tunnel serves either host. The network isolation test is complete.
 - EV charging from live statistics parked until the owner has a charger in Home Assistant.
 
 ## 12. Open questions / required inputs
