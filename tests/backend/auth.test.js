@@ -265,7 +265,7 @@ test('a tablet gets a code, waits, and is let in once a person approves it', asy
   const poll = await call('/auth/pair/poll', { cookie: pairCookie });
   const set = cookieOf(poll, 'hhd_device');
   assert.match(set, /HttpOnly/);
-  assert.match(set, new RegExp(`Max-Age=${30 * 24 * 3600}`));
+  assert.match(set, new RegExp(`Max-Age=${3 * 24 * 3600}`), "the device cookie lasts 3 days, renewed with use");
   const device = valueOf(set);
   assert.equal((await call('/', { cookie: device })).status, 200);
   assert.deepEqual(JSON.parse((await call('/api/me', { cookie: device })).body), { signedIn: true, via: 'oidc', kind: 'device', name: 'Wall tablet' });
@@ -314,19 +314,20 @@ test('removing a device ends its session at once', async () => {
   assert.equal((await call('/api/me', { cookie: device })).status, 401);
 });
 
-test('a device session lasts 30 days from its last use, and survives a restart', async () => {
+test('a device session ends after 3 days without use, is renewed by use, and survives a restart', async () => {
   const person = await signIn();
   const { device } = await pairDevice(person);
-  clock += 29 * 24 * 3600 * 1000;
-  const used = await call('/api/me', { cookie: device });
-  assert.equal(used.status, 200);
-  assert.match(cookieOf(used, 'hhd_device') || '', /Max-Age=2592000/, 'the cookie is renewed with the session');
-  clock += 29 * 24 * 3600 * 1000;
-  assert.equal((await call('/api/me', { cookie: device })).status, 200, 'still in: used 29 days ago');
+  // A tablet in use: every couple of days for two weeks, never asked to pair again.
+  for (let day = 0; day < 14; day += 2) {
+    clock += 2 * 24 * 3600 * 1000;
+    const used = await call('/api/me', { cookie: device });
+    assert.equal(used.status, 200, `still in on day ${day + 2}`);
+    if (day === 0) assert.match(cookieOf(used, 'hhd_device') || '', /Max-Age=259200/, 'the cookie is renewed with the session (3 days)');
+  }
   const reloaded = createDevices({ store: jsonFile(join(site, 'data', 'devices.json')), now: () => clock });
   assert.ok(reloaded.check(device.split('=')[1]), 'a new process reads the same device');
-  clock += 31 * 24 * 3600 * 1000;
-  assert.equal((await call('/api/me', { cookie: device })).status, 401, 'unused for 31 days');
+  clock += 3 * 24 * 3600 * 1000 + 60_000;
+  assert.equal((await call('/api/me', { cookie: device })).status, 401, 'silent for just over 3 days (lost or stolen): out');
 });
 
 test('a person can still sign out on a tablet without undoing its pairing', async () => {

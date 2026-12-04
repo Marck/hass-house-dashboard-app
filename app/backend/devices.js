@@ -1,5 +1,5 @@
 // Paired devices: a wall tablet signs in once by pairing and keeps a device
-// session of 30 days, counted from its last use. Only a hash of the device's
+// session that ends after 3 days without use (a wall tablet in use renews it all the time; a stolen one goes silent and expires). Only a hash of the device's
 // token is stored. The list lives in a JSON file, replaced atomically, so a
 // restart keeps every tablet signed in.
 import { createHash, randomBytes } from 'node:crypto';
@@ -10,6 +10,8 @@ const hash = (token) => createHash('sha256').update(token).digest('base64url');
 const DAY = 24 * 3600 * 1000;
 // Writing on every request would wear the volume; an hour is precise enough
 // for a 30-day lifetime.
+/** A device session ends after this many days without contact. */
+export const DEVICE_IDLE_DAYS = 3;
 const TOUCH_EVERY = 3600 * 1000;
 
 /** A JSON document in one file. Writes go to a temporary file and are renamed into place. */
@@ -32,7 +34,7 @@ export function jsonFile(path, log = console) {
   };
 }
 
-export function createDevices({ store, ttlMs = 30 * DAY, now = Date.now }) {
+export function createDevices({ store, ttlMs = DEVICE_IDLE_DAYS * DAY, now = Date.now }) {
   const loaded = store.read();
   let devices = Array.isArray(loaded && loaded.devices) ? loaded.devices : [];
   const save = () => store.write({ version: 1, devices });

@@ -83,6 +83,10 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 | Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Not yet verified | n/a |
 | Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
 |  | Removing a device refuses its next request, ends its stream and stops its pictures | Yes | Yes | Not yet verified | Not yet verified |
+| Lost or stolen device | A device session ends after 3 days without use (a tablet in use renews it) | Yes | Yes | Not yet verified | Not yet verified |
+|  | A paired device keeps no household data at rest (only its language, theme, child lock and setup state) | Yes | Not yet verified | Not yet verified | Not yet verified |
+|  | It wipes what it keeps once it has not reached its backend for 3 days, or its session was removed or expired (checked when it opens and every 15 minutes while open) | Yes | Yes (the rule) | Not yet verified | Not yet verified |
+|  | A person removes every device at once (two taps); each wipes itself when it next reaches home | Yes | Yes | Not yet verified | Not yet verified |
 | Pictures | Home Assistant paths only, fetched from Home Assistant's own address, no redirects, raster up to 1 MB, odd encodings refused, sign-in on every request | Yes | Yes | Yes | n/a |
 | Demo isolation | The public image runs as a demo and refuses Home Assistant settings, even with a reachable Home Assistant and a valid token | Yes | Yes | n/a | n/a |
 | Robustness | Body size limits, reconnect backoff, bounded registry reloads | Yes | Yes | Not yet verified | n/a |

@@ -67,7 +67,10 @@ function devicesLive(c) {
     t('devices.lastUsed', { date: new Date(d.lastSeen).toLocaleDateString() }),
     `<button type="button" class="btn" ${act('device-revoke', d.id)}><span>${t('devices.remove')}</span></button>`, ''));
   const none = s.devices && !s.devices.length ? `<p class="muted ed-gap">${t('devices.none')}</p>` : '';
-  return `${eyebrow(t('devices.heading'))}${form}${list.join('')}${none}`;
+  const arming = s.confirm === 'devices-all';
+  const all = s.devices && s.devices.length ? `<div class="btn-row"><button type="button" class="btn btn-danger${arming ? ' is-armed' : ''}" ${act('devices-revoke-all')}><span>${t(arming ? 'devices.removeAllConfirm' : 'devices.removeAll')}</span></button></div>
+    <p class="muted ed-gap">${t('devices.removeAllHelp')}</p>` : '';
+  return `${eyebrow(t('devices.heading'))}${form}${list.join('')}${none}${all}`;
 }
 
 function signin(c) {

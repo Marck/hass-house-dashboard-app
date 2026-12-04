@@ -108,7 +108,7 @@ Status 2026-11-23. Nothing below has been run on a real device. Emulated viewpor
 | Area | iPad Air 2, Safari 15 | iPhone 13 | Desktop |
 |---|---|---|---|
 | OIDC sign-in and cookie after a Safari restart | Opened after login once (2026-11-16, reported); persistence not tested | Not tested | Reported working in the browser |
-| Pairing after a Safari restart and after 7 days | Not tested | n/a | n/a |
+| Pairing after a Safari restart and after 7 days in use; a wipe after 3 days switched off | Not tested | n/a | n/a |
 | Live updates and reconnect | Not tested | Not tested | Fake Home Assistant only |
 | Floor plan, touch, scrolling, sheets | Not tested | Not tested | Emulated viewports only |
 | Memory and performance over an hour | Not tested | Not tested | Not tested |
