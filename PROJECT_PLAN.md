@@ -275,7 +275,7 @@ Planning/discovery only. This phase does not authorize implementation or live-sy
 - [x] Select a lightweight stack after checking iPad Air 2 browser compatibility. Dependency-free frontend, small Node backend (section 3).
 - [x] Review current HA Helm chart and namespace layout read-only; do not modify. Read-only, for the preview.
 - [x] Prepare a sanitized `ha-mcp` discovery checklist; do not export raw inventory. Every discovery recorded as counts and key names only.
-- [ ] Define measurable performance budgets and repeatable test procedures.
+- [x] Define measurable performance budgets and repeatable test procedures. Done 2026-11-30 (`docs/device-testing.md`, performance budgets and the per-check results record).
 - [x] Agree how explicit approvals will be recorded. The approval log in section 11.
 
 ### Exit criteria
