@@ -1,5 +1,6 @@
 // Phase 1 entry point: mocked data only. This file makes no network requests;
 // the page's Content-Security-Policy (connect-src 'none') enforces that.
+import { mustWipe } from './guard.js';
 import { createFixture } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, MODES, SUN_STATES } from './theme.js';
@@ -23,6 +24,8 @@ import { pullCloses, pullOffset, PULL_START_PX } from './pull.js';
 const PREFS_KEY = 'hhd.prefs';
 const CONFIG_KEY = 'hhd.config';
 const DEVICE_KEY = 'hhd.device'; // child lock; belongs to this device, never exported
+const PAIRED_KEY = 'hhd.paired'; // this browser is a paired device: it keeps no household data
+const CONTACT_KEY = 'hhd.contact'; // when the backend last answered for this device
 const SETUP_KEY = 'hhd.setup'; // whether the first-run setup was started or finished on this device
 const IMPORT_MAX_BYTES = 200000;
 const THEME_COLORS = { light: '#e9efed', dark: '#0e1413' };
@@ -35,6 +38,24 @@ function loadJson(key) {
   } catch (err) {
     return null;
   }
+}
+
+/** Removes everything this dashboard stored in this browser. */
+function wipeLocal() {
+  try {
+    Object.keys(window.localStorage).filter((key) => key.startsWith('hhd.')).forEach((key) => window.localStorage.removeItem(key));
+  } catch (err) {
+    // Storage blocked: nothing was stored either.
+  }
+}
+
+// A paired device that has been out of touch too long (stolen, or switched off for days) starts clean, before anything is shown.
+if (mustWipe(loadJson(PAIRED_KEY), loadJson(CONTACT_KEY))) wipeLocal();
+
+/** The household's configuration is cached in this browser, except on a paired device, which keeps no household data at rest. */
+function storeConfig() {
+  if (loadJson(PAIRED_KEY) === true || (s.me && s.me.kind === 'device')) return;
+  saveJson(CONFIG_KEY, serializeConfig(cfg));
 }
 
 function saveJson(key, text) {
@@ -258,7 +279,7 @@ function commit() {
     toast('toast.configOnPhone');
     return;
   }
-  saveJson(CONFIG_KEY, serializeConfig(cfg));
+  storeConfig();
   applyConfig(d, cfg);
   if (liveState.ready) liveEnergy(); // a changed energy sensor shows at once
   route();
@@ -275,7 +296,7 @@ const sync = createConfigSync({
   toast,
   adopt(config) {
     cfg = normalizeConfig(config, d);
-    saveJson(CONFIG_KEY, serializeConfig(cfg));
+    storeConfig();
     // The household is set up already: this device gets only its own steps (language and theme, child lock).
     if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(DEVICE_STEPS);
     applyConfig(d, cfg);
@@ -740,6 +761,16 @@ const actions = {
       }
     }).catch(() => toast('toast.pairFailed'));
     return false;
+  },
+  // After a break-in: every paired device out at once; each wipes itself when it next reaches the backend.
+  'devices-revoke-all'() {
+    const list = s.devices || [];
+    if (!list.length || !confirmed('devices-all')) return;
+    Promise.all(list.map((d) => window.fetch(`/api/devices/${encodeURIComponent(d.id)}`, { method: 'DELETE', credentials: 'same-origin' }).then((res) => res.ok).catch(() => false)))
+      .then((oks) => {
+        toast(oks.every(Boolean) ? 'toast.devicesRemoved' : 'toast.pairFailed', { n: oks.filter(Boolean).length });
+        loadDevices();
+      });
   },
   'device-revoke'(id) {
     const device = (s.devices || []).find((d) => d.id === id);
@@ -1263,9 +1294,36 @@ function loadHa() {
     })
     .catch(() => {});
 }
+/**
+ * Who is signed in. A paired device notes each answer, keeps no household
+ * data, and wipes itself once its session was removed or has expired.
+ */
+function checkMe() {
+  return window.fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
+    .then((res) => {
+      if (res.status === 401 && loadJson(PAIRED_KEY) === true) {
+        wipeLocal();
+        window.location.reload();
+        return null;
+      }
+      return res.ok ? res.json() : null;
+    })
+    .then((me) => {
+      if (!me || !me.signedIn) return null;
+      if (me.kind === 'device') {
+        saveJson(PAIRED_KEY, 'true');
+        saveJson(CONTACT_KEY, String(Date.now()));
+        try { window.localStorage.removeItem(CONFIG_KEY); } catch (err) { /* nothing stored */ }
+      }
+      return me;
+    })
+    .catch(() => null);
+}
+
 function loadMe() {
-  window.fetch('/api/me', { credentials: 'same-origin' })
-    .then((res) => (res.ok ? res.json() : null))
+  // Every 15 minutes: keeps the contact time current, and a removed device wipes itself while open.
+  setInterval(checkMe, 15 * 60 * 1000);
+  checkMe()
     .then((me) => {
       if (!me || !me.signedIn) return;
       s.me = { signedIn: true, kind: me.kind === 'device' ? 'device' : 'person', name: String(me.name || '') };

@@ -795,7 +795,7 @@ The preview runs release v0.10.0 (2026-12-03). Work merged after that is not in 
 |---|---|---|---|---|
 | 1. Backend skeleton | Yes | Yes | Yes: health and sign-in redirect answer (2026-11-23) | n/a |
 | 2. OIDC sign-in | Yes | Yes | Partly: the redirect to sign-in answers; a full sign-in is reported by the owner | **Not tested:** Safari 15 cookie persistence after closing Safari and after a restart |
-| 3. Pairing | Yes | Yes, including that removing a device ends its live stream | No | **Not tested:** pairing on the iPad Air 2 after a Safari restart and after 7 days |
+| 3. Pairing | Yes | Yes, including that removing a device ends its live stream | No | **Not tested:** pairing on the iPad Air 2 after a Safari restart and after 7 days in use, and the wipe after 3 days switched off |
 | 4. Home Assistant, read-only | Yes | Yes | Yes: connected to the real instance, one reconnect seen in the log | n/a |
 | 5. Configuration in the backend | Yes | Yes, including the sync between devices | Reported: browser checks against the real backend | Not tested |
 | 6. Live states, backend | Yes | Yes, including the allowlist filter (every domain since 2026-11-29) and the address and location drops | Yes: every state it served was scanned on 2026-11-25 (v0.2.0) and with the allowlist on 2026-11-29 (v0.5.0): no address, coordinate, account or tracker id, geocoded address, Wi-Fi name or picture address | n/a |
@@ -990,6 +990,12 @@ Append an entry whenever meaningful work is completed:
 - Completed: the in-cluster network test with two throwaway pods (removed afterwards, the dashboard untouched): the dashboard's egress is limited to DNS, the identity provider and Home Assistant's API, and an unrelated workload reaches neither the dashboard nor Home Assistant's API. Pod Security `restricted` is enforced in the dashboard namespace. The owner accepted the residual image findings as monitored risk. Report and details kept private.
 - Later that day: the checks from outside the LAN, from the owner's phone: the dashboard and Home Assistant are refused without VPN and open with it; no route through the in-cluster public tunnel serves either host. The network isolation test is complete.
 - EV charging from live statistics parked until the owner has a charger in Home Assistant.
+
+## Progress update: 2026-12-04
+
+- Phase: 2. Protection for a lost or stolen tablet, as approved by the owner.
+- Completed: device sessions end after 3 days without use (a tablet in use renews it, so no re-pairing); a paired device keeps no household data at rest; it wipes what it keeps once it has not reached its backend for 3 days or its session is gone; a person can remove all devices at once. Find My's "Erase iPad" stays the only way to remove the session cookie from Safari itself.
+- Limit: the page only loads on the LAN or VPN, so the self-wipe runs when the tablet reaches home again; what stays on a stolen tablet in the meantime is only its language, theme, child lock and setup state.
 
 ## 12. Open questions / required inputs
 

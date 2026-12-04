@@ -43,7 +43,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. |
 | Endurance | Leave it open for an hour. It still responds and has not drifted. |
 | Sign-in | Sign in with OIDC. Close Safari, reopen: still signed in within the session time. |
-| Pairing | Pair the tablet. Close Safari, restart the tablet: still paired. Again after more than 7 days. Remove it under Settings on a phone: the tablet is out at once, including the live view. |
+| Pairing | Pair the tablet. Close Safari, restart the tablet: still paired. Again after more than 7 days in use. Leave it switched off for more than 3 days: it asks to pair again and shows no household data. Remove it under Settings on a phone: the tablet is out at once, including the live view. |
 | Live updates | Switch a light by hand or in Home Assistant: the dashboard follows within seconds. Lock and wake the tablet, switch Wi-Fi off and on: the live view recovers without a reload. |
 | Floor plan | Every room responds to the first tap; no tap lands on a neighbour. Pinch and scroll do not move the page sideways. |
 | Sheets and scrolling | Long sheets scroll inside; the page behind does not. Pull to close as above. |
