@@ -997,6 +997,12 @@ Append an entry whenever meaningful work is completed:
 - Completed: device sessions end after 3 days without use (a tablet in use renews it, so no re-pairing); a paired device keeps no household data at rest; it wipes what it keeps once it has not reached its backend for 3 days or its session is gone; a person can remove all devices at once. Find My's "Erase iPad" stays the only way to remove the session cookie from Safari itself.
 - Limit: the page only loads on the LAN or VPN, so the self-wipe runs when the tablet reaches home again; what stays on a stolen tablet in the meantime is only its language, theme, child lock and setup state.
 
+## Progress update: 2026-12-06
+
+- Phase: 2. Calendars, as asked for by the owner.
+- Completed: a Week card (Monday to Sunday, arrows) from the calendars chosen under Settings, Calendars, each in its own configurable colour, read through Home Assistant's CalDAV integration. Items whose title starts with 🔒 show as Private; their title never leaves the backend. Only title and times are sent.
+- Next: set up CalDAV in Home Assistant for the shared calendar and check the card against it.
+
 ## 12. Open questions / required inputs
 
 Resolve these at the appropriate gate; do not block the planning document on details that can safely wait.

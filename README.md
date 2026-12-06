@@ -7,6 +7,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 ## Features
 
 - **Home:** people, status chips, a floor plan per floor with lights, motion, doors and warnings, and cards for lights and climate, music, irrigation and the evening.
+- **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
 - **Music:** one card for every speaker that plays, with tabs or a list, speaker groups, temporary groups and a stop casting button per target.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
 - **Energy:** property overview, battery, daily balance, consumption, and an optional EV charging card.
@@ -65,7 +66,7 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | Edit layout, left of the language button | Move, remove and restore cards; reset the layout; open the data sources |
 | Edit, in the floor plan card | Add, rename, reorder and remove floors and rooms; move rooms between floors |
 | Room settings, in a room | Name, floor, linked Home Assistant areas, and which entities the room shows |
-| Settings, the gear at the top right | Child lock, the optional EV charging card with an entity per statistic, the UniFi and Zigbee network sources, which speakers and speaker groups the music card manages, export and import, diagnostics, and the version and commit that is running |
+| Settings, the gear at the top right | Which calendars the Week card shows and their colours, child lock, the optional EV charging card with an entity per statistic, the UniFi and Zigbee network sources, which speakers and speaker groups the music card manages, export and import, diagnostics, and the version and commit that is running |
 | First start on a clean device | A short setup: language, theme, rooms, optional features and child lock. Connection and sign-in are shown as designs. It runs once; everything in it is also in the settings |
 | Music card | Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
 | Lock, shown while the child lock is on | Press and hold for 3 seconds, or enter the PIN, to unlock |
@@ -76,7 +77,7 @@ Rules the UI follows:
 - A configured entity that does not exist shows "Entity not found" with its ID.
 - All configuration happens in the UI. There is no YAML or file editing. Export and import cover backup and moving to another device.
 
-In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network and music (speakers and Cast groups). It does not control anything yet. Watering, the evening card and EV charging still show demo data and say so.
+In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network, music (speakers and Cast groups) and the chosen calendars (see [deployment](docs/deployment.md) for CalDAV). It does not control anything yet. Watering, the evening card and EV charging still show demo data and say so.
 
 With sign-in on, the configuration is kept by the backend and shared by every phone and tablet; the first person to sign in brings the configuration of their browser along. Without sign-in (the plain demo) it stays in the browser (`localStorage`), per device. A paired tablet shows the household's configuration and has no edit buttons; the layout is changed on a phone. Its own settings (language, theme, child lock) stay on the tablet.
 

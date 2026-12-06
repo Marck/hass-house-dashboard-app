@@ -137,6 +137,10 @@ Mocked: UniFi and ZHA with no source, one source, offline devices, missing senso
 
 Mocked: read-only tiles without a control and every action refusing them; ignored entities not counted; picture paths, types, sizes, another host ignored, ETag, 304, and a removed device's 401; people shown and hidden; an unknown attribute dropped in every domain, and a check that the allowlist covers every attribute the frontend reads (`tests/unit/entity-options.test.js`, `tests/backend/avatar.test.js`, `tests/backend/ha.test.js`). Real instance: both pictures fetched by the deployed code; 1097 states through the allowlist with no address. Not tested: the screens on a device.
 
+## Calendars, 2026-12-06
+
+Mocked: the private marker, week bounds, event shaping (no notes, location or uid), only known and chosen ids fetched, at most 10, a GET with the token and a refused redirect against a real HTTP server, unavailable calendars, the 5-minute cache, the endpoint never returning a private title (`tests/backend/calendar.test.js`); configuration, colours, the Week card in every layout and language, escaped live titles, unchosen calendars hidden and week navigation limits (`tests/unit/calendar.test.js`). Demo checked in Chrome on tablet and phone sizes: choosing, colouring and paging. Not tested: the real iCloud calendar through CalDAV (the cluster was unreachable while building).
+
 ## Music (step 9), 2026-11-29
 
 Mocked: speakers, a permanent group, a TV, an account player and a restored player; defaults, group kind, members from the configuration only, capabilities, a member shown once under its playing group, odd and unavailable states in every layout and language, every music control classified as a command, and no service call in the backend's command list (`tests/unit/music-live.test.js`). Real instance: 13 players, 3 groups (one restored), 5 managed by default. Not tested: the screen on a device; any command (step 10).

@@ -16,6 +16,7 @@ import { createDevices, jsonFile } from './devices.js';
 import { createHa, haSettings } from './ha.js';
 import { createEnergy } from './energy.js';
 import { createAvatars } from './avatar.js';
+import { createCalendars } from './calendar.js';
 import { createConfigStore } from './config-store.js';
 
 let config;
@@ -23,6 +24,7 @@ let auth = null;
 let ha = null;
 let energy = null;
 let avatars = null;
+let calendars = null;
 let configStore = null;
 try {
   config = settings(process.env);
@@ -37,6 +39,7 @@ try {
     ha = createHa({ ...haConfig, withhold: hiddenPeople });
     energy = createEnergy({ ha });
     avatars = createAvatars(haConfig);
+    calendars = createCalendars(haConfig);
   }
   if (sign.mode === 'oidc') {
     auth = createAuth({ ...sign, devices: createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) }) });
@@ -48,7 +51,7 @@ try {
   process.exit(1);
 }
 
-const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, configStore }));
+const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, calendars, configStore }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {

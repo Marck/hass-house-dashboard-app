@@ -50,7 +50,7 @@ test('normalizeConfig turns anything into a valid configuration', () => {
   assert.deepEqual(twice.floors.map((fl) => fl.rooms), [['room_01'], ['room_02']]);
   assert.deepEqual(Object.keys(twice.rooms), ['room_01', 'room_02'], 'a room on no floor is dropped');
   assert.deepEqual(twice.rooms.room_01.areas, ['area_01']);
-  assert.deepEqual(twice.cards.home, ['music']);
+  assert.deepEqual(twice.cards.home, ['week', 'music'], 'a configuration from before calendars gets the Week card once');
 });
 
 test('labels are trimmed, cleaned and capped', () => {
@@ -140,7 +140,7 @@ test('entities: include, exclude and drop', () => {
 test('cards: reorder, remove, restore, reset', () => {
   const { d, cfg } = fresh();
   assert.ok(edit.moveCard(cfg, 'home', 'music', 'up'));
-  assert.deepEqual(cfg.cards.home, ['music', 'lights', 'irrigation', 'tonight']);
+  assert.deepEqual(cfg.cards.home, ['week', 'music', 'lights', 'irrigation', 'tonight']);
   assert.ok(edit.hideCard(cfg, 'home', 'music'));
   assert.deepEqual(hiddenCards(cfg, 'home'), ['music']);
   assert.ok(!edit.hideCard(cfg, 'home', 'music'));

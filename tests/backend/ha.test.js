@@ -93,6 +93,7 @@ test('connects, loads the registries and sends nothing but reads', async () => {
   assert.equal(status.state, 'connected');
   assert.equal(status.version, '2026.11.1');
   assert.deepEqual(status.counts, { floors: 1, areas: 2, devices: 1, entities: 3 });
+  assert.deepEqual(ha.calendars(), [{ id: 'calendar.family_one', name: 'Family' }], 'calendars: enabled ones, id and name only');
   await assert.rejects(ha.command('call_service'), /refused/);
   await assert.rejects(ha.command('config/area_registry/create'), /refused/);
   ha.stop();

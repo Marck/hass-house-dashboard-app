@@ -45,6 +45,7 @@ const ICONS = {
   bed: p('M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 14h18M7 9V7h10v2M3 18v2M21 18v2'),
   bath: p('M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2'),
   laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/>' + p('M3 18.500h18'),
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/>' + p('M3.5 10h17M8 3v4M16 3v4'),
   stairs: p('M4 19h4v-4h4v-4h4V7h4'),
   sofa: p('M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 12.500a2 2 0 0 1 4 0V15h10v-2.500a2 2 0 0 1 4 0V18H3zM6 18v2M18 18v2'),
   utensils: p('M7 3v7M5 3v4a2 2 0 0 0 4 0V3M7 10v11M16 3c-2 1.500-3 4-3 7h3zM16 10v11'),

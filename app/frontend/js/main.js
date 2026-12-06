@@ -1,7 +1,8 @@
 // Phase 1 entry point: mocked data only. This file makes no network requests;
 // the page's Content-Security-Policy (connect-src 'none') enforces that.
+import { weekStart, ymd } from './views/calendar.js';
 import { mustWipe } from './guard.js';
-import { createFixture } from './fixtures/synthetic.js';
+import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, MODES, SUN_STATES } from './theme.js';
 import { commands, applyConfig, readOnlyEntity } from './model.js';
@@ -86,6 +87,7 @@ const s = {
   site: 'site_01',
   device: null,
   evPeriod: 'day',
+  calWeek: 0, // the Week card's week, counted from the current one (-1 to 4)
   menu: null,
   edit: false, // card layout edit mode
   planEdit: false, // floors and rooms editor
@@ -277,13 +279,13 @@ function commit() {
     applyConfig(d, cfg);
     route();
     toast('toast.configOnPhone');
-    return;
+    return Promise.resolve();
   }
   storeConfig();
   applyConfig(d, cfg);
   if (liveState.ready) liveEnergy(); // a changed energy sensor shows at once
   route();
-  pushConfig();
+  return pushConfig();
 }
 
 // The household's configuration on the backend (sync.js); this browser keeps a copy.
@@ -300,6 +302,7 @@ const sync = createConfigSync({
     // The household is set up already: this device gets only its own steps (language and theme, child lock).
     if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(DEVICE_STEPS);
     applyConfig(d, cfg);
+    loadWeek(); // another device may have chosen other calendars
     route();
     render();
   },
@@ -615,6 +618,17 @@ const actions = {
     const on = entityOption(cfg, entityId, 'readOnly');
     if (on && !confirmed(`ro:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'readOnly', !on)) commit();
+  },
+  'cal-week'(dir) {
+    s.calWeek = dir === 'today' ? 0 : Math.max(-1, Math.min(4, (s.calWeek || 0) + (dir === 'next' ? 1 : -1)));
+    loadWeek();
+  },
+  'cal-toggle'(id) {
+    // The backend reads the household's saved choice, so the week loads once it is saved.
+    if (edit.toggleCalendar(cfg, id)) Promise.resolve(commit()).then(loadWeek);
+  },
+  'cal-color'(id, color) {
+    if (edit.setCalendarColor(cfg, id, color)) commit();
   },
   'person-toggle'(id) {
     if (edit.togglePerson(cfg, id)) commit();
@@ -1138,6 +1152,36 @@ function loadEnergy() {
     .catch(() => {});
 }
 
+/** The calendars Home Assistant has, for the settings (live only; the demo has its own). */
+function loadCalendars() {
+  window.fetch('/api/ha/calendars', { credentials: 'same-origin', cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body) => {
+      if (!body || !Array.isArray(body.calendars)) return;
+      d.calendars = body.calendars.map((cal) => ({ id: String(cal.id), name: String(cal.name || cal.id) }));
+      render();
+    })
+    .catch(() => {});
+}
+
+/** The shown week's events, from the chosen calendars; every 5 minutes, and when the week or the choice changes. */
+function loadWeek() {
+  if (!liveState.on) {
+    d.week = demoWeek(weekStart(new Date(), s.calWeek || 0));
+    return;
+  }
+  const week = ymd(weekStart(new Date(), s.calWeek || 0));
+  const ids = ((cfg.calendar && cfg.calendar.ids) || []).map((id) => `&id=${encodeURIComponent(id)}`).join('');
+  window.fetch(`/api/ha/calendar?week=${week}${ids}`, { credentials: 'same-origin', cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body) => {
+      if (!body || body.week !== week || !Array.isArray(body.events)) return;
+      d.week = { week, events: body.events, unavailable: Array.isArray(body.unavailable) ? body.unavailable : [] };
+      render();
+    })
+    .catch(() => {});
+}
+
 /** The network map (network-live.js), every minute: devices come and go slowly. */
 function loadNetwork() {
   window.fetch('/api/ha/network', { credentials: 'same-origin', cache: 'no-store' })
@@ -1243,6 +1287,7 @@ function liveConnect(start) {
 
 function boot() {
   s.layout = currentLayout();
+  if (!liveState.on) loadWeek();
   route();
   render();
   resetIdle();
@@ -1261,6 +1306,10 @@ window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
     setInterval(loadEnergy, 5 * 60_000);
     loadNetwork();
     setInterval(loadNetwork, 60_000);
+    d.calendars = []; // the demo's calendars never show in a live house
+    loadCalendars();
+    loadWeek();
+    setInterval(loadWeek, 5 * 60_000);
     s.sunLive = true;
     s.sun = 'unavailable'; // light until Home Assistant says the sun is down
     liveMessage('live.loading');
