@@ -20,7 +20,10 @@ const ha = {
   status: () => ({ state: 'connected' }), registry: () => ({ floors: [], areas: [], devices: 0, entities: [] }),
   states: () => ({ 'light.x': { s: 'on', a: {}, lc: 1 } }), onChange: () => () => {}, network: () => ({ unifi: null, zigbee: null, speedtest: null }),
   personPicture: (id) => (id === 'person.p' ? '/local/p.png' : null),
+  calendars: () => [{ id: 'calendar.family', name: 'Family' }],
 };
+const calendars = { week: async (ids, monday) => ({ week: monday.toISOString().slice(0, 10), events: [], unavailable: [] }) };
+const thisMonday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const avatars = { get: async () => ({ type: 'image/png', body: Buffer.from([1]), etag: '"e"' }) };
 
 // Every route the backend answers under /api, with what each caller gets.
@@ -32,6 +35,9 @@ const MATRIX = [
   ['GET', '/api/ha/states', { none: 401, device: 200, person: 200 }],
   ['GET', '/api/ha/network', { none: 401, device: 200, person: 200 }],
   ['GET', '/api/ha/avatar/person.p', { none: 401, device: 200, person: 200 }],
+  ['GET', '/api/ha/calendars', { none: 401, device: 200, person: 200 }],
+  ['GET', `/api/ha/calendar?week=${thisMonday()}`, { none: 401, device: 200, person: 200 }],
+  ['POST', '/api/ha/calendar', { none: 401, device: 405, person: 405 }],
   ['GET', '/api/config', { none: 401, device: 200, person: 200 }],
   ['PUT', '/api/config', { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/states', { none: 401, device: 405, person: 405 }],
@@ -47,7 +53,7 @@ test('authorization matrix: every API route, every caller', async () => {
     session: (req) => CALLERS[req.headers['x-caller']] || null,
   };
   const configStore = createConfigStore({ store: jsonFile(join(dir, 'config.json')) });
-  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, avatars, configStore, log: { info() {}, warn() {}, error() {} } }));
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, avatars, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const call = (method, path, caller, body) => new Promise((done) => {
     const req = request({ host: '127.0.0.1', port: server.address().port, path, method, headers: { 'x-caller': caller, 'content-type': 'application/json' } }, (res) => { res.resume(); res.on('end', () => done(res.statusCode)); });
@@ -85,7 +91,7 @@ test('no API route escapes the matrix: every route in the backend is listed', ()
   const src = ['app.js', 'config-store.js'].map((f) => readFileSync(new URL(`../../app/backend/${f}`, import.meta.url), 'utf8')).join('\n');
   const routes = new Set([...src.matchAll(/pathname(?:\s*===|\s*!==)\s*'(\/api[^']*)'/g)].map((m) => m[1]));
   const prefixes = [...src.matchAll(/pathname\.startsWith\('(\/api\/[^']+)'\)/g)].map((m) => m[1]);
-  const listed = new Set(MATRIX.map(([, path]) => path).concat('/api/ha/stream', '/api/ha/energy'));
+  const listed = new Set(MATRIX.map(([, path]) => path.split('?')[0]).concat('/api/ha/stream', '/api/ha/energy'));
   const missing = [...routes].filter((r) => !listed.has(r)).concat(prefixes.filter((p) => ![...listed].some((l) => l.startsWith(p))));
   assert.deepEqual(missing, [], 'add the route to MATRIX in this test (energy and devices are covered in their own tests)');
 });

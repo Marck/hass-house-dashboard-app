@@ -1,5 +1,6 @@
 // Configuration screens: floors and rooms, a room's links to Home Assistant
 // areas and entities, card layout, and the optional data sources.
+import { calendarSettings } from './calendar.js';
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats } from '../model.js';
@@ -255,7 +256,7 @@ export function settingsSheet(c) {
     return `<li class="tile ed-row"><span class="ic-box">${icon('user')}</span><span class="ed-name"><b>${t(p.nameKey)}</b></span>
       ${toggle({ on: !personHidden(cfg, p.id), label: t('settings.people.show', { name }), action: 'person-toggle', arg: p.id })}</li>`;
   }).join('')}</ul></section>` : '';
-  return sheet(c, head, `${device}${accessSettings(c)}${rooms}${people}${lockSection(c)}<section>${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
+  return sheet(c, head, `${device}${accessSettings(c)}${rooms}${people}${calendarSettings(c)}${lockSection(c)}<section>${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
       <div class="tile ed-row"><span class="ic-box">${icon('car')}</span><span class="ed-name"><b>${t('settings.ev.show')}</b><small>${t('settings.ev.showHelp')}</small></span>
         ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
       <p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul></section>

@@ -71,10 +71,10 @@ export function cardGrid(c, view, renderers, cls) {
   const slots = list.map((id, i) => {
     const body = renderers[id](c);
     if (!body) return '';
-    if (!s.edit) return `<div class="card-slot">${body}</div>`;
+    if (!s.edit) return `<div class="card-slot slot-${id}">${body}</div>`;
     const name = tx(`card.${id}`);
     const btn = (action, val, ic, key, disabled) => `<button type="button" class="icon-btn is-small" aria-label="${t(key, { name })}"${disabled ? ' disabled' : ''} ${act(action, id, val)}>${icon(ic)}</button>`;
-    return `<div class="card-slot is-editing"><div class="card-tools" role="group" aria-label="${esc(name)}"><b>${esc(name)}</b>
+    return `<div class="card-slot slot-${id} is-editing"><div class="card-tools" role="group" aria-label="${esc(name)}"><b>${esc(name)}</b>
       ${btn('card-move', 'up', 'up', 'layout.earlier', i === 0)}${btn('card-move', 'down', 'down', 'layout.later', i === list.length - 1)}${btn('card-hide', '', 'close', 'layout.remove', false)}</div>${body}</div>`;
   }).join('');
   return `<div class="grid ${cls}">${slots}</div>`;

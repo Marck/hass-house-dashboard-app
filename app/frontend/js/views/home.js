@@ -1,4 +1,5 @@
 // Screen D: whole-home overview.
+import { weekCard } from './calendar.js';
 import { personHidden } from '../config.js';
 import { icon } from '../icons.js';
 import { homeSummary, roomSummary } from '../model.js';
@@ -84,7 +85,7 @@ function tonightCard({ d, t, tx, rich, f }) {
   </section>`;
 }
 
-const HOME_CARDS = { lights: lightsCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
+const HOME_CARDS = { week: weekCard, lights: lightsCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
 
 export function homeView(c) {
   const { s, d, t, tn, f } = c;

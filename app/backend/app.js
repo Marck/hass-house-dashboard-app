@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { NOTICE_CSP, notice } from './notice.js';
+import { parseWeek } from './calendar.js';
 
 export const MODES = ['demo', 'live'];
 
@@ -121,7 +122,7 @@ export const PUBLIC_PATHS = new Set(['/welcome.html', '/pair.html', '/js/pair.js
  * With it, everything but /healthz, the sign-in routes and PUBLIC_PATHS needs a
  * person or a paired device.
  */
-export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, configStore = null, log = console }) {
+export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, calendars = null, configStore = null, log = console }) {
   // The frontend names its own build (Settings, About); this says what the server runs.
   const info = JSON.stringify({ mode, auth: auth ? 'oidc' : 'none' });
   async function serve(req, res) {
@@ -151,6 +152,21 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
       return send(res, 200, TYPES['.json'], JSON.stringify(all), { 'Cache-Control': 'no-store' });
     }
     if (ha && pathname === '/api/ha/stream') return stream(req, res, ha, () => !auth || Boolean(auth.session(req)));
+    if (ha && pathname === '/api/ha/calendars') {
+      const list = ha.calendars();
+      if (!list) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      return send(res, 200, TYPES['.json'], JSON.stringify({ calendars: list }), { 'Cache-Control': 'no-store' });
+    }
+    if (ha && calendars && pathname === '/api/ha/calendar') {
+      const list = ha.calendars();
+      const monday = parseWeek(url.searchParams.get('week'));
+      if (!list) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      if (!monday) return send(res, 400, TYPES['.json'], '{"error":"week"}', { 'Cache-Control': 'no-store' });
+      // The household's choice when the backend keeps the configuration; a local backend without sign-in takes the browser's.
+      const chosen = configStore ? (((configStore.get().config || {}).calendar || {}).ids || []) : url.searchParams.getAll('id');
+      const body = await calendars.week(Array.isArray(chosen) ? chosen : [], monday, new Set(list.map((c) => c.id)));
+      return send(res, 200, TYPES['.json'], JSON.stringify(body), { 'Cache-Control': 'no-store' });
+    }
     if (ha && avatars && pathname.startsWith('/api/ha/avatar/')) {
       const path = ha.personPicture(pathname.slice('/api/ha/avatar/'.length));
       const image = path ? await avatars.get(path) : null;

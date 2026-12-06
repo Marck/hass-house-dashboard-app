@@ -62,12 +62,36 @@ function buildRegistry(seed) {
 }
 
 /** Returns a fresh, mutable copy of the demo state. */
+// Two synthetic calendars and a week of made-up events for the demo, relative
+// to the week shown; one private item shows how a 🔒 title arrives (no title).
+const DEMO_EVENTS = [
+  [0, 'calendar.demo_family', '08:30', '09:00', 'cal.demo.school'],
+  [1, 'calendar.demo_family', '18:30', '19:30', 'cal.demo.sport'],
+  [2, 'calendar.demo_family', null, null, 'cal.demo.birthday'],
+  [3, 'calendar.demo_family', '12:00', '13:00', null],
+  [3, 'calendar.demo_work', '09:30', '10:30', 'cal.demo.meeting'],
+  [5, 'calendar.demo_family', '10:00', '12:00', 'cal.demo.market'],
+];
+
+/** The demo's events of the week starting on `monday`, in the backend's shape (titles as translation keys). */
+export function demoWeek(monday) {
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const day = (i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+  const at = (i, hm) => { const [h, m] = hm.split(':').map(Number); const d = day(i); d.setHours(h, m, 0, 0); return d.toISOString(); };
+  const events = DEMO_EVENTS.map(([i, cal, from, to, key]) => (from
+    ? { cal, start: at(i, from), end: at(i, to), allDay: false, private: key === null, title: key }
+    : { cal, start: ymd(day(i)), end: ymd(day(i + 1)), allDay: true, private: false, title: key }));
+  return { week: ymd(monday), events, unavailable: [], demo: true };
+}
+
 export function createFixture() {
   const hours = Array.from({ length: 60 }, (_, i) => (i / 59) * 14.93);
   return {
     now: { h: 14, m: 56 },
     weather: { temp: 21, conditionKey: 'weather.sunny' },
     guardKey: 'guard.nobody',
+    calendars: [{ id: 'calendar.demo_family', nameKey: 'cal.demo.familyName' }, { id: 'calendar.demo_work', nameKey: 'cal.demo.workName' }],
+    week: null,
     people: [
       { id: 'person_01', nameKey: 'person.a', state: 'away', battery: 45 },
       { id: 'person_02', nameKey: 'person.b', state: 'away', battery: 95 },

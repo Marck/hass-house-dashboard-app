@@ -179,6 +179,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let since = null;
   let registry = null;
   let netRegistry = null; // UniFi and ZHA entries for the network map, never sent as they are
+  let calendarList = null; // calendar entities: id and name only, for the settings and for checking requests
   const states = new Map(); // entity id -> compressed state as Home Assistant sent it
   const listeners = new Set();
   let subId = null;
@@ -226,6 +227,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       const [floors, areas, devices, entities] = await Promise.all(LISTS.map(command));
       registry = shapeRegistry({ floors, areas, devices, entities });
       netRegistry = keepNetworkRegistry({ devices, entities });
+      calendarList = entities.filter((e) => e.entity_id.startsWith('calendar.') && !e.disabled_by)
+        .map((e) => ({ id: e.entity_id, name: String(e.name || e.original_name || e.entity_id.slice('calendar.'.length)).slice(0, 80) }));
       loadedAt = now();
       return true;
     } catch (error) {
@@ -449,6 +452,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     registry: () => registry,
     /** Every state, without credentials or context. */
     states: () => (state === 'connected' && !fresh ? snapshot() : null),
+    /** The calendars Home Assistant has: id and name only, or null before the registry loaded. */
+    calendars: () => (calendarList ? calendarList.map((c) => ({ ...c })) : null),
     /** The path of a person's picture (avatar.js), or null. */
     personPicture(id) {
       const st = /^person\.[a-z0-9_]+$/.test(id) ? states.get(id) : null;

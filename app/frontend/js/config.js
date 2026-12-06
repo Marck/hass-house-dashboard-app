@@ -9,7 +9,7 @@
 export const CONFIG_VERSION = 1;
 export const LABEL_MAX = 40;
 export const CARDS = {
-  home: ['lights', 'music', 'irrigation', 'tonight'],
+  home: ['week', 'lights', 'music', 'irrigation', 'tonight'],
   energy: ['battery', 'balance', 'consumption', 'utilities', 'ev'],
   network: ['stats', 'map', 'wan'],
 };
@@ -47,6 +47,8 @@ export const cleanLabel = (value) => String(value === undefined || value === nul
   // eslint-disable-next-line no-control-regex
   .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX);
 
+const CALENDAR_MAX = 10;
+
 export function defaultConfig(d) {
   const rooms = {};
   Object.keys(d.roomDefs).forEach((id) => {
@@ -67,7 +69,29 @@ export function defaultConfig(d) {
     music: defaultMusic(d),
     entities: {},
     people: { hidden: [] },
+    // The demo's own calendars (named by a translation key) are on; a real house starts with none chosen.
+    calendar: { ids: (d.calendars || []).filter((cal) => cal.nameKey).map((cal) => cal.id).slice(0, CALENDAR_MAX), colors: {} },
   };
+}
+
+/** Colours a calendar can have on the Week card; the theme's own colours, readable in light and dark. */
+export const CALENDAR_COLORS = ['teal', 'purple', 'amber', 'blue', 'orange', 'red'];
+const CAL_ID = /^calendar\.[a-z0-9_]{1,80}$/;
+/** A calendar's colour: the one chosen, else one by its place in the list. */
+export function calendarColor(cfg, id) {
+  const c = cfg.calendar || { ids: [], colors: {} };
+  if (CALENDAR_COLORS.includes(c.colors[id])) return c.colors[id];
+  const at = c.ids.indexOf(id);
+  return CALENDAR_COLORS[(at < 0 ? 0 : at) % CALENDAR_COLORS.length];
+}
+
+function normalizeCalendar(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const ids = (Array.isArray(r.ids) ? [...new Set(r.ids)] : []).filter((id) => typeof id === 'string' && CAL_ID.test(id)).slice(0, CALENDAR_MAX);
+  const colors = {};
+  const rc = r.colors && typeof r.colors === 'object' ? r.colors : {};
+  Object.keys(rc).forEach((id) => { if (CAL_ID.test(id) && CALENDAR_COLORS.includes(rc[id])) colors[id] = rc[id]; });
+  return { ids, colors };
 }
 
 const PEOPLE_MAX = 100;
@@ -185,7 +209,10 @@ export function normalizeConfig(raw, d) {
   }
 
   const people = { hidden: ids(raw.people && raw.people.hidden).slice(0, PEOPLE_MAX) };
-  return { version: CONFIG_VERSION, floors, rooms, cards, ev, energy, net, music, entities: normalizeEntities(raw.entities), people };
+  // A configuration saved before calendars existed gets the Week card once; live, it shows nothing until a calendar is chosen.
+  if (!raw.calendar && !cards.home.includes('week')) cards.home.unshift('week');
+  const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
+  return { version: CONFIG_VERSION, floors, rooms, cards, ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -312,6 +339,24 @@ export const edit = {
     const room = cfg.rooms[roomId];
     if (!room || !room.include.includes(entityId)) return false;
     room.include.splice(room.include.indexOf(entityId), 1);
+    return true;
+  },
+  /** Show a calendar on the Week card, or stop showing it. */
+  toggleCalendar(cfg, id) {
+    if (!CAL_ID.test(String(id))) return false;
+    if (!cfg.calendar) cfg.calendar = { ids: [], colors: {} };
+    const list = cfg.calendar.ids;
+    if (list.includes(id)) list.splice(list.indexOf(id), 1);
+    else if (list.length < CALENDAR_MAX) {
+      if (!CALENDAR_COLORS.includes(cfg.calendar.colors[id])) cfg.calendar.colors[id] = CALENDAR_COLORS.find((col) => !list.some((x) => calendarColor(cfg, x) === col)) || CALENDAR_COLORS[0];
+      list.push(id);
+    } else return false;
+    return true;
+  },
+  setCalendarColor(cfg, id, color) {
+    if (!CAL_ID.test(String(id)) || !CALENDAR_COLORS.includes(color)) return false;
+    if (!cfg.calendar) cfg.calendar = { ids: [], colors: {} };
+    cfg.calendar.colors[id] = color;
     return true;
   },
   /** Show or hide a person on the home screen. */
