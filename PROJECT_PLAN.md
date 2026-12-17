@@ -1,6 +1,6 @@
 # Home Assistant Dashboard: Project Plan
 
-**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10) not approved. Details in section 11.  
+**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10) approved 2026-12-17, design waiting for the owner's approval. Details in section 11.  
 **Delivery model:** Approval-gated. No implementation phase begins without explicit approval.  
 **Repository visibility:** Public from day one. Treat every committed byte, Git history entry, build log, artifact, issue, screenshot, and test fixture as public.
 
@@ -805,7 +805,7 @@ The preview runs release v0.12.3 (2026-12-17). Work merged after that is not in 
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
 | 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
-| 10. Commands | No: not approved (owner, 2026-11-27); must enforce read-only in the backend with authorization tests | | | |
+| 10. Commands | No: approved 2026-12-17, design in `docs/phase-2-architecture.md` (step 10) waits for the owner's approval before it is built | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
@@ -825,7 +825,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Review follow-up | Work items 1 to 11 of the 2026-11-23 review: publish the fixes to the preview, a LAN and VPN allow-list on its route, theme from the sun state, faster registry updates, sync tests, steps 7 to 9, a dashboard token of its own, the device checklists | Yes, 2026-11-23 ("I approve all up to 11") |
 | Namespace | A8: the dashboard in its own namespace | Yes, 2026-11-23 |
 | Step 9: live music | Music read-only from Home Assistant (section 6.8) | Yes, 2026-11-27, read-only, separate from the Phase 2 approval; the design is presented before building |
-| Device commands | Step 10: any service call to Home Assistant | No: no command is sent before this is approved |
+| Device commands | Step 10: any service call to Home Assistant | Yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"); the design is approved separately before it is built |
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
 | Phase 3 | Cluster/container/Helm work beyond the preview | No |
 | Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | No |
@@ -838,7 +838,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 |---|---|
 | Phase 2 read-only integration | Approved |
 | Step 9, music read-only | Approved (2026-11-27) |
-| Step 10, device commands | Not approved |
+| Step 10, device commands | Approved 2026-12-17; building waits for the design's approval |
 | Preview releases (merge, version, release, image, image pin in the dashboard's chart) | Standing permission since 2026-11-29, within that scope |
 | Security review test pod | Separate approval required |
 | Other cluster or infrastructure changes | Separate approval required |
@@ -846,7 +846,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 
 
 - Phase 0 and Phase 1: approved and closed.
-- Phase 2: approved, being built. Read-only only until step 10 is approved.
+- Phase 2: approved, being built. Read-only until the step 10 design is approved, built and turned on.
 - Phase 3: only the preview is approved, read-only. The preview approval is not a production approval.
 - Standing permission since 2026-11-29: merging pull requests in this repository and releasing them to the preview (version, GitHub release, image, and the image pin in the dashboard's chart), each after the local checks and CI pass.
 - Each of these still needs the owner's explicit go, even inside an approved phase: turning on commands (step 10), production or any other Phase 3 work, other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
@@ -1002,6 +1002,12 @@ Append an entry whenever meaningful work is completed:
 - Phase: 2. Calendars, as asked for by the owner.
 - Completed: a Week card (Monday to Sunday, arrows) from the calendars chosen under Settings, Calendars, each in its own configurable colour, read through Home Assistant's CalDAV integration. Items whose title starts with 🔒 show as Private; their title never leaves the backend. Only title and times are sent.
 - Next: set up CalDAV in Home Assistant for the shared calendar and check the card against it.
+
+## Progress update: 2026-12-17
+
+- Phase: 2. Fixes released to the preview (v0.12.1 to v0.12.3): the Week card asks for a calendar instead of hiding; settings changes stick again (undone after every save since v0.7.0); no crash on quick saves; live updates wait while the screen is touched or scrolling; calendar changes show within 5 minutes with at most one iCloud query per calendar every 4 minutes. Owner confirmed the settings and calendar fixes on the phone.
+- Approved: step 10, commands. Design written (`docs/phase-2-architecture.md`, step 10): a fixed service list, the child lock and per-tablet rights kept by the backend, hold for everyday and the PIN for risky commands, confirmation, rate limits, a log without names.
+- Next: the owner approves the design; then build with the authorization tests first.
 
 ## 12. Open questions / required inputs
 

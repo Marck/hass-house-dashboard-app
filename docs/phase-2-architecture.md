@@ -104,13 +104,38 @@ Each step is one or a few small pull requests, merged only with green checks, an
    - A saved configuration keeps its own list of managed players; the defaults apply where none is saved. Group members are picked under Settings, Music.
    - Tests: discovery and defaults (speakers and groups managed, TVs and restored players not); group kind from the registry; members from the configuration only; capabilities from `supported_features`; unavailable, restored and odd states in every layout and language; no service call is ever sent (the command list stays read-only).
 9b. **Calendars, read-only (asked for by the owner 2026-12-06):** a Week card, Monday to Sunday with arrows from one week back to four ahead, from the calendars chosen under Settings, Calendars, each in its own colour (six theme colours, changeable). The backend reads Home Assistant's REST calendar API (`GET /api/calendars/<calendar>`, no admin needed) for ids that Home Assistant lists and the household configuration holds, keeps each calendar's week for 4 minutes (a failure 1 minute; devices asking at once share one query) while browsers check each minute and when the page shows again, so a change shows within 5 minutes and the calendar's server is asked at most every 4 minutes per calendar and sends calendar, start, end, all-day and title only. Privacy marker: a title starting with 🔒 makes the item private; its title stays in the backend and the card shows "Private" with the times. Home Assistant's calendar events carry no privacy class (2026.11.1 source), so the title is the marker. Calendar entities are not streamed and not in the registry. Live, until a calendar is chosen the card asks for one with a button to the settings; it is hidden only while Home Assistant has no calendar.
-10. **Commands (not approved; requirements for when it is):**
-   - The backend is the authorization boundary: Home Assistant's non-admin user can still call services, so every command is decided by the backend, never by the interface.
-   - Every command is an allowlisted pair of service and entity domain; unknown services, unknown entities and capabilities the entity does not report are refused.
-   - Read-only entities (household configuration) are refused in the backend; authorization tests send crafted requests, not through the interface, from a person and from a paired device, and expect a refusal.
-   - Paired devices get only the commands explicitly allowed for devices; anything else is refused.
-   - A failed or timed-out command never reports success; each command has a defined authorization path and error path, and the interface shows the real outcome.
-   - Then: allow-list, audit of what is offered, confirmation for anything that affects more than one device; tested with the owner present, never by automated tests on real devices.
+10. **Commands (approved 2026-12-17; design below waits for the owner's approval before it is built):**
+   - **Why the backend decides.** In Home Assistant 2026.11.1 a normal user may control every entity (`USER_POLICY = {entities: True}` in `auth/permissions/system_policies.py`); only the read-only group is limited. The dashboard's user must be a normal user to send commands, so Home Assistant itself limits nothing: every rule below is enforced by the backend, never only by the interface.
+   - **One route, a fixed list.** `POST /api/ha/command` with `{ entity, service, data, confirm? }`. Only these pairs exist, each with its own parameter check against what the entity reports (supported features, modes, min and max); there is no general service call:
+
+     | Category | Services | Parameters |
+     |---|---|---|
+     | Lights | `light.turn_on`, `light.turn_off` | `brightness_pct` 1 to 100, only if the light dims |
+     | Switches | `switch.turn_on`, `switch.turn_off` | none |
+     | Heating and cooling | `climate.set_temperature`, `set_hvac_mode`, `set_fan_mode`, `set_preset_mode` | temperature within the entity's min and max; modes from the entity's own lists |
+     | Music | `media_player.media_play`, `media_pause`, `media_next_track`, `media_previous_track`, `media_stop`, `volume_set` | volume 0 to 1; only what the player's supported features allow |
+     | Scenes | `scene.turn_on` | none; only scenes the household added to the dashboard |
+     | Watering | `switch.turn_on`, `switch.turn_off`, `valve.open_valve`, `valve.close_valve` | none; only entities linked to the watering card |
+     | Risky | reserved for locks, alarm panels, garage doors and gates, and actions on more than one device ("all lights off") | per service, when added |
+
+   - **Which entities.** Only entities the dashboard shows: in the registry, in a streamed domain, not hidden or a configuration or diagnostic entity, and linked to a room or card in the household configuration. Anything else is refused with the same answer as an unknown entity.
+   - **Who.** A signed-in person may send every category; risky commands need a confirmation. A paired tablet may send only the categories it has been given, and only while the backend has it unlocked.
+   - **Rights per tablet.** Kept by the backend with the pairing. A new tablet gets lights and music. Any signed-in person may change a tablet's categories in Settings, Devices; the log records which person (as an opaque id) changed what. Risky is never sent by a tablet without the PIN, even when the category is given. Removing a tablet ends its rights with its session.
+   - **The child lock moves to the backend for a paired tablet.** The backend keeps each tablet's lock state, unlock method, idle time and PIN hash (scrypt, per-tablet salt).
+     - Locking: by the tablet itself (idle, the lock button) or by a signed-in person from another device ("lock the tablet now").
+     - Hold to unlock (3 seconds, for guests): the backend opens a command window for the everyday categories. It cannot tell who held, so it never opens risky.
+     - PIN: checked by the backend, 5 wrong tries then a wait that doubles from 30 seconds, counted per tablet. A correct PIN opens the everyday categories and, for 2 minutes, risky.
+     - The window ends after the tablet's idle time without use (use renews it) and at once on locking. A command outside the window is refused (423), so a stale page or a page that missed the lock cannot send one.
+     - While locked, a tablet sends nothing, except what the lock's existing scope deliberately leaves open ("lights stay usable" or "only settings locked"), which the backend applies the same way. Risky is never open while locked.
+     - Limit: a hold proves no identity. The lock stops a child, not someone who knows to hold; the PIN and the risky class are what protect the doors.
+   - **Confirmation, enforced by the backend.** A risky command first returns 428 with a confirmation id bound to the session, the entity, the service and the parameters, valid 30 seconds and once; the interface asks, and only the repeat with that id is sent.
+   - **Rate limits.** Per session: a tablet 20 commands a minute, a person 60, at most 3 in flight; above that 429. Values are a starting point, tuned after the device test.
+   - **Log.** One line per command and per refusal: time, actor kind and opaque id, domain, service, result, duration. No entity ids, names, parameters or values (the dashboard's privacy rule for logs).
+   - **Outcome, never optimistic.** The backend waits for Home Assistant's result (10 seconds); the interface shows the command as pending until the new state arrives on the stream (5 seconds), then the real state. A refusal, a timeout or an error is shown as such; nothing is retried by itself.
+   - **Off switch.** Commands are off until turned on in the chart (`commands.enabled`); a signed-in person can also stop all tablets from sending commands in Settings at once.
+   - **Unchanged.** Cross-site requests are refused (the existing `foreign` check), JSON only, session cookies as today. The read routes stay read-only. A removed or expired tablet session is refused before anything else.
+   - **Tests.** Crafted requests, not through the interface, for every case: person; unlocked tablet with and without the category; locked tablet; window expired; hold window asking risky; PIN window after 2 minutes; wrong PIN backoff; removed tablet; no session; cross-site; unknown service; known service on the wrong domain; parameter out of range or not supported; entity not shown, hidden or diagnostic; risky without, with a wrong, an expired and a reused confirmation id; rate limit; commands off. Each expects the exact refusal and no call to the fake Home Assistant. Tests on real devices only with the owner present.
+   - **Owner decisions (2026-12-17):** go for step 10; a paired tablet may send commands, but not while its child lock is on; hold to unlock stays for guests; a tablet starts with a few rights that a signed-in person extends in Settings; any signed-in person may change a tablet's rights.
 
 Then Phase 3: chart for the backend, network policies as above, sealed Secret.
 
