@@ -46,11 +46,14 @@ function chip(c, ev, day, monday) {
   return `<li class="cal-ev cal-${colour}${ev.private ? ' is-private' : ''}"><small>${when}</small><b>${title}</b></li>`;
 }
 
-/** The Week card. Live without a chosen calendar there is nothing to show (it stays reachable while editing). */
+/**
+ * The Week card. Without a chosen calendar it asks for one; live it is hidden only while Home Assistant
+ * has no calendar to choose (it stays reachable while editing).
+ */
 export function weekCard(c) {
   const { s, d, cfg, t, f } = c;
   const chosen = (cfg.calendar && cfg.calendar.ids) || [];
-  if (!chosen.length && d.live && !s.edit) return '';
+  if (!chosen.length && d.live && !s.edit && !(d.calendars || []).length) return '';
   const monday = weekStart(new Date(), s.calWeek || 0);
   const sunday = new Date(monday.getTime() + 6 * DAY);
   const week = d.week && d.week.week === ymd(monday) ? d.week : null;

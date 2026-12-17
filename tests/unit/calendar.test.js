@@ -84,7 +84,14 @@ test('a live title is escaped; a calendar that is not chosen does not show', () 
   assert.ok(!html.includes('Not chosen'));
   assert.ok(html.includes('menu-note is-warn'), 'an unreadable calendar is mentioned');
   cfg.calendar.ids = [];
-  assert.equal(weekCard(c), '', 'live with nothing chosen: no card');
+  d.calendars = [{ id: 'calendar.real', name: 'Real' }];
+  const ask = weekCard(c);
+  assert.ok(ask.includes('id="card-week"') && ask.includes(c.t('cal.choose')), 'live with calendars but none chosen: the card asks for one');
+  assert.ok(!ask.includes('class="cal-week'), 'and shows no empty week');
+  d.calendars = [];
+  assert.equal(weekCard(c), '', 'live while Home Assistant has no calendar: no card');
+  delete d.calendars;
+  assert.equal(weekCard(c), '', 'nor before the list has loaded');
   c.s.edit = true;
   assert.ok(weekCard(c).includes('id="card-week"'), 'but it stays reachable while editing');
 });

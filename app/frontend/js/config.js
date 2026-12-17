@@ -209,7 +209,7 @@ export function normalizeConfig(raw, d) {
   }
 
   const people = { hidden: ids(raw.people && raw.people.hidden).slice(0, PEOPLE_MAX) };
-  // A configuration saved before calendars existed gets the Week card once; live, it shows nothing until a calendar is chosen.
+  // A configuration saved before calendars existed gets the Week card once; live, until a calendar is chosen it asks for one (hidden while Home Assistant has none).
   if (!raw.calendar && !cards.home.includes('week')) cards.home.unshift('week');
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
   return { version: CONFIG_VERSION, floors, rooms, cards, ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
