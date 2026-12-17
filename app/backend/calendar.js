@@ -8,7 +8,12 @@
 
 const CAL_ID = /^calendar\.[a-z0-9_]{1,80}$/;
 export const CALENDAR_MAX = 10;
-const CACHE_MS = 5 * 60_000;
+// Each miss is one query to the calendar's server (iCloud): a good answer is
+// kept 4 minutes and shared by every device, which checks each minute, so a
+// change shows within 5 minutes. A failure is asked again after a minute at
+// the earliest, and devices asking at once share one query.
+export const CACHE_MS = 4 * 60_000;
+export const RETRY_MS = 60_000;
 const FETCH_MS = 10_000;
 const DAY = 24 * 3600 * 1000;
 // Weeks a browser may ask for, counted from the current week.
@@ -67,7 +72,8 @@ export function shapeEvent(calendarId, raw) {
  */
 export function createCalendars({ base, token, fetchImpl = globalThis.fetch, now = () => new Date() }) {
   const root = base.endsWith('/') ? base.slice(0, -1) : base;
-  const cache = new Map(); // `${id}|${week}` -> { at, events }
+  const cache = new Map(); // `${id}|${week}` -> { at, ms, events } (events null: it failed)
+  const asking = new Map(); // `${id}|${week}` -> the query in progress
 
   async function load(id, monday) {
     // A day either side: the server's time zone need not be the household's;
@@ -98,13 +104,19 @@ export function createCalendars({ base, token, fetchImpl = globalThis.fetch, now
     async week(ids, monday, known) {
       const wanted = [...new Set(ids)].filter((id) => CAL_ID.test(id) && known.has(id)).slice(0, CALENDAR_MAX);
       const key = iso(monday);
-      for (const [k, hit] of cache) if (now() - hit.at >= CACHE_MS) cache.delete(k);
-      const lists = await Promise.all(wanted.map(async (id) => {
-        const hit = cache.get(`${id}|${key}`);
+      for (const [k, hit] of cache) if (now() - hit.at >= hit.ms) cache.delete(k);
+      const lists = await Promise.all(wanted.map((id) => {
+        const k = `${id}|${key}`;
+        const hit = cache.get(k);
         if (hit) return hit.events;
-        const list = await load(id, monday);
-        if (list) cache.set(`${id}|${key}`, { at: now(), events: list });
-        return list;
+        if (!asking.has(k)) {
+          asking.set(k, load(id, monday).then((list) => {
+            cache.set(k, { at: now(), ms: list ? CACHE_MS : RETRY_MS, events: list });
+            asking.delete(k);
+            return list;
+          }));
+        }
+        return asking.get(k);
       }));
       const events = [];
       const unavailable = [];

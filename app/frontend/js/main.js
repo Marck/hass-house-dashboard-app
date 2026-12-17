@@ -1174,7 +1174,10 @@ function loadCalendars() {
     .catch(() => {});
 }
 
-/** The shown week's events, from the chosen calendars; every 5 minutes, and when the week or the choice changes. */
+/**
+ * The shown week's events, from the chosen calendars: each minute, when the page shows again, and when the
+ * week or the choice changes. Only the backend asks the calendar's server, at most every 4 minutes (calendar.js).
+ */
 function loadWeek() {
   if (!liveState.on) {
     d.week = demoWeek(weekStart(new Date(), s.calWeek || 0));
@@ -1325,7 +1328,8 @@ window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
     d.calendars = []; // the demo's calendars never show in a live house
     loadCalendars();
     loadWeek();
-    setInterval(loadWeek, 5 * 60_000);
+    setInterval(loadWeek, 60_000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadWeek(); });
     s.sunLive = true;
     s.sun = 'unavailable'; // light until Home Assistant says the sun is down
     liveMessage('live.loading');
