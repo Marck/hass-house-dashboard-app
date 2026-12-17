@@ -1,6 +1,6 @@
 # Home Assistant Dashboard: Project Plan
 
-**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10) approved 2026-12-17, design waiting for the owner's approval. Details in section 11.  
+**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10): design approved 2026-12-17, being built with commands off. Details in section 11.  
 **Delivery model:** Approval-gated. No implementation phase begins without explicit approval.  
 **Repository visibility:** Public from day one. Treat every committed byte, Git history entry, build log, artifact, issue, screenshot, and test fixture as public.
 
@@ -574,7 +574,7 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 
 ### 7.4 Security review and fixes (gate before production, added 2026-11-23)
 
-A full security review of the finished application, after step 10 (commands) and before any production rollout. Its goal is to catch as much as possible, not to confirm what is expected. Production waits until it is done and its findings are fixed or accepted by the owner.
+A full security review of the finished application, after step 10 (commands) is built, before commands are turned on in the preview (owner, 2026-12-17) and before any production rollout. Its goal is to catch as much as possible, not to confirm what is expected. Production waits until it is done and its findings are fixed or accepted by the owner.
 
 Scope: frontend, backend, image, chart, CI, git history and the running preview. Every item names how it is checked; "reviewed by reading" alone does not pass an item that a tool or a test can check.
 
@@ -805,12 +805,12 @@ The preview runs release v0.12.3 (2026-12-17). Work merged after that is not in 
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
 | 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
-| 10. Commands | No: approved 2026-12-17, design in `docs/phase-2-architecture.md` (step 10) waits for the owner's approval before it is built | | | |
+| 10. Commands | No: design approved 2026-12-17 (`docs/phase-2-architecture.md`, step 10), implementation next; commands stay off until the gate in that design | | | |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
-| Security review (7.4) | No: after step 10, gate before production | | | |
+| Security review (7.4) | No: after step 10 is built; gate before commands are turned on in the preview and before production | | | |
 
 Explicitly outstanding until tested on the hardware: **Safari 15 cookie persistence on the iPad Air 2**, and **all iPhone 13 acceptance** (`docs/device-testing.md`). Neither may be marked done from an emulator or a desktop browser.
 
@@ -825,12 +825,22 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Review follow-up | Work items 1 to 11 of the 2026-11-23 review: publish the fixes to the preview, a LAN and VPN allow-list on its route, theme from the sun state, faster registry updates, sync tests, steps 7 to 9, a dashboard token of its own, the device checklists | Yes, 2026-11-23 ("I approve all up to 11") |
 | Namespace | A8: the dashboard in its own namespace | Yes, 2026-11-23 |
 | Step 9: live music | Music read-only from Home Assistant (section 6.8) | Yes, 2026-11-27, read-only, separate from the Phase 2 approval; the design is presented before building |
-| Device commands | Step 10: any service call to Home Assistant | Yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"); the design is approved separately before it is built |
+| Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: no, see the step 10 status below |
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
 | Phase 3 | Cluster/container/Helm work beyond the preview | No |
 | Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | No |
 | Preview releases | Merge and release to the preview without a go per release | Yes, standing, 2026-11-29 |
 | Production rollout | Deploy approved cluster changes, after the security review | No |
+
+### Step 10 status
+
+| Part | Status |
+|---|---|
+| Development phase | Approved 2026-12-17 |
+| Design | Approved 2026-12-17, after the owner's review |
+| Implementation | Approved with the design; tests first; built with commands off |
+| Commands turned on in the preview | Not approved: after the security review (7.4), the device tests and the owner's explicit go |
+| Production | Not approved |
 
 ### Approval boundaries
 
@@ -838,7 +848,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 |---|---|
 | Phase 2 read-only integration | Approved |
 | Step 9, music read-only | Approved (2026-11-27) |
-| Step 10, device commands | Approved 2026-12-17; building waits for the design's approval |
+| Step 10, device commands | See the step 10 status below |
 | Preview releases (merge, version, release, image, image pin in the dashboard's chart) | Standing permission since 2026-11-29, within that scope |
 | Security review test pod | Separate approval required |
 | Other cluster or infrastructure changes | Separate approval required |
@@ -846,7 +856,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 
 
 - Phase 0 and Phase 1: approved and closed.
-- Phase 2: approved, being built. Read-only until the step 10 design is approved, built and turned on.
+- Phase 2: approved, being built. Read-only until step 10 is built, reviewed, tested on the devices and turned on by the owner.
 - Phase 3: only the preview is approved, read-only. The preview approval is not a production approval.
 - Standing permission since 2026-11-29: merging pull requests in this repository and releasing them to the preview (version, GitHub release, image, and the image pin in the dashboard's chart), each after the local checks and CI pass.
 - Each of these still needs the owner's explicit go, even inside an approved phase: turning on commands (step 10), production or any other Phase 3 work, other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
@@ -1007,7 +1017,8 @@ Append an entry whenever meaningful work is completed:
 
 - Phase: 2. Fixes released to the preview (v0.12.1 to v0.12.3): the Week card asks for a calendar instead of hiding; settings changes stick again (undone after every save since v0.7.0); no crash on quick saves; live updates wait while the screen is touched or scrolling; calendar changes show within 5 minutes with at most one iCloud query per calendar every 4 minutes. Owner confirmed the settings and calendar fixes on the phone.
 - Approved: step 10, commands. Design written (`docs/phase-2-architecture.md`, step 10): a fixed service list, the child lock and per-tablet rights kept by the backend, hold for everyday and the PIN for risky commands, confirmation, rate limits, a log without names.
-- Next: the owner approves the design; then build with the authorization tests first.
+- Later that day: the design revised after the owner's review (risk per command, fail-closed lock, PIN rules, confirmation, limits, outcome, off switches, tests first, the gate before turning commands on) and approved. Watering is built but untested: there is no watering device in Home Assistant yet.
+- Next: the authorization tests, then the command module, with commands off.
 
 ## 12. Open questions / required inputs
 
