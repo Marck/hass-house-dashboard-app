@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pullCloses, pullOffset } from '../../app/frontend/js/pull.js';
+import { pullCloses, pullOffset, quietIn, QUIET_MS } from '../../app/frontend/js/pull.js';
 
 const H = 800;
 
@@ -20,4 +20,11 @@ test('pulling up or not at all never closes, and the sheet never moves up', () =
   for (const dy of [0, -50, NaN]) assert.equal(pullCloses({ dy, ms: 16, moved: 30, height: H }), false, String(dy));
   assert.equal(pullOffset(-30), 0);
   assert.equal(pullOffset(55), 55);
+});
+
+test('live updates wait while the screen is touched or still scrolling', () => {
+  assert.equal(quietIn({ now: 10_000, touching: true, scrolledAt: 0 }), QUIET_MS, 'a finger on the screen');
+  assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 9_900 }), QUIET_MS - 100, 'a momentum scroll that just moved');
+  assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 10_000 - QUIET_MS }), 0, 'still long enough');
+  assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 0 }), 0, 'never scrolled');
 });

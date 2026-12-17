@@ -20,7 +20,7 @@ import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, removeStates, sunFrom } from './live.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
-import { pullCloses, pullOffset, PULL_START_PX } from './pull.js';
+import { pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
 
 const PREFS_KEY = 'hhd.prefs';
 const CONFIG_KEY = 'hhd.config';
@@ -126,6 +126,8 @@ let holdTimer = 0;
 let pinFails = 0;
 let pinBlockedUntil = 0;
 let pull = null; // a sheet being pulled down, see pullStart
+let touching = false; // a finger is on the screen: live updates wait (quietIn)
+let scrolledAt = 0; // when anything last scrolled, momentum included
 let suppressClick = false; // the click that ends a pull is not a tap
 
 const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual }));
@@ -1101,8 +1103,16 @@ function pullEnd() {
 }
 
 root.addEventListener('touchstart', (event) => {
+  touching = true;
   if (event.touches.length === 1) pullStart(event.target, event.touches[0].clientY);
 }, { passive: true });
+const untouched = (event) => { touching = event.touches.length > 0; };
+root.addEventListener('touchend', untouched, { passive: true });
+root.addEventListener('touchcancel', untouched, { passive: true });
+// Scroll does not bubble: capture it for the sheets, and listen on the window for the page.
+const scrolled = () => { scrolledAt = Date.now(); };
+root.addEventListener('scroll', scrolled, { capture: true, passive: true });
+window.addEventListener('scroll', scrolled, { passive: true });
 root.addEventListener('touchmove', (event) => {
   if (pullMove(event.touches[0].clientY)) event.preventDefault();
 }, { passive: false });
@@ -1195,6 +1205,11 @@ function loadNetwork() {
 }
 
 function liveRefresh() {
+  const wait = quietIn({ now: Date.now(), touching, scrolledAt });
+  if (wait) {
+    liveState.timer = window.setTimeout(liveRefresh, wait);
+    return;
+  }
   liveState.timer = 0;
   const at = new Date();
   d.now = { h: at.getHours(), m: at.getMinutes() };
@@ -1239,6 +1254,7 @@ function liveConnect(start) {
     if (!latest) return;
     liveRegistry().then((registry) => {
       if (registry) liveState.registry = registry;
+      if (!latest) return; // an earlier settle that was still waiting took these states already
       if (!liveState.registry) {
         window.clearTimeout(liveState.retry);
         liveState.retry = window.setTimeout(settle, 3000);
