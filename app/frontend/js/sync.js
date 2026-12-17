@@ -30,13 +30,18 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
       return Promise.resolve();
     }
     server.pushing = true;
+    const sent = JSON.stringify(current());
     return fetch('/api/config', {
       method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision: server.revision, config: current() }),
+      body: `{"revision":${JSON.stringify(server.revision)},"config":${sent}}`,
     })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
-        if (res.ok && body) server.revision = body.revision;
+        if (res.ok && body) {
+          // What the backend now holds is what was sent: a rebuild from config() must not bring back the old one.
+          server.revision = body.revision;
+          server.config = JSON.parse(sent);
+        }
         else if (res.status === 409) {
           server.again = false;
           take(body);
@@ -75,7 +80,7 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
     pull,
     /** True once the backend keeps the configuration (sign-in is on). */
     on: () => server.on,
-    /** The household's configuration as last received, or null. */
+    /** The household's configuration as last received or saved, or null. */
     config: () => server.config,
   };
 }

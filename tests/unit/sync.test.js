@@ -126,3 +126,27 @@ test('a failed save says so and keeps the edit', async () => {
   assert.deepEqual(phone.toasts, ['toast.configNotSaved']);
   assert.deepEqual(phone.config, { version: 1, label: 'kept' });
 });
+
+test('after a save, config() is what was saved, so a rebuild keeps the edit', async () => {
+  const api = backend({ version: 1, label: 'before', calendar: { ids: [] } });
+  const phone = device(api);
+  await phone.sync.pull();
+  phone.config = { version: 1, label: 'before', calendar: { ids: ['calendar.a'] } };
+  await phone.sync.push();
+  assert.deepEqual(phone.sync.config(), { version: 1, label: 'before', calendar: { ids: ['calendar.a'] } });
+  phone.config.calendar.ids.push('calendar.b'); // an edit in place after the save is not a saved one
+  assert.deepEqual(phone.sync.config().calendar.ids, ['calendar.a']);
+  await phone.sync.pull();
+  assert.deepEqual(phone.adopted.length, 1, 'its own save is not adopted again');
+});
+
+test('a refused save leaves config() as the backend holds it', async () => {
+  const api = backend({ version: 1, label: 'house' });
+  const phone = device(api);
+  await phone.sync.pull();
+  api.server.revision += 1;
+  api.server.config = { version: 1, label: 'from the tablet' };
+  phone.config = { version: 1, label: 'mine' };
+  await phone.sync.push();
+  assert.deepEqual(phone.sync.config(), { version: 1, label: 'from the tablet' });
+});
