@@ -4,7 +4,7 @@ import { createServer, request } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCalendars, isPrivate, mondayOf, parseWeek, shapeEvent, CALENDAR_MAX } from '../../app/backend/calendar.js';
+import { createCalendars, isPrivate, mondayOf, parseWeek, shapeEvent, CALENDAR_MAX, CACHE_MS, RETRY_MS } from '../../app/backend/calendar.js';
 import { createHandler } from '../../app/backend/app.js';
 
 const TOKEN = 'test-token-not-real';
@@ -83,7 +83,7 @@ test('reads only known calendar ids, with a GET and the token, never following a
   for (const leak of ['Hidden plan', 'secret-note', 'secret-place', 'u1', TOKEN]) assert.ok(!text.includes(leak), leak);
 });
 
-test('a calendar that fails is reported unavailable; a good answer is cached for five minutes', async () => {
+test('a calendar that fails is reported unavailable and asked again after a minute; a good answer is kept four', async () => {
   let fail = true;
   let clock = NOW.getTime();
   const { calls, fetchImpl } = fakeFetch((url) => (url.includes('calendar.b') && fail ? { ok: false, json: async () => ({}) } : ok(EVENTS.slice(0, 1))));
@@ -94,10 +94,18 @@ test('a calendar that fails is reported unavailable; a good answer is cached for
   assert.equal(first.events.length, 1);
   fail = false;
   await cals.week(['calendar.a', 'calendar.b'], MONDAY, known);
-  assert.equal(calls.length, 3, 'a cached, b asked again');
-  clock += 5 * 60_000 + 1;
+  assert.equal(calls.length, 2, 'both cached, the failure too');
+  clock += RETRY_MS;
+  const retried = await cals.week(['calendar.a', 'calendar.b'], MONDAY, known);
+  assert.equal(calls.length, 3, 'b asked again after a minute, a still cached');
+  assert.deepEqual(retried.unavailable, []);
+  clock = NOW.getTime() + CACHE_MS - 1;
   await cals.week(['calendar.a'], MONDAY, known);
-  assert.equal(calls.length, 4, 'expired after five minutes');
+  assert.equal(calls.length, 3, 'a kept just under four minutes');
+  clock = NOW.getTime() + CACHE_MS;
+  await cals.week(['calendar.a'], MONDAY, known);
+  assert.equal(calls.length, 4, 'expired after four minutes');
+  assert.ok(CACHE_MS + 60_000 <= 5 * 60_000, 'with the browser checking each minute, a change shows within five minutes');
   const thrown = createCalendars({ base: 'http://ha.example', token: () => TOKEN, fetchImpl: async () => { throw new Error('down'); }, now: () => NOW });
   assert.deepEqual((await thrown.week(['calendar.a'], MONDAY, known)).unavailable, ['calendar.a']);
 });
@@ -182,4 +190,18 @@ test('the endpoint: the household choice only, a bounded week, and no private ti
     await rest.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('devices asking at once share one query', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { calls, fetchImpl } = fakeFetch(() => gate.then(() => ok(EVENTS.slice(0, 1))));
+  const cals = createCalendars({ base: 'http://ha.example', token: () => TOKEN, fetchImpl, now: () => NOW });
+  const known = new Set(['calendar.a']);
+  const both = Promise.all([cals.week(['calendar.a'], MONDAY, known), cals.week(['calendar.a'], MONDAY, known)]);
+  release();
+  const [one, two] = await both;
+  assert.equal(calls.length, 1);
+  assert.equal(one.events.length, 1);
+  assert.equal(two.events.length, 1);
 });
