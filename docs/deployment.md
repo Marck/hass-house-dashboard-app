@@ -44,8 +44,9 @@ Settings, About in the running dashboard shows the commit the image was built fr
 | `OIDC_CLIENT_ID` | | Client id of the provider |
 | `OIDC_CLIENT_SECRET` | | Client secret; from a Secret, never in values |
 | `PUBLIC_URL` | | The dashboard's own https URL; the redirect URI is `PUBLIC_URL/auth/callback` |
-| `SESSION_HOURS` | `12` | Length of a person session |
-| `DATA_DIR` | `/data` | The paired devices (`devices.json`) and the household's configuration (`config.json`). Needs a writable volume; losing it means pairing the tablets again and restoring the configuration from an export |
+| `SESSION_IDLE_DAYS` | `7` | A person session ends after this many days without use (1 to 90); each use renews it |
+| `SESSION_MAX_DAYS` | `30` | A person session ends this many days after sign-in, used or not (from `SESSION_IDLE_DAYS` to 365). `SESSION_HOURS` was replaced by these two; if it is still set, the server does not start |
+| `DATA_DIR` | `/data` | The paired devices (`devices.json`), the person sessions (`sessions.json`, hashes only) and the household's configuration (`config.json`). Needs a writable volume; losing it means pairing the tablets again and restoring the configuration from an export |
 
 Any variable starting with `HASS_` or `HOME_ASSISTANT_` stops the demo from starting.
 

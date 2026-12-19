@@ -59,14 +59,18 @@ export function createDevices({ store, ttlMs = DEVICE_IDLE_DAYS * DAY, now = Dat
       save();
       return { device: view(device), token };
     },
-    /** The device for a token, or null. A use extends its lifetime; `touched` says whether it moved. */
-    check(token) {
+    /**
+     * The device for a token, or null. A use extends its lifetime; `touched`
+     * says whether it moved. `touch` false only looks: a check that cannot
+     * renew the cookie (a stream) must not use up the renewal.
+     */
+    check(token, touch = true) {
       if (!token) return null;
       const h = hash(token);
       const device = devices.find((d) => d.tokenHash === h);
       if (!device || device.expires <= now()) return null;
       let touched = false;
-      if (now() - device.lastSeen >= TOUCH_EVERY) {
+      if (touch && now() - device.lastSeen >= TOUCH_EVERY) {
         device.lastSeen = now();
         device.expires = now() + ttlMs;
         save();

@@ -1020,6 +1020,13 @@ Append an entry whenever meaningful work is completed:
 - Later that day: the design revised after the owner's review (risk per command, fail-closed lock, PIN rules, confirmation, limits, outcome, off switches, tests first, the gate before turning commands on) and approved. Watering is built but untested: there is no watering device in Home Assistant yet.
 - Next: the authorization tests, then the command module, with commands off.
 
+## Progress update: 2026-12-20
+
+- Phase: 2. The owner's feedback of 2026-12-17 and 2026-12-18 first, then step 10.
+- Owner decisions (2026-12-18): person sessions renewed by use, ending after 7 days without use and 30 days after sign-in, kept across restarts; everyday commands work for any signed-in person with a valid session, only the settings actions in the step 10 design need a sign-in within the last 10 minutes.
+- Completed: sliding person sessions kept hashed in `DATA_DIR/sessions.json` (`SESSION_IDLE_DAYS`, `SESSION_MAX_DAYS`; `SESSION_HOURS` refused). Also fixed: the live stream's session check used up the hourly renewal without sending the renewed cookie, so a paired tablet could lose its cookie about 3 days after pairing. How the 15-minute identity check can work with long sessions is in the step 10 design.
+- Next: the redraw fix, then the other feedback, then the step 10 design update for the household PIN.
+
 ## 12. Open questions / required inputs
 
 Resolve these at the appropriate gate; do not block the planning document on details that can safely wait.
