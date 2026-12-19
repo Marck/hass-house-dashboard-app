@@ -2,12 +2,13 @@ import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHandler } from '../../app/backend/app.js';
 import { authSettings, createAuth, normalizeCode } from '../../app/backend/auth.js';
 import { createDevices, jsonFile } from '../../app/backend/devices.js';
+import { createSessions } from '../../app/backend/sessions.js';
 
 // A fake identity provider: discovery, an authorization step the test drives
 // by hand, and a token endpoint that checks the client secret and PKCE.
@@ -17,6 +18,7 @@ const SECRET = randomBytes(16).toString('hex'); // made per run, so no secret-sh
 const idp = { codes: new Map(), nonceOverride: null, tokenCalls: 0, accessToken: randomBytes(16).toString('hex') };
 let idpServer;
 let issuer;
+const DAY = 24 * 3600 * 1000;
 
 function jwt(claims) {
   const head = b64({ alg: 'RS256', typ: 'JWT', kid: 'k1' });
@@ -76,7 +78,8 @@ before(async () => {
   const auth = createAuth({
     devices,
     issuer, publicUrl: new URL('http://dashboard.test'), clientId: 'dashboard', clientSecret: SECRET,
-    sessionMs: 60_000, insecure: true, now: () => clock, log: { warn: (m) => warnings.push(m) },
+    sessions: createSessions({ store: jsonFile(join(site, 'data', 'sessions.json')), now: () => clock }),
+    insecure: true, now: () => clock, log: { warn: (m) => warnings.push(m) },
   });
   server = createServer(createHandler({ mode: 'demo', root: site, auth }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
@@ -154,7 +157,7 @@ test('a full sign-in gives an HttpOnly session that opens the dashboard', async 
   const set = cookieOf(res, 'hhd_session');
   assert.match(set, /HttpOnly/);
   assert.match(set, /SameSite=Lax/);
-  assert.match(set, /Max-Age=60/);
+  assert.match(set, /Max-Age=604800/, '7 days');
   assert.match(cookieOf(res, 'hhd_login'), /Max-Age=0/, 'the login cookie is cleared');
   assert.ok(!res.body.includes('token'));
   const session = valueOf(set);
@@ -191,8 +194,33 @@ test('a forged or expired session is refused', async () => {
   assert.equal((await call('/api/me', { cookie: 'hhd_session=forged' })).status, 401);
   const session = await signIn();
   assert.equal((await call('/api/me', { cookie: session })).status, 200);
-  clock += 61_000;
-  assert.equal((await call('/api/me', { cookie: session })).status, 401, 'expired');
+  clock += 7 * DAY + 60_000;
+  assert.equal((await call('/api/me', { cookie: session })).status, 401, 'unused for just over 7 days');
+});
+
+test('a person session is renewed by use, up to 30 days after sign-in', async () => {
+  const session = await signIn();
+  for (let day = 6; day <= 18; day += 6) {
+    clock += 6 * DAY;
+    const used = await call('/api/me', { cookie: session });
+    assert.equal(used.status, 200, `still in on day ${day}`);
+    assert.match(cookieOf(used, 'hhd_session') || '', /Max-Age=604800/, `the cookie is renewed on day ${day}`);
+  }
+  clock += 6 * DAY; // day 24: the cookie may not outlive day 30
+  assert.match(cookieOf(await call('/api/me', { cookie: session }), 'hhd_session') || '', /Max-Age=518400/, 'capped at 30 days');
+  clock += 6 * DAY + 60_000;
+  assert.equal((await call('/api/me', { cookie: session })).status, 401, 'out after 30 days, used or not');
+});
+
+test('person sessions survive a restart; the file holds no session id; logout removes it from disk', async () => {
+  const session = await signIn();
+  const id = session.split('=')[1];
+  const file = join(site, 'data', 'sessions.json');
+  assert.ok(!readFileSync(file, 'utf8').includes(id), 'only a hash is stored');
+  const reloaded = createSessions({ store: jsonFile(file), now: () => clock });
+  assert.ok(reloaded.check(id), 'a new process reads the same session');
+  await call('/auth/logout', { method: 'POST', cookie: session, headers: ORIGIN });
+  assert.equal(createSessions({ store: jsonFile(file), now: () => clock }).check(id), null, 'gone from disk');
 });
 
 test('logout ends the session; a cross-site logout is refused', async () => {
@@ -229,11 +257,17 @@ test('unfinished logins are capped, the oldest goes first', async () => {
 test('settings: https only, all values required, none by default', () => {
   assert.deepEqual(authSettings({}), { mode: 'none' });
   const ok = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://id.example/o/', OIDC_CLIENT_ID: 'c', OIDC_CLIENT_SECRET: 's', PUBLIC_URL: 'https://dash.example' };
-  assert.equal(authSettings(ok).sessionMs, 12 * 3600 * 1000);
+  assert.equal(authSettings(ok).idleMs, 7 * DAY);
+  assert.equal(authSettings(ok).maxMs, 30 * DAY);
+  assert.equal(authSettings({ ...ok, SESSION_IDLE_DAYS: '2', SESSION_MAX_DAYS: '14' }).maxMs, 14 * DAY);
+  assert.throws(() => authSettings({ ...ok, SESSION_IDLE_DAYS: '0' }), /SESSION_IDLE_DAYS/);
+  assert.throws(() => authSettings({ ...ok, SESSION_IDLE_DAYS: 'x' }), /SESSION_IDLE_DAYS/);
+  assert.throws(() => authSettings({ ...ok, SESSION_IDLE_DAYS: '10', SESSION_MAX_DAYS: '5' }), /SESSION_MAX_DAYS/);
+  assert.throws(() => authSettings({ ...ok, SESSION_MAX_DAYS: '400' }), /SESSION_MAX_DAYS/);
   assert.throws(() => authSettings({ ...ok, OIDC_ISSUER: 'http://id.example/o/' }), /https/);
   assert.throws(() => authSettings({ ...ok, PUBLIC_URL: 'http://dash.example' }), /https/);
   assert.throws(() => authSettings({ ...ok, OIDC_CLIENT_SECRET: '' }), /OIDC_CLIENT_SECRET/);
-  assert.throws(() => authSettings({ ...ok, SESSION_HOURS: '0' }), /SESSION_HOURS/);
+  assert.throws(() => authSettings({ ...ok, SESSION_HOURS: '12' }), /SESSION_HOURS was replaced/, 'an old setting is not silently ignored');
   assert.throws(() => authSettings({ AUTH_MODE: 'proxy' }), /AUTH_MODE/);
 });
 

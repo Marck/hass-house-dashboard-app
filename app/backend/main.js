@@ -6,13 +6,14 @@
 // DASHBOARD_MODE (demo or live; live reads Home Assistant, see ha.js, with
 // HASS_URL and HASS_TOKEN_FILE or HASS_TOKEN),
 // STATIC_DIR (default app/frontend), AUTH_MODE (none or oidc) and, for oidc,
-// OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_HOURS and
+// OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_IDLE_DAYS, SESSION_MAX_DAYS and
 // DATA_DIR (default /data: the paired devices and the household's configuration).
 // It logs no request data and no token.
 import { createServer } from 'node:http';
 import { createHandler, settings } from './app.js';
 import { authSettings, createAuth } from './auth.js';
 import { createDevices, jsonFile } from './devices.js';
+import { createSessions } from './sessions.js';
 import { createHa, haSettings } from './ha.js';
 import { createEnergy } from './energy.js';
 import { createAvatars } from './avatar.js';
@@ -42,7 +43,11 @@ try {
     calendars = createCalendars(haConfig);
   }
   if (sign.mode === 'oidc') {
-    auth = createAuth({ ...sign, devices: createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) }) });
+    auth = createAuth({
+      ...sign,
+      devices: createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) }),
+      sessions: createSessions({ store: jsonFile(`${sign.dataDir}/sessions.json`), idleMs: sign.idleMs, maxMs: sign.maxMs }),
+    });
     // The household's configuration; without sign-in it stays in each browser.
     configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend() });
   }

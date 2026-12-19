@@ -6,6 +6,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import * as oauth from 'oauth4webapi';
 import { NOTICE_CSP, notice } from './notice.js';
+import { SESSION_IDLE_DAYS, SESSION_MAX_DAYS } from './sessions.js';
 
 const LOGIN_TTL = 10 * 60 * 1000;
 const PAIR_TTL = 5 * 60 * 1000;
@@ -27,10 +28,14 @@ export function authSettings(env) {
   const issuer = new URL(env.OIDC_ISSUER);
   const publicUrl = new URL(env.PUBLIC_URL);
   if (issuer.protocol !== 'https:' || publicUrl.protocol !== 'https:') throw new Error('OIDC_ISSUER and PUBLIC_URL must use https');
-  const hours = Number(env.SESSION_HOURS || 12);
-  if (!(hours > 0 && hours <= 24 * 7)) throw new Error('SESSION_HOURS must be between 0 and 168');
+  if (env.SESSION_HOURS !== undefined) throw new Error('SESSION_HOURS was replaced by SESSION_IDLE_DAYS and SESSION_MAX_DAYS');
+  const idleDays = Number(env.SESSION_IDLE_DAYS || SESSION_IDLE_DAYS);
+  const maxDays = Number(env.SESSION_MAX_DAYS || SESSION_MAX_DAYS);
+  if (!(idleDays >= 1 && idleDays <= 90)) throw new Error('SESSION_IDLE_DAYS must be between 1 and 90');
+  if (!(maxDays >= idleDays && maxDays <= 365)) throw new Error('SESSION_MAX_DAYS must be between SESSION_IDLE_DAYS and 365');
   const dataDir = env.DATA_DIR || '/data';
-  return { mode, issuer, publicUrl, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, sessionMs: hours * 3600 * 1000, dataDir };
+  const day = 24 * 3600 * 1000;
+  return { mode, issuer, publicUrl, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, idleMs: idleDays * day, maxMs: maxDays * day, dataDir };
 }
 
 function parseCookies(header = '') {
@@ -70,10 +75,10 @@ const html = { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Pol
 
 /**
  * The sign-in routes, the session check and the device API. `devices` is from
- * createDevices(). `insecure` allows plain http to the identity provider and
+ * createDevices(), `sessions` from createSessions(). `insecure` allows plain http to the identity provider and
  * drops the Secure cookie flag; tests only.
  */
-export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices, sessionMs = 12 * 3600 * 1000, insecure = false, now = Date.now, log = console }) {
+export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices, sessions, insecure = false, now = Date.now, log = console }) {
   const client = { client_id: clientId };
   const clientAuth = oauth.ClientSecretBasic(clientSecret);
   const redirectUri = new URL('/auth/callback', publicUrl).href;
@@ -85,7 +90,6 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
   const PAIR = name('hhd_pair');
   const DEVICE = name('hhd_device');
   const pending = new Map();
-  const sessions = new Map();
   const pairing = new Map(); // hash of the tablet's pairing secret -> { code, expires, approved }
   const misses = new Map(); // person session hash -> { count, until }
   let server = null;
@@ -99,17 +103,24 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
 
   function prune() {
     const t = now();
-    for (const map of [pending, sessions, pairing]) for (const [key, value] of map) if (value.expires <= t) map.delete(key);
+    for (const map of [pending, pairing]) for (const [key, value] of map) if (value.expires <= t) map.delete(key);
     for (const [key, value] of misses) if (value.until <= t) misses.delete(key);
   }
 
-  /** Who is asking: a person, a paired device, or null. A device's use may renew its cookie. */
+  /**
+   * Who is asking: a person, a paired device, or null. A use may renew the
+   * session and its cookie; without `res` (a stream re-checking) it only looks,
+   * so the renewal waits for a request that can carry the new cookie.
+   */
   function session(req, res) {
     const cookies = parseCookies(req.headers.cookie);
-    const id = cookies[SESSION];
-    const person = id && sessions.get(hash(id));
-    if (person && person.expires > now()) return { ...person, key: hash(id) };
-    const found = devices.check(cookies[DEVICE]);
+    const person = sessions.check(cookies[SESSION], Boolean(res));
+    if (person) {
+      const { session: s, touched } = person;
+      if (touched) res.setHeader('Set-Cookie', cookie(SESSION, cookies[SESSION], Math.floor((s.expires - now()) / 1000)));
+      return s;
+    }
+    const found = devices.check(cookies[DEVICE], Boolean(res));
     if (!found) return null;
     if (found.touched && res) res.setHeader('Set-Cookie', cookie(DEVICE, cookies[DEVICE], Math.floor(devices.ttlMs / 1000)));
     return { kind: 'device', name: found.device.name, id: found.device.id };
@@ -165,10 +176,9 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
       const response = await oauth.authorizationCodeGrantRequest(as, client, clientAuth, params, redirectUri, started.verifier, options);
       const result = await oauth.processAuthorizationCodeResponse(as, client, response, { expectedNonce: started.nonce, requireIdToken: true });
       const claims = oauth.getValidatedIdTokenClaims(result);
-      const id = randomBytes(32).toString('base64url');
       const label = String(claims.name || claims.preferred_username || '').slice(0, 80);
-      sessions.set(hash(id), { sub: claims.sub, name: label, kind: 'person', expires: now() + sessionMs });
-      send(res, 303, { Location: '/', 'Set-Cookie': [cookie(SESSION, id, Math.floor(sessionMs / 1000)), cookie(LOGIN, '', 0)] });
+      const { id, session: s } = sessions.add(claims.sub, label);
+      send(res, 303, { Location: '/', 'Set-Cookie': [cookie(SESSION, id, Math.floor((s.expires - now()) / 1000)), cookie(LOGIN, '', 0)] });
     } catch (error) {
       // The error name only: messages can carry values from the provider.
       log.warn(`sign-in: rejected (${error.code || error.name})`);
@@ -179,7 +189,7 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
   function logout(req, res) {
     if (foreign(req)) return send(res, 403, { 'Content-Type': 'text/plain; charset=utf-8' }, 'forbidden\n');
     const cookies = parseCookies(req.headers.cookie);
-    if (cookies[SESSION]) sessions.delete(hash(cookies[SESSION]));
+    sessions.remove(cookies[SESSION]);
     // A device signs out by being removed under Settings, not here: a child
     // pressing "sign out" on the wall tablet should not undo the pairing.
     send(res, 204, { 'Set-Cookie': cookie(SESSION, '', 0) });
@@ -262,5 +272,5 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
     return json(res, 404, { error: 'not found' }), true;
   }
 
-  return { handle, handleApi, session, foreign, sessionCount: () => sessions.size };
+  return { handle, handleApi, session, foreign, sessionCount: () => sessions.count() };
 }
