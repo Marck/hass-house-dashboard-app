@@ -12,12 +12,15 @@
  * from the backend. `toast(key)` tells the user.
  */
 export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, adopt, toast }) {
-  const server = { on: false, revision: 0, pushing: false, again: false, config: null, saves: 0 };
+  // view: 'guest' when the backend left out private parts (a tablet without its household window).
+  const server = { on: false, revision: 0, view: 'full', pushing: false, again: false, config: null, saves: 0 };
 
   /** Use the backend's configuration when it is newer than what this browser shows. */
   function take(state) {
-    if (!state || !state.config || state.revision === server.revision) return;
+    const view = state && state.view === 'guest' ? 'guest' : 'full';
+    if (!state || !state.config || (state.revision === server.revision && view === server.view)) return;
     server.revision = state.revision;
+    server.view = view;
     server.config = state.config;
     adopt(state.config);
   }

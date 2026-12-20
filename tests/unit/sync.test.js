@@ -196,3 +196,26 @@ test('a check that answers while a save is still underway is ignored', async () 
   await saving;
   assert.deepEqual(api.server.config, { version: 1, label: 'v2' });
 });
+
+test('a tablet takes the full configuration when its household window opens, at the same revision', async () => {
+  const api = backend({ version: 1, label: 'house', people: { hidden: ['person.x'] } });
+  const held = api.fetch;
+  let guest = true;
+  // As the backend answers a tablet: without people while its window is closed.
+  api.fetch = async (url, opts = {}) => {
+    const res = await held(url, opts);
+    if (opts.method || !guest) return res;
+    const body = await res.json();
+    const rest = Object.fromEntries(Object.entries(body.config).filter(([k]) => k !== 'people'));
+    return { ok: true, status: 200, json: async () => ({ ...body, config: rest, view: 'guest' }) };
+  };
+  const tablet = device(api, { kind: 'device' });
+  await tablet.sync.pull();
+  assert.equal(tablet.config.people, undefined);
+  guest = false;
+  await tablet.sync.pull();
+  assert.deepEqual(tablet.config.people, { hidden: ['person.x'] }, 'same revision, other view: taken');
+  guest = true;
+  await tablet.sync.pull();
+  assert.equal(tablet.config.people, undefined, 'and dropped again when it closes');
+});

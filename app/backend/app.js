@@ -170,7 +170,7 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
       return res.end();
     }
     if (who && await auth.handleApi(req, res, url, who)) return;
-    if (who && configStore && await configStore.handle(req, res, url, who, auth.foreign)) return;
+    if (who && configStore && await configStore.handle(req, res, url, who, auth.foreign, commands.privateData(who))) return;
     // Private data (calendar events, people, the network): everyone without sign-in
     // (local development only, see settings()), a person, or a tablet with its household window open.
     const full = !auth || commands.privateData(who);

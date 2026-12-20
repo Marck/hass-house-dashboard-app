@@ -415,6 +415,7 @@ function api(method, path, body) {
 /** Calendar events and the network are loaded when the household window opens and dropped when it closes. */
 function privateChanged(open) {
   if (!liveState.on) return;
+  syncConfig(); // the configuration's private parts come and go with the window
   if (open) {
     loadCalendars();
     loadWeek();
