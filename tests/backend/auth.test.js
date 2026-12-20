@@ -21,6 +21,8 @@ const idp = {
   refresh: new Map(), access: new Map(), groups: ['dashboard-users'], down: false, noRefresh: false,
   // The token endpoint answers this late (ms): a provider that hangs.
   stallMs: 0,
+  // How userinfo answers a valid token: normally, with a WWW-Authenticate challenge, or for another person.
+  userinfo: 'ok',
 };
 let idpServer;
 let issuer;
@@ -84,7 +86,11 @@ function idpHandler(req, res) {
   if (url.pathname === '/o/userinfo') {
     const sub = idp.access.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
     if (!sub) return json(401, { error: 'invalid_token' });
-    return json(200, { sub, groups: idp.groups });
+    if (idp.userinfo === 'challenge') {
+      res.writeHead(401, { 'WWW-Authenticate': 'Bearer error="invalid_token"' });
+      return res.end();
+    }
+    return json(200, { sub: idp.userinfo === 'other' ? 'user-2' : sub, groups: idp.groups });
   }
   return json(404, {});
 }
@@ -522,6 +528,39 @@ test('a provider that hangs does not stall the identity check: it counts as not 
     assert.deepEqual(await auth3.recheck(), { checked: 1, ended: 0, unreachable: 0 }, 'the next check runs');
   } finally {
     idp.stallMs = 0;
+    srv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('identity check: a userinfo refusal or an answer for another person ends the session', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hhd-refuse-'));
+  const auth4 = createAuth({
+    devices: createDevices({ store: jsonFile(join(dir, 'devices.json')) }),
+    issuer, publicUrl: new URL('http://dashboard.test'), clientId: 'dashboard', clientSecret: SECRET, accessGroup: 'dashboard-users',
+    sessions: createSessions({ store: jsonFile(join(dir, 'sessions.json')) }),
+    insecure: true, log: { warn() {}, info() {} },
+  });
+  const srv = createServer(createHandler({ mode: 'demo', root: site, auth: auth4 }));
+  await new Promise((done) => srv.listen(0, '127.0.0.1', done));
+  const get = (path, headers = {}) => new Promise((done) => request({ host: '127.0.0.1', port: srv.address().port, path, headers }, (res) => { res.resume(); done(res); }).end());
+  const signIn4 = async () => {
+    const res = await get('/auth/login');
+    const q = new URL(res.headers.location).searchParams;
+    const code = `code-${Math.random()}`;
+    idp.codes.set(code, { challenge: q.get('code_challenge'), nonce: q.get('nonce'), scope: q.get('scope') });
+    const back = await get(`/auth/callback?code=${code}&state=${q.get('state')}`, { cookie: valueOf(cookieOf(res, 'hhd_login')) });
+    assert.equal(back.statusCode, 303);
+  };
+  try {
+    for (const mode of ['challenge', 'other']) {
+      idp.userinfo = 'ok';
+      await signIn4();
+      idp.userinfo = mode;
+      assert.deepEqual(await auth4.recheck(), { checked: 1, ended: 1, unreachable: 0 }, mode);
+    }
+  } finally {
+    idp.userinfo = 'ok';
     srv.close();
     rmSync(dir, { recursive: true, force: true });
   }
