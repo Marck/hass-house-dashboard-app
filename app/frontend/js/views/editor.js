@@ -12,7 +12,7 @@ import { musicSettings } from './music.js';
 import { deviceChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
 
-const KIND_ICONS = { speaker: 'speaker', light: 'bulb', switch: 'power', climate: 'radiator', door: 'door', motion: 'walk', temp: 'gauge' };
+const KIND_ICONS = { camera: 'camera', speaker: 'speaker', light: 'bulb', switch: 'power', climate: 'radiator', door: 'door', motion: 'walk', temp: 'gauge' };
 
 const iconBtn = (action, arg, val, ic, label, disabled = false) => `<button type="button" class="icon-btn is-small" aria-label="${label}"${disabled ? ' disabled' : ''} ${act(action, arg, val)}>${icon(ic)}</button>`;
 
@@ -61,6 +61,8 @@ export function planEditor(c) {
 /** A room's own settings: name, floor, linked areas and the entities it shows. */
 // Kinds a person could switch once commands exist (step 10); only those can be locked.
 const CONTROLLABLE = ['light', 'switch', 'climate', 'speaker'];
+// Private kinds a person may show to guests (the backend's EXEMPT_DOMAINS).
+const GUEST_KINDS = ['camera'];
 
 /** The per-entity options under an entity row: read-only, and ignore when unavailable. */
 function entityOptions(c, e, ename) {
@@ -77,7 +79,12 @@ function entityOptions(c, e, ename) {
   const enabling = !enabled && s.confirm === `cmd:${e.id}`;
   const commands = e.kind === 'switch' ? opt('commands', t('roomcfg.commands'), t(enabling ? 'roomcfg.commandsConfirm' : 'roomcfg.commandsHelp'),
     toggle({ on: enabled, label: t('roomcfg.commandsFor', { name: ename }), action: 'entity-commands', arg: e.id, tone: enabling ? 'amber' : 'teal' })) : '';
-  return `<div class="ed-opts">${lock}${commands}${quiet}</div>`;
+  // Private by default (step 10): a camera a person makes visible shows on every paired tablet, a babycam say.
+  const guest = entityOption(cfg, e.id, 'guest');
+  const exposing = !guest && s.confirm === `guest:${e.id}`;
+  const guestOpt = GUEST_KINDS.includes(e.kind) ? opt('guest', t('roomcfg.guest'), t(exposing ? 'roomcfg.guestConfirm' : 'roomcfg.guestHelp'),
+    toggle({ on: guest, label: t('roomcfg.guestFor', { name: ename }), action: 'entity-guest', arg: e.id, tone: exposing ? 'amber' : 'teal' })) : '';
+  return `<div class="ed-opts">${lock}${commands}${guestOpt}${quiet}</div>`;
 }
 
 export function roomConfigSheet(c, id) {
@@ -90,8 +97,8 @@ export function roomConfigSheet(c, id) {
   const areaName = (areaId) => (d.ha.areas[areaId] ? t(d.ha.areas[areaId].nameKey) : showId(areaId));
   const entityName = (entityId) => {
     const e = d.ha.entities[entityId];
-    const own = { light: d.lights, switch: d.switches, climate: d.climate, speaker: d.speakers }[e.kind];
-    if (own) return c.tx(own[entityId].nameKey);
+    const own = { light: d.lights, switch: d.switches, climate: d.climate, speaker: d.speakers, camera: d.cameras || {} }[e.kind];
+    if (own && own[entityId]) return c.tx(own[entityId].nameKey);
     return c.tx(e.kind === 'door' ? e.door.nameKey : `entity.kind.${e.kind}`);
   };
   const unlink = (areaId) => `<button type="button" class="btn" ${act('area-unlink', id, areaId)}><span>${t('roomcfg.unlink')}</span></button>`;

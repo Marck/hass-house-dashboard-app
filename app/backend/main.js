@@ -19,6 +19,7 @@ import { createSessions } from './sessions.js';
 import { createHa, haSettings } from './ha.js';
 import { createEnergy } from './energy.js';
 import { createAvatars } from './avatar.js';
+import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
 import { createConfigStore } from './config-store.js';
 import { createCommands } from './commands.js';
@@ -28,6 +29,7 @@ let auth = null;
 let ha = null;
 let energy = null;
 let avatars = null;
+let cameras = null;
 let calendars = null;
 let configStore = null;
 let commands = null;
@@ -44,6 +46,7 @@ try {
     ha = createHa({ ...haConfig, withhold: hiddenPeople });
     energy = createEnergy({ ha });
     avatars = createAvatars(haConfig);
+    cameras = createCameras(haConfig);
     calendars = createCalendars(haConfig);
   }
   if (sign.mode === 'oidc') {
@@ -68,7 +71,7 @@ try {
   process.exit(1);
 }
 
-const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, calendars, configStore, commands }));
+const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, cameras, calendars, configStore, commands }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {

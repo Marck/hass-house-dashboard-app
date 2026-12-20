@@ -50,6 +50,7 @@ export function kindOf(id, attrs) {
   const cls = attributes.device_class;
   if (domain === 'light' || domain === 'switch' || domain === 'climate') return domain;
   if (domain === 'media_player') return 'speaker';
+  if (domain === 'camera') return 'camera';
   if (domain === 'binary_sensor' && DOOR.includes(cls)) return 'door';
   if (domain === 'binary_sensor' && MOTION.includes(cls)) return 'motion';
   if (domain === 'sensor' && cls === 'temperature') return 'temp';
@@ -96,6 +97,7 @@ export function buildLive(d, registry, states) {
   d.switches = {};
   d.climate = {};
   d.speakers = {};
+  d.cameras = {};
   d.tempGroups = [];
   Object.entries(registry.deviceNames || {}).forEach(([id, name]) => {
     d.ha.devices[id] = { name: String(name), nameKey: lit(name) };
@@ -191,6 +193,9 @@ export function applyStates(d, states, now = Date.now() / 1000) {
         volume: Math.round((num(a.volume_level) || 0) * 100),
         features: Object.keys(FEATURE).filter((f) => bits & FEATURE[f]),
       };
+    } else if (e.kind === 'camera') {
+      // idle, recording or streaming; the image itself comes from the backend (/api/ha/camera).
+      d.cameras[id] = { nameKey, state: ok ? st.s : 'unavailable' };
     } else if (e.kind === 'door') e.door = { nameKey, open: on };
     else if (e.kind === 'motion') {
       e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion

@@ -45,6 +45,8 @@ const PIN_WAIT_MAX_MS = 15 * 60_000;
 const SWEEP_MS = 5_000;
 const CONFIRM_MS = 30_000;
 // Refused rather than queued (design, Limits).
+// What a person may make visible to guests. People, phones and the network map never.
+export const EXEMPT_DOMAINS = Object.freeze(['camera', 'alarm_control_panel', 'lock']);
 export const LIMITS = Object.freeze({ tablet: 20, person: 60, total: 120, inFlight: 3, perEntityMs: 1000 });
 const ANSWER_MS = 10_000; // no answer from Home Assistant: unknown
 const SETTLE_MS = 5_000; // a state change with the call's context within this: done
@@ -291,9 +293,17 @@ export function createCommands({
 
   /** A person always; a tablet only while its household window is open. */
   const privateData = (caller) => person(caller) || (tablet(caller) && level(caller.id) === 'household');
+  /** The private entities a person made visible to guests (room settings): cameras, alarm panels and locks only. */
+  function exempt() {
+    const options = (household() || {}).entities;
+    if (!options || typeof options !== 'object') return new Set();
+    return new Set(Object.keys(options).filter((id) => EXEMPT_DOMAINS.includes(id.split('.')[0])
+      && options[id] && typeof options[id] === 'object' && options[id].guest === true));
+  }
   function isPrivate(id) {
     const ids = ha && typeof ha.privateIds === 'function' ? ha.privateIds() : null;
-    return PRIVATE_DOMAINS.includes(String(id).split('.')[0]) || Boolean(ids && ids.has(id));
+    if (!PRIVATE_DOMAINS.includes(String(id).split('.')[0]) && !(ids && ids.has(id))) return false;
+    return !exempt().has(id);
   }
 
   /** The limits, checked and counted together. An answer when refused. */
@@ -445,6 +455,7 @@ export function createCommands({
     on: () => on,
     privateData,
     isPrivate,
+    exempt,
 
     /** The only way to a service call. Every answer, refusals included, gets one log line without ids, names or values. */
     async run(caller, request) {
