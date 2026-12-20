@@ -17,7 +17,7 @@ import {
   normalizeLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
 } from './lock.js';
 import { createConfigSync } from './sync.js';
-import { buildLive, applyStates, removeStates, sunFrom } from './live.js';
+import { buildLive, applyStates, removeStates, sunFrom, ageMotion } from './live.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { morphChildren } from './morph.js';
@@ -1281,6 +1281,7 @@ function liveRefresh() {
   liveState.timer = 0;
   const at = new Date();
   d.now = { h: at.getHours(), m: at.getMinutes() };
+  ageMotion(d);
   applyConfig(d, cfg);
   liveEnergy();
   if (liveState.network) d.network = buildNetworkLive(liveState.network);
@@ -1394,6 +1395,8 @@ window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
     loadCalendars();
     loadWeek();
     setInterval(loadWeek, 60_000);
+    // The clock and "motion recently" move on in a quiet house too.
+    setInterval(() => { if (liveState.ready) liveSchedule(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadWeek(); });
     s.sunLive = true;
     s.sun = 'unavailable'; // light until Home Assistant says the sun is down

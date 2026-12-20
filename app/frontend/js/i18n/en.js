@@ -84,7 +84,7 @@ export default {
   'legend.quiet': 'quiet',
   'legend.light': 'Light on, one dot per lamp',
   'legend.attention': 'Orange outline: needs attention',
-  'legend.motion': 'Motion: rings now, shimmer for about 15 min',
+  'legend.motion': 'Motion: rings now, shimmer for about 10 min',
   'legend.door': 'Door open, leaf swings out',
 
   'music.title': 'Music',

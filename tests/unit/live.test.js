@@ -7,7 +7,7 @@ import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { appView, context } from '../../app/frontend/js/views/app.js';
-import { buildLive, applyStates, removeStates, kindOf, sunFrom, personOf } from '../../app/frontend/js/live.js';
+import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf } from '../../app/frontend/js/live.js';
 import { LAYOUTS, render } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
@@ -205,4 +205,42 @@ test('live: no EV card while nothing is mapped (no charger); it stays reachable 
   const s = { ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'energy', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() };
   assert.ok(!appView(context(s, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'hidden in live without a mapping');
   assert.ok(appView(context({ ...s, edit: true }, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'visible while editing');
+});
+
+test('occupancy that holds on after the movement is not "motion now" while a motion sensor says it stopped (owner, 2026-12-17)', () => {
+  // One device, two entities: motion for about a minute per detection, occupancy for 10 minutes after the last one.
+  const registry = JSON.parse(JSON.stringify(REGISTRY));
+  registry.entities.push({ id: 'binary_sensor.held', domain: 'binary_sensor', name: 'Occupancy', area: 'bed', hidden: false });
+  const states = JSON.parse(JSON.stringify(STATES));
+  states['binary_sensor.held'] = { s: 'on', a: { device_class: 'occupancy' }, lc: NOW - 180 };
+  states['binary_sensor.move'] = { s: 'off', a: { device_class: 'motion' }, lc: NOW - 120 };
+  for (const order of [registry.entities, [...registry.entities].reverse()]) {
+    const d = createFixture();
+    buildLive(d, { ...registry, entities: order }, JSON.parse(JSON.stringify(states)));
+    applyStates(d, { 'binary_sensor.move': states['binary_sensor.move'] }, NOW);
+    applyConfig(d, defaultConfig(d));
+    assert.equal(d.rooms.bed.motion, 'recent', 'the motion sensor decides, whichever entity comes first');
+    assert.deepEqual(homeSummary(d).motionNow, []);
+    applyStates(d, { 'binary_sensor.move': { s: 'on', lc: NOW } }, NOW);
+    applyConfig(d, defaultConfig(d));
+    assert.equal(d.rooms.bed.motion, 'now');
+  }
+  // A room with only an occupancy or presence sensor still shows it.
+  const only = JSON.parse(JSON.stringify(REGISTRY));
+  only.entities = only.entities.filter((e) => e.id !== 'binary_sensor.move');
+  only.entities.push({ id: 'binary_sensor.held', domain: 'binary_sensor', name: 'Presence', area: 'bed', hidden: false });
+  const d = createFixture();
+  buildLive(d, only, { ...JSON.parse(JSON.stringify(STATES)), 'binary_sensor.held': { s: 'on', a: { device_class: 'presence' }, lc: NOW } });
+  applyConfig(d, defaultConfig(d));
+  assert.equal(d.rooms.bed.motion, 'now');
+});
+
+test('"motion recently" ends 10 minutes after the movement stopped, also without another event', () => {
+  const { d } = live(); // the bedroom's motion stopped a minute before NOW
+  ageMotion(d, NOW + 8 * 60);
+  applyConfig(d, defaultConfig(d));
+  assert.equal(d.rooms.bed.motion, 'recent');
+  ageMotion(d, NOW + 9 * 60);
+  applyConfig(d, defaultConfig(d));
+  assert.equal(d.rooms.bed.motion, null);
 });
