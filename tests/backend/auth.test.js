@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHandler } from '../../app/backend/app.js';
-import { authSettings, createAuth, normalizeCode } from '../../app/backend/auth.js';
+import { authSettings, createAuth, normalizeCode, tokenSeal } from '../../app/backend/auth.js';
 import { createDevices, jsonFile } from '../../app/backend/devices.js';
 import { createSessions } from '../../app/backend/sessions.js';
 
@@ -15,7 +15,11 @@ import { createSessions } from '../../app/backend/sessions.js';
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const SECRET = randomBytes(16).toString('hex'); // made per run, so no secret-shaped value is in the file
-const idp = { codes: new Map(), nonceOverride: null, tokenCalls: 0, accessToken: randomBytes(16).toString('hex') };
+const idp = {
+  codes: new Map(), nonceOverride: null, tokenCalls: 0, accessToken: randomBytes(16).toString('hex'),
+  // Refresh tokens and the access tokens they gave, the person's groups, and switches for the identity check.
+  refresh: new Map(), access: new Map(), groups: ['dashboard-users'], down: false, noRefresh: false,
+};
 let idpServer;
 let issuer;
 const DAY = 24 * 3600 * 1000;
@@ -33,6 +37,7 @@ function idpHandler(req, res) {
     return json(200, {
       issuer: issuer.href, authorization_endpoint: `${issuer.origin}/o/authorize`, token_endpoint: `${issuer.origin}/o/token`,
       jwks_uri: `${issuer.origin}/o/jwks`, response_types_supported: ['code'], id_token_signing_alg_values_supported: ['RS256'],
+      userinfo_endpoint: `${issuer.origin}/o/userinfo`,
     });
   }
   if (url.pathname === '/o/token' && req.method === 'POST') {
@@ -45,17 +50,37 @@ function idpHandler(req, res) {
       const basic = Buffer.from(String(req.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString();
       const [id, secret] = basic.split(':').map((part) => decodeURIComponent(part.replace(/\+/g, ' ')));
       if (id !== 'dashboard' || secret !== SECRET) return json(401, { error: 'invalid_client' });
+      if (idp.down) return json(503, { error: 'temporarily_unavailable' });
+      if (form.get('grant_type') === 'refresh_token') {
+        // authentik rotates: the old token is used up, a new one comes back.
+        const sub = idp.refresh.get(form.get('refresh_token'));
+        idp.refresh.delete(form.get('refresh_token'));
+        if (!sub) return json(400, { error: 'invalid_grant' });
+        const next = randomBytes(16).toString('hex');
+        const access = randomBytes(16).toString('hex');
+        idp.refresh.set(next, sub);
+        idp.access.set(access, sub);
+        return json(200, { access_token: access, token_type: 'Bearer', expires_in: 300, refresh_token: next });
+      }
       const code = idp.codes.get(form.get('code'));
       idp.codes.delete(form.get('code'));
       const challenge = createHash('sha256').update(form.get('code_verifier') || '').digest('base64url');
       if (!code || code.challenge !== challenge) return json(400, { error: 'invalid_grant' });
       const t = Math.floor(Date.now() / 1000);
+      // As authentik: a refresh token only when offline_access was asked for.
+      const refresh = String(code.scope || '').split(' ').includes('offline_access') && !idp.noRefresh ? randomBytes(16).toString('hex') : null;
+      if (refresh) idp.refresh.set(refresh, 'user-1');
       json(200, {
-        access_token: idp.accessToken, token_type: 'Bearer', expires_in: 300,
+        access_token: idp.accessToken, token_type: 'Bearer', expires_in: 300, ...(refresh ? { refresh_token: refresh } : {}),
         id_token: jwt({ iss: issuer.href, aud: 'dashboard', sub: 'user-1', name: 'Test Person', iat: t, exp: t + 300, nonce: idp.nonceOverride || code.nonce }),
       });
     });
     return undefined;
+  }
+  if (url.pathname === '/o/userinfo') {
+    const sub = idp.access.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
+    if (!sub) return json(401, { error: 'invalid_token' });
+    return json(200, { sub, groups: idp.groups });
   }
   return json(404, {});
 }
@@ -116,7 +141,7 @@ async function startLogin() {
   const to = new URL(res.headers.location);
   const q = to.searchParams;
   const code = `code-${Math.random()}`;
-  idp.codes.set(code, { challenge: q.get('code_challenge'), nonce: q.get('nonce') });
+  idp.codes.set(code, { challenge: q.get('code_challenge'), nonce: q.get('nonce'), scope: q.get('scope') });
   return { to, q, code, loginCookie: valueOf(cookieOf(res, 'hhd_login')) };
 }
 
@@ -395,4 +420,101 @@ test('a request that fails answers 500 and the server keeps running', async () =
   assert.ok(!page.body.includes('secret detail'));
   assert.deepEqual([api.status, api.type.startsWith('application/json')], [500, true], 'the API gets JSON');
   assert.deepEqual(logged, ['request failed (EROFS)', 'request failed (EROFS)'], 'the error name only, not its message');
+});
+
+// Step 10: the 15-minute identity check, with an access group.
+test('identity check: kept while in the group; ended when removed, refused or without a token; kept while the provider is down', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hhd-identity-'));
+  const lines = [];
+  const auth2 = createAuth({
+    devices: createDevices({ store: jsonFile(join(dir, 'devices.json')) }),
+    issuer, publicUrl: new URL('http://dashboard.test'), clientId: 'dashboard', clientSecret: SECRET, accessGroup: 'dashboard-users',
+    sessions: createSessions({ store: jsonFile(join(dir, 'sessions.json')) }),
+    insecure: true, log: { warn: (m) => lines.push(m), info: (m) => lines.push(m) },
+  });
+  const srv = createServer(createHandler({ mode: 'demo', root: site, auth: auth2 }));
+  await new Promise((done) => srv.listen(0, '127.0.0.1', done));
+  const call2 = (path, { method = 'GET', cookie = '', headers = {} } = {}) => new Promise((done, fail) => {
+    const req = request({ host: '127.0.0.1', port: srv.address().port, path, method, headers: { ...(cookie ? { cookie } : {}), ...headers } }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => done({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', fail);
+    req.end();
+  });
+  const signIn2 = async () => {
+    const res = await call2('/auth/login');
+    const q = new URL(res.headers.location).searchParams;
+    const code = `code-${Math.random()}`;
+    idp.codes.set(code, { challenge: q.get('code_challenge'), nonce: q.get('nonce'), scope: q.get('scope') });
+    const back = await call2(`/auth/callback?code=${code}&state=${q.get('state')}`, { cookie: valueOf(cookieOf(res, 'hhd_login')) });
+    return { scope: q.get('scope'), status: back.status, cookie: back.status === 303 ? valueOf(cookieOf(back, 'hhd_session')) : null };
+  };
+  const me = async (cookie) => (await call2('/api/me', { cookie })).status;
+  try {
+    idp.groups = ['dashboard-users'];
+    const first = await signIn2();
+    assert.ok(first.scope.split(' ').includes('offline_access'), 'asks for a refresh token');
+    assert.equal(first.status, 303);
+    const sealedBefore = readFileSync(join(dir, 'sessions.json'), 'utf8');
+    for (const token of idp.refresh.keys()) assert.ok(!sealedBefore.includes(token), 'the refresh token is kept sealed, never as it is');
+    assert.deepEqual(await auth2.recheck(), { checked: 1, ended: 0, unreachable: 0 });
+    assert.equal(await me(first.cookie), 200);
+    assert.notEqual(readFileSync(join(dir, 'sessions.json'), 'utf8'), sealedBefore, 'the rotated token is kept');
+    assert.deepEqual(await auth2.recheck(), { checked: 1, ended: 0, unreachable: 0 }, 'and works the next time');
+
+    idp.down = true;
+    assert.deepEqual(await auth2.recheck(), { checked: 1, ended: 0, unreachable: 1 }, 'a provider that is down ends nothing');
+    idp.down = false;
+    assert.equal(await me(first.cookie), 200);
+
+    idp.groups = ['someone-else'];
+    assert.deepEqual(await auth2.recheck(), { checked: 1, ended: 1, unreachable: 0 });
+    assert.equal(await me(first.cookie), 401, 'removed from the group: signed out');
+
+    idp.groups = ['dashboard-users'];
+    const second = await signIn2();
+    idp.refresh.clear();
+    assert.deepEqual(await auth2.recheck(), { checked: 1, ended: 1, unreachable: 0 });
+    assert.equal(await me(second.cookie), 401, 'refresh refused (deactivated, revoked or expired): signed out');
+
+    idp.noRefresh = true;
+    assert.equal((await signIn2()).status, 503, 'no refresh token: sign-in refused rather than unchecked');
+    idp.noRefresh = false;
+    assert.ok(lines.some((l) => l.includes('offline_access')));
+    assert.ok(!lines.join('\n').includes('user-1'), 'counts only on the log');
+  } finally {
+    srv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sign out everywhere ends every session of that person, only from this site', async () => {
+  const a = await signIn();
+  const b = await signIn();
+  assert.equal((await call('/auth/logout-everywhere', { method: 'POST', cookie: a, headers: { origin: 'https://elsewhere.example' } })).status, 403);
+  assert.equal((await call('/api/me', { cookie: b })).status, 200);
+  assert.equal((await call('/auth/logout-everywhere', { method: 'POST', cookie: a })).status, 204);
+  assert.equal((await call('/api/me', { cookie: a })).status, 401);
+  assert.equal((await call('/api/me', { cookie: b })).status, 401, 'the other session too');
+  assert.equal((await call('/auth/logout-everywhere', { method: 'POST', cookie: a })).status, 401);
+});
+
+test('a sealed refresh token opens only with the same key and unchanged', () => {
+  const one = tokenSeal('first-secret');
+  const sealed = one.seal('token-value');
+  assert.equal(one.open(sealed), 'token-value');
+  assert.equal(tokenSeal('other-secret').open(sealed), null);
+  const raw = Buffer.from(sealed, 'base64url');
+  raw[raw.length - 1] ^= 1;
+  assert.equal(one.open(raw.toString('base64url')), null);
+  assert.notEqual(one.seal('token-value'), sealed, 'a new nonce each time');
+});
+
+test('OIDC_ACCESS_GROUP is optional and must be a name', () => {
+  const env = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://id.example/o/', OIDC_CLIENT_ID: 'c', OIDC_CLIENT_SECRET: 's', PUBLIC_URL: 'https://d.example' };
+  assert.equal(authSettings(env).accessGroup, null);
+  assert.equal(authSettings({ ...env, OIDC_ACCESS_GROUP: 'dashboard-users' }).accessGroup, 'dashboard-users');
+  assert.throws(() => authSettings({ ...env, OIDC_ACCESS_GROUP: 'a\nb' }), /group name/);
 });

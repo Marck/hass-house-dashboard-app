@@ -44,6 +44,7 @@ Settings, About in the running dashboard shows the commit the image was built fr
 | `OIDC_CLIENT_ID` | | Client id of the provider |
 | `OIDC_CLIENT_SECRET` | | Client secret; from a Secret, never in values |
 | `PUBLIC_URL` | | The dashboard's own https URL; the redirect URI is `PUBLIC_URL/auth/callback` |
+| `OIDC_ACCESS_GROUP` | | The group that may use the dashboard. Set, it turns on the identity check: every 15 minutes the backend refreshes each person's token and reads their groups from userinfo, and signs out whoever left the group, was deactivated or revoked. Needs `offline_access` and the refresh token grant at the provider (below); without a refresh token, sign-in is refused. The refresh token is kept sealed with a key derived from `OIDC_CLIENT_SECRET`, so rotating the secret signs everyone out once |
 | `SESSION_IDLE_DAYS` | `7` | A person session ends after this many days without use (1 to 90); each use renews it |
 | `SESSION_MAX_DAYS` | `30` | A person session ends this many days after sign-in, used or not (from `SESSION_IDLE_DAYS` to 365). `SESSION_HOURS` was replaced by these two; if it is still set, the server does not start |
 | `COMMANDS_ENABLED` | off | Device commands (step 10). Only the exact value `true` turns them on; missing or anything else is off. The chart sets it from `commands.enabled` (default `false`). The tablets' lock and the household PIN work either way |
@@ -80,7 +81,7 @@ To keep an item private, start its title with 🔒 in the calendar app. Home Ass
 
 For local development: `DASHBOARD_MODE=live HOST=127.0.0.1 HASS_URL=http://<address>:8123 HASS_TOKEN_FILE=<file outside the repo> node app/backend/main.js`.
 
-In the identity provider (for example authentik), create an OAuth2/OpenID provider (confidential client, authorization code, redirect URI as above, scopes `openid profile`) and an application bound to the group that may use the dashboard. The pod needs egress to the identity provider.
+In the identity provider (for example authentik), create an OAuth2/OpenID provider (confidential client, authorization code, redirect URI as above, scopes `openid profile`) and an application bound to the group that may use the dashboard. For the identity check (`OIDC_ACCESS_GROUP`), also allow the `refresh_token` grant and the `offline_access` scope (authentik issues a refresh token only for that scope), and make sure userinfo carries `groups` (authentik's default `profile` mapping does). The pod needs egress to the identity provider. A signed-in person can end all their sessions with "sign out everywhere" (`POST /auth/logout-everywhere`).
 
 ## Intended design
 
