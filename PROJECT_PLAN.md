@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.13.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
+| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.14.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Images released later are not yet scanned |
 | Target-device testing | Not started | Only "the preview opens on the iPad Air 2 after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-The preview runs release v0.13.0 (2026-12-20). Work merged after that is not in the preview yet.
+The preview runs release v0.14.0 (2026-12-20). Work merged after that is not in the preview yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1038,7 +1038,8 @@ Append an entry whenever meaningful work is completed:
 - Completed: step 10 B2b, the identity check. With `OIDC_ACCESS_GROUP` set the backend asks for `offline_access`, keeps the refresh token sealed (AES-256-GCM, key derived from the client secret) and every 15 minutes refreshes it and reads `groups` from userinfo: removed from the group, deactivated or revoked means signed out; a provider that is down ends nothing. Without a refresh token, sign-in is refused rather than left unchecked. "Sign out everywhere" ends all of a person's sessions. Checked in the authentik 2026.11.0 source: a refresh token only for the `offline_access` scope, and only when the provider lists the `refresh_token` grant. The authentik provider and the chart's group setting follow in helm-charts.
 - Completed: step 10 B3, the command module (`commands.js`, still off). A fixed table (lights, music, climate everyday; switches, scenes, all lights off and watering elevated; scenes, all lights off and watering confirmed; watering off until a device exists), strict schemas with the entity's own ranges, lists and capabilities, a check against the registry, the state and the household's configuration right before the call (hidden, diagnostic, unavailable, restored, read-only, enabled for commands: a new per-entity option), confirmation ids bound to the session or tablet, the entity, the command and its exact parameters (30 seconds, once, dropped on locking, rights changes and "stop all commands"), limits refused rather than queued, and the outcome: done only with a state change carrying the call's context, else unknown or failed. `call_service` exists once: Home Assistant's connection hands its sender out a single time, to the command module; read commands never include it. One log line per command or refusal, without ids, names or values.
 - Completed: step 10 B4, the frontend. On a paired tablet, calendar events, who is home and the network wait behind a "Household PIN" card until its household window is open, and are dropped again when it closes; the tablet no longer asks for them meanwhile. A 6-digit pad sends the household or unlock PIN to the backend (`POST /api/lock`), hold to unlock unlocks there too, touches report use once a minute. Under Settings, Devices, a person opens each tablet's lock and rights: what it may control, hold or unlock PIN, idle time, both PINs (set, change, remove; never shown), lock now; all disabled without a sign-in in the last 10 minutes, with a link to sign in again. Also there: commands off, on or stopped, stop and turn back on, and sign out everywhere. Room settings offer "enabled for commands" for switches, two taps to enable. Tile taps still go to Home Assistant's own state only; wiring them to `POST /api/command` comes with turning commands on.
-- Next: a release with commands off.
+- Released v0.14.0 to the preview (part B, commands off).
+- Next: turning commands on, only after the owner's approval.
 
 ## 12. Open questions / required inputs
 
