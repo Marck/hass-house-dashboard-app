@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.14.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
+| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.15.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Images released later are not yet scanned |
 | Target-device testing | Not started | Only "the preview opens on the iPad Air 2 after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-The preview runs release v0.14.0 (2026-12-20). Work merged after that is not in the preview yet.
+The preview runs release v0.15.0 (2026-12-20). Work merged after that is not in the preview yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1040,6 +1040,7 @@ Append an entry whenever meaningful work is completed:
 - Completed: step 10 B4, the frontend. On a paired tablet, calendar events, who is home and the network wait behind a "Household PIN" card until its household window is open, and are dropped again when it closes; the tablet no longer asks for them meanwhile. A 6-digit pad sends the household or unlock PIN to the backend (`POST /api/lock`), hold to unlock unlocks there too, touches report use once a minute. Under Settings, Devices, a person opens each tablet's lock and rights: what it may control, hold or unlock PIN, idle time, both PINs (set, change, remove; never shown), lock now; all disabled without a sign-in in the last 10 minutes, with a link to sign in again. Also there: commands off, on or stopped, stop and turn back on, and sign out everywhere. Room settings offer "enabled for commands" for switches, two taps to enable. Tile taps still go to Home Assistant's own state only; wiring them to `POST /api/command` comes with turning commands on.
 - Released v0.14.0 to the preview (part B, commands off).
 - Completed: cameras (owner, 2026-12-20). A room shows each camera's snapshot, fetched by the backend from Home Assistant's camera proxy (`/api/ha/camera/<id>`, at most one fetch per camera every 4 seconds, refreshed every 5 seconds on screen) and "camera off" without one; the camera's own URL and access token never reach the browser. Cameras, alarm panels, locks and lock sensors are private like people and the network: a tablet sees them only with its household window, unless a person turns on "visible to guests" for that camera in room settings (two taps). The house has no alarm panel or lock yet, so those are private by rule but not shown. The paired-devices list was already for people only.
+- Released v0.15.0 to the preview (cameras).
 - Next: turning commands on, only after the owner's approval.
 
 ## 12. Open questions / required inputs
