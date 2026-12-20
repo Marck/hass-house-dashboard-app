@@ -20,6 +20,7 @@ import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, removeStates, sunFrom } from './live.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
+import { morphChildren } from './morph.js';
 import { isField, pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
 
 const PREFS_KEY = 'hhd.prefs';
@@ -201,7 +202,11 @@ function diagnostics() {
   };
 }
 
-function render() {
+/**
+ * Draw the app. patch (background updates) keeps every node that did not
+ * change (morph.js); a tap draws afresh, so a sheet opens at its top.
+ */
+function render({ patch = false } = {}) {
   // A render would replace the sheet under the finger; it waits for the release.
   if (pull && pull.active) {
     pull.renderLater = true;
@@ -214,7 +219,13 @@ function render() {
   const c = context(s, d, i18n, cfg);
   const sheet = sheetKey();
 
-  root.innerHTML = appView(c);
+  if (patch && root.firstChild) {
+    const fresh = document.createElement('template');
+    fresh.innerHTML = appView(c);
+    morphChildren(root, fresh.content, active);
+  } else {
+    root.innerHTML = appView(c);
+  }
   applyStyles(root);
 
   const html = document.documentElement;
@@ -270,7 +281,7 @@ function renderWhenQuiet() {
     return;
   }
   soonTimer = 0;
-  render();
+  render({ patch: true });
 }
 
 /** The network map is laid out for its real pixel width; re-render once if that changed. */
@@ -1255,7 +1266,7 @@ function liveRefresh() {
   liveEnergy();
   if (liveState.network) d.network = buildNetworkLive(liveState.network);
   route();
-  render();
+  render({ patch: true });
 }
 
 function liveSchedule() {

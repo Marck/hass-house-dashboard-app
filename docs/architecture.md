@@ -30,10 +30,11 @@ config.js               the user's configuration: floors, rooms, links, card lay
 music.js                speakers and groups: sessions, selection, rooms, commands per target
 model.js                applyConfig() and pure helpers that turn both into what the views show
 views/*.js              string renderers, one per screen or sheet
+morph.js                brings the page in line with new markup, keeping unchanged nodes
 main.js                 state, routing, event delegation, storage
 ```
 
-Data flows one way: fixture and configuration go through `applyConfig()`, the views render a string, `main.js` puts it in the page. A click or a change calls one action, which updates state or configuration and renders again.
+Data flows one way: fixture and configuration go through `applyConfig()`, the views render a string, `main.js` puts it in the page. A click or a change calls one action, which updates state or configuration and renders again. Updates nobody asked for (live states, loaders) wait while a field has the focus and are then patched in (`morph.js`): only changed nodes are touched, the focused field never.
 
 | Decision | Reason |
 |---|---|
