@@ -23,6 +23,26 @@ const RECENT_S = 10 * 60;
 const PLAYER = { playing: 'playing', buffering: 'playing', paused: 'paused', idle: 'idle', on: 'idle', off: 'off', standby: 'off' };
 const FEATURE = { play: 16384 | 1, prev: 16, next: 32, volume: 4, stop: 4096, group: 524288 };
 
+// An icon for a room from words in its area's name (English and Dutch).
+const ROOM_ICONS = [
+  ['bed', /bed|sleep|slaap|kinderkamer|nursery|logeer|guest/],
+  ['bath', /bath|badkamer|toilet|\bwc\b|shower|douche/],
+  ['washer', /laundry|utility|wasruimte|washok|bijkeuken/],
+  ['utensils', /kitchen|keuken/],
+  ['sofa', /living|lounge|woonkamer|zitkamer|huiskamer/],
+  ['laptop', /office|study|kantoor|werkkamer|studeer/],
+  ['stairs', /hall|landing|stair|\bentr|\bgang\b|\bhal\b|overloop|\btrap/],
+  ['car', /garage|carport|driveway|oprit/],
+  ['sun', /patio|terrace|balcon|balkon|terras|veranda/],
+  ['tree', /garden|yard|tuin/],
+];
+/** A room icon from its name; a plain house when nothing matches (never a door: it reads as a door sensor). */
+export function roomIcon(name) {
+  const text = String(name || '').toLowerCase();
+  const hit = ROOM_ICONS.find(([, re]) => re.test(text));
+  return hit ? hit[0] : 'home';
+}
+
 /** What the dashboard does with an entity, or null when it shows nothing for it. */
 export function kindOf(id, attrs) {
   const attributes = attrs || {}; // Home Assistant may send no attributes at all
@@ -69,7 +89,7 @@ export function buildLive(d, registry, states) {
   d.tempGroups = [];
   registry.areas.forEach((a) => {
     d.ha.areas[a.id] = { nameKey: lit(a.name) };
-    d.roomDefs[a.id] = { nameKey: lit(a.name), icon: 'door', size: [3, 3], areas: [a.id] };
+    d.roomDefs[a.id] = { nameKey: lit(a.name), icon: roomIcon(a.name), size: [3, 3], areas: [a.id] };
     const floor = a.floor && d.floorDefs[a.floor] ? a.floor : 'floor_other';
     if (!d.floorDefs[floor]) d.floorDefs[floor] = { nameKey: 'floor.other', tabKey: 'floor.other', rooms: [] };
     d.floorDefs[floor].rooms.push(a.id);

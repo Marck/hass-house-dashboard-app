@@ -43,6 +43,7 @@ export default {
   'home.doors.one': '{n} door open.',
   'home.doors.other': '{n} doors open.',
   'home.doors.none': 'All doors closed.',
+  'home.calm': 'All quiet.',
   'home.motion': 'Motion: {room}, just now.',
   'home.unreachable.one': '{n} light is unreachable.',
   'home.unreachable.other': '{n} lights are unreachable.',
