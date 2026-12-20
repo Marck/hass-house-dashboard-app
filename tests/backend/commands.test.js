@@ -1,14 +1,14 @@
 // Step 10 tests first (design: docs/phase-2-architecture.md, step 10), written
 // before the commands exist, against app/backend/commands.js.
 //
-// Every refusal case runs twice: "refused, nothing sent" must pass from the
-// start (the stub refuses everything) and proves no service call is made; "for
-// the right reason" checks the status and reason and is a todo until the
-// command module is built (B2, B3). Permitted cases are todos as well. A case
-// that is refused for the wrong reason would otherwise pass unnoticed.
+// Every refusal case runs twice: "refused, nothing sent" proves no service call
+// is made; "for the right reason" checks the status and reason, so a case
+// refused for the wrong reason does not pass unnoticed. The lock, PINs, rights
+// and private data are built (B2); what needs the command module (B3) and the
+// permitted commands are todos, and each of them fails today.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCommands, RECENT_SIGN_IN_MS, HOUSEHOLD_IDLE_MS } from '../../app/backend/commands.js';
@@ -16,7 +16,7 @@ import { jsonFile } from '../../app/backend/devices.js';
 
 const T0 = Date.UTC(2026, 11, 20, 12, 0, 0);
 const DAY = 24 * 3600_000;
-const BUILT = 'B2/B3: the command module is not built yet';
+const BUILT = 'B3: the command module is not built yet';
 
 const STATES = {
   'light.lamp': { s: 'off', a: { supported_color_modes: ['brightness'] }, lc: 1 },
@@ -44,7 +44,10 @@ const REGISTRY = {
 const HOUSEHOLD = { entities: { 'light.readonly': { readOnly: true }, 'switch.enabled': { commands: true }, 'scene.evening': { commands: true } } };
 
 /** One backend: a fake Home Assistant that records every service call, a clock, callers. */
-function world({ enabled = true, connected = true } = {}) {
+function world(opts = {}) {
+  // 'enabled' in opts: a missing setting is tested as { enabled: undefined }, not the default.
+  const enabled = 'enabled' in opts ? opts.enabled : true;
+  const connected = opts.connected !== false;
   const dir = mkdtempSync(join(tmpdir(), 'commands-'));
   const calls = [];
   let clock = T0;
@@ -75,9 +78,11 @@ function world({ enabled = true, connected = true } = {}) {
 const light = (entity = 'light.lamp', params) => ({ command: 'light.turn_on', entity, ...(params ? { params } : {}) });
 
 /** A tablet whose person set it up: rights, unlock by hold, both PINs. */
-async function setUp(w, { rights = { lights: true, music: true }, unlockPin = '111111', householdPin = '222222' } = {}) {
+// Idle 10 minutes, so the household window's own 5 minutes end first.
+async function setUp(w, { rights = { lights: true, music: true }, unlockPin = '111111', householdPin = '222222', idle = 10 } = {}) {
   const p = w.fresh();
   await w.cmd.rights(p, 'd1', rights);
+  await w.cmd.settings(p, 'd1', { idle });
   if (unlockPin) await w.cmd.pin(p, 'd1', 'unlock', unlockPin);
   if (householdPin) await w.cmd.pin(p, 'd1', 'household', householdPin);
 }
@@ -197,8 +202,15 @@ const REFUSED = [
   }, 429, 'limit'],
 ];
 
-// What the stub already answers correctly: off is off, no session is no session.
-const READY = ['no session', 'commands off in the chart (missing)', 'commands off in the chart (invalid value "true")'];
+// Refused today, but their reason needs the command module (B3): schemas, Home Assistant, confirmations, limits.
+const NEEDS_B3 = [
+  'out of range', 'climate above the entity\'s maximum', 'brightness on a light that does not dim', 'an unavailable entity',
+  'an extra parameter', 'an expired confirmation', 'an entity that does not exist', 'an HVAC mode the entity does not list',
+  'a wrong type', 'a tablet\'s 21st command in a minute', 'a switch not enabled for commands', 'a second command to one entity within a second',
+  'a restored entity', 'a read-only entity', 'a hidden entity', 'a diagnostic entity', 'a confirmed command without a confirmation',
+  'a confirmation with changed parameters', 'a confirmation from another session', 'a confirmation dropped by "stop all commands"',
+  'Home Assistant not connected',
+];
 
 for (const [name, steps, status, reason, opts] of REFUSED) {
   test(`refused, nothing sent: ${name}`, async () => {
@@ -210,7 +222,7 @@ for (const [name, steps, status, reason, opts] of REFUSED) {
       assert.ok(!JSON.stringify(answer.body).match(/scrypt|salt|hash|\b[0-9]{6}\b/i), 'no PIN data in the answer');
     } finally { w.done(); }
   });
-  test(`refused for the right reason: ${name}`, { todo: READY.includes(name) ? false : BUILT }, async () => {
+  test(`refused for the right reason: ${name}`, { todo: NEEDS_B3.includes(name) ? BUILT : false }, async () => {
     const w = world(opts);
     try {
       const answer = await steps(w);
@@ -269,7 +281,7 @@ test('a confirmed command: 428 with an id, then once with it; a racing second us
   } finally { w.done(); }
 });
 
-test('turning commands back on needs a sign-in within 10 minutes', { todo: BUILT }, async () => {
+test('turning commands back on needs a sign-in within 10 minutes', async () => {
   const w = world();
   try {
     await w.cmd.stop(w.person);
@@ -290,5 +302,143 @@ test('private data: a person always, a tablet without the household window never
     const states = { 'light.lamp': {}, 'person.p': {}, 'device_tracker.phone': {}, 'zone.home': {} };
     assert.deepEqual(Object.keys(w.cmd.filterStates(w.tablet, states)), ['light.lamp']);
     assert.deepEqual(Object.keys(w.cmd.filterStates(w.person, states)), Object.keys(states));
+  } finally { w.done(); }
+});
+
+// B2: the lock, the PINs, the windows and private data.
+test('the household window: private data for that tablet only, until 5 minutes without use, locking or a restart', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' })).status, 200);
+    assert.equal(w.cmd.privateData(w.tablet), false, 'a hold opens no private data');
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' })).body.level, 'household');
+    assert.equal(w.cmd.privateData(w.tablet), true);
+    assert.equal(w.cmd.privateData(w.tablet2), false, 'per tablet');
+    w.tick(HOUSEHOLD_IDLE_MS - 1000);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'active' })).body.level, 'household', 'use keeps it open');
+    w.tick(HOUSEHOLD_IDLE_MS + 1);
+    assert.equal(w.cmd.privateData(w.tablet), false);
+    assert.equal(w.cmd.view(w.tablet).body.level, 'unlocked', 'falls back to unlocked, not locked');
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    await w.cmd.lock(w.tablet, { action: 'lock' });
+    assert.equal(w.cmd.privateData(w.tablet), false, 'locking ends it');
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    const again = createCommands({ store: jsonFile(join(w.dir, 'commands.json')), enabled: true, now: () => T0 });
+    assert.equal(again.privateData(w.tablet), false, 'a restart ends it');
+    assert.equal(again.view(w.tablet).body.level, 'locked');
+  } finally { w.done(); }
+});
+
+test('the unlock PIN and a hold never open private data; the household PIN is optional', async () => {
+  const w = world();
+  try {
+    await setUp(w, { householdPin: null });
+    await w.cmd.lock(w.tablet, { action: 'unlock', pin: '111111' });
+    assert.equal(w.cmd.privateData(w.tablet), false);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '111111' })).status, 409, 'no household PIN set');
+    assert.equal(w.cmd.privateData(w.tablet), false);
+  } finally { w.done(); }
+});
+
+test('an idle tablet locks after its idle time, household window included', async () => {
+  const w = world();
+  try {
+    await setUp(w, { idle: 2 });
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    w.tick(2 * 60_000 + 1);
+    assert.equal(w.cmd.view(w.tablet).body.level, 'locked');
+    assert.equal(w.cmd.privateData(w.tablet), false);
+  } finally { w.done(); }
+});
+
+test('a tablet set to unlock by PIN refuses a hold; PIN unlock needs an unlock PIN first', async () => {
+  const w = world();
+  try {
+    assert.equal((await w.cmd.settings(w.fresh(), 'd1', { method: 'pin' })).status, 409);
+    await setUp(w);
+    assert.equal((await w.cmd.settings(w.fresh(), 'd1', { method: 'pin' })).status, 200);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' })).status, 403);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', pin: '111111' })).status, 200);
+    await w.cmd.pin(w.fresh(), 'd1', 'unlock', null);
+    assert.equal(w.cmd.view(w.tablet).body.method, 'hold', 'removing the unlock PIN returns to hold, never to "cannot unlock"');
+  } finally { w.done(); }
+});
+
+test('wrong PINs: the wait survives a restart, parallel tries count once, and the right PIN resets the count', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    const results = await Promise.all(Array.from({ length: 8 }, () => w.cmd.lock(w.tablet, { action: 'unlock', pin: '999999' })));
+    assert.equal(results.filter((r) => r.status === 403).length, 1, 'one check at a time per tablet');
+    for (let i = 0; i < 4; i += 1) await w.cmd.lock(w.tablet, { action: 'unlock', pin: '999999' });
+    const again = createCommands({ store: jsonFile(join(w.dir, 'commands.json')), enabled: true, now: () => T0 });
+    assert.equal((await again.lock(w.tablet, { action: 'unlock', pin: '111111' })).status, 429, 'kept on disk');
+    assert.ok(again.view(w.tablet).body.wait > 0);
+    w.tick(31_000);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', pin: '111111' })).status, 200);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', pin: '999999' })).status, 403, 'counting starts again: no wait');
+  } finally { w.done(); }
+});
+
+test('after the 20-try stop a person sets a new PIN and it works', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    for (let i = 0; i < 20; i += 1) { await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' }); w.tick(16 * 60_000); }
+    assert.deepEqual(w.cmd.view(w.tablet).body.pins, { unlock: false, household: false });
+    assert.equal(w.cmd.view(w.tablet).body.pinsOff, true);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' })).status, 200, 'a hold still unlocks: no private data');
+    await w.cmd.pin(w.fresh(), 'd1', 'household', '333333');
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '333333' })).status, 200);
+  } finally { w.done(); }
+});
+
+test('no hash, salt or counter in any answer or on the log', async () => {
+  const lines = [];
+  const log = { info: (l) => lines.push(l), warn: (l) => lines.push(l), error: (l) => lines.push(l) };
+  const dir = mkdtempSync(join(tmpdir(), 'commands-'));
+  try {
+    let clock = T0;
+    const cmd = createCommands({ store: jsonFile(join(dir, 'c.json')), enabled: true, now: () => clock, log });
+    const p = { kind: 'person', sub: 'person-sub', signedIn: T0, key: 'k' };
+    const t = { kind: 'device', id: 'd1' };
+    const answers = [await cmd.pin(p, 'd1', 'unlock', '135790'), await cmd.pin(p, 'd1', 'household', '246802')];
+    for (let i = 0; i < 6; i += 1) answers.push(await cmd.lock(t, { action: 'unlock', pin: '000000' }));
+    clock += 60_000;
+    answers.push(cmd.view(t), cmd.view(p), await cmd.lock(t, { action: 'unlock', pin: '135790' }));
+    const out = JSON.stringify(answers) + lines.join('\n');
+    const saved = JSON.parse(readFileSync(join(dir, 'c.json'), 'utf8')).tablets.d1;
+    for (const secret of ['135790', '246802', '000000', saved.salt, saved.unlock, saved.household, 'person-sub']) assert.ok(!out.includes(secret), 'not in an answer or log line');
+    assert.ok(!/failed|waitUntil|salt|hash/.test(out));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('only a paired tablet can be changed; rights are known categories with true or false', async () => {
+  const w = world();
+  const cmd = createCommands({ store: jsonFile(join(w.dir, 'p.json')), enabled: true, devices: () => [{ id: 'd1' }], now: () => T0 });
+  try {
+    const p = { kind: 'person', sub: 'p', signedIn: T0, key: 'k' };
+    assert.equal((await cmd.rights(p, 'd9', { lights: true })).status, 404);
+    assert.equal((await cmd.lock(p, { action: 'lock', device: 'd9' })).status, 404);
+    assert.equal((await cmd.rights(p, 'd1', { doors: true })).status, 400);
+    assert.equal((await cmd.rights(p, 'd1', { lights: 'yes' })).status, 400);
+    assert.equal((await cmd.rights(p, 'd1', { lights: true, climate: false })).status, 200);
+    assert.deepEqual(cmd.view(p).body.tablets.d1.rights, { lights: true });
+    assert.deepEqual(Object.keys(cmd.view(p).body.tablets), ['d1']);
+  } finally { w.done(); }
+});
+
+test('window changes are told to listeners: open, fall back, close', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    const heard = [];
+    w.cmd.onWindow((id, lvl) => heard.push(`${id}:${lvl}`));
+    await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' });
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    await w.cmd.lock(w.tablet, { action: 'lock' });
+    assert.deepEqual(heard, ['d1:unlocked', 'd1:household', 'd1:locked']);
   } finally { w.done(); }
 });

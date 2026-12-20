@@ -139,6 +139,28 @@ export function haSettings(env) {
   return { url: url.href, base: base.href, token };
 }
 
+// Private data (step 10): only for a person or a tablet with its household window
+// open. People and their trackers and zones; the entities the network map is
+// built from (UniFi, the speedtest, Zigbee signal); people's phones.
+const PRIVATE_PLATFORMS = ['unifi', 'speedtestdotnet', 'mobile_app'];
+const PRIVATE_ZHA_KEYS = ['rssi', 'lqi'];
+export const PRIVATE_DOMAINS = Object.freeze(['person', 'device_tracker', 'zone']);
+
+/** The entity ids that are private data, from Home Assistant's entity registry. */
+export function privateEntities(entities = []) {
+  return new Set(entities.filter((e) => PRIVATE_DOMAINS.includes(String(e.entity_id).split('.')[0])
+    || PRIVATE_PLATFORMS.includes(e.platform)
+    || (e.platform === 'zha' && PRIVATE_ZHA_KEYS.includes(e.translation_key))).map((e) => e.entity_id));
+}
+
+/** The registry without private entities, and without the names of devices that only had those. */
+export function withoutPrivate(registry, isPrivate) {
+  const entities = registry.entities.filter((e) => !isPrivate(e.id));
+  const used = new Set(entities.map((e) => e.device).filter(Boolean));
+  const deviceNames = Object.fromEntries(Object.entries(registry.deviceNames || {}).filter(([id]) => used.has(id)));
+  return { ...registry, deviceNames, entities };
+}
+
 /** What the browser gets: the fields the dashboard uses, nothing else. */
 export function shapeRegistry({ floors = [], areas = [], devices = [], entities = [] }) {
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id || null]));
@@ -185,6 +207,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let since = null;
   let registry = null;
   let netRegistry = null; // UniFi and ZHA entries for the network map, never sent as they are
+  let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
+  let guest = null; // the registry without private entities, made when first asked
   let calendarList = null; // calendar entities: id and name only, for the settings and for checking requests
   const states = new Map(); // entity id -> compressed state as Home Assistant sent it
   const listeners = new Set();
@@ -233,6 +257,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       const [floors, areas, devices, entities] = await Promise.all(LISTS.map(command));
       registry = shapeRegistry({ floors, areas, devices, entities });
       netRegistry = keepNetworkRegistry({ devices, entities });
+      privateIds = privateEntities(entities);
+      guest = null;
       calendarList = entities.filter((e) => e.entity_id.startsWith('calendar.') && !e.disabled_by)
         .map((e) => ({ id: e.entity_id, name: String(e.name || e.original_name || e.entity_id.slice('calendar.'.length)).slice(0, 80) }));
       loadedAt = now();
@@ -456,6 +482,13 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return { state, since, version, loadedAt, counts: counts || null, states: state === 'connected' && !fresh ? states.size : null };
     },
     registry: () => registry,
+    /** The registry for a tablet without the household window: no private entities, no people's names. */
+    guestRegistry() {
+      if (!registry) return null;
+      if (!guest) guest = withoutPrivate(registry, (id) => privateIds.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0]));
+      return guest;
+    },
+    privateIds: () => privateIds,
     /** Every state, without credentials or context. */
     states: () => (state === 'connected' && !fresh ? snapshot() : null),
     /** The calendars Home Assistant has: id and name only, or null before the registry loaded. */

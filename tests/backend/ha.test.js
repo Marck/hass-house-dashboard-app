@@ -444,3 +444,28 @@ test('a read command that is never answered times out, is cleaned up, and the ne
     await own.close();
   }
 });
+
+test('private data (step 10): people, trackers, zones, the network map\'s entities and phones', async () => {
+  const { privateEntities, withoutPrivate } = await import('../../app/backend/ha.js');
+  const ids = privateEntities([
+    { entity_id: 'person.a', platform: 'person' },
+    { entity_id: 'device_tracker.t', platform: 'unifi' },
+    { entity_id: 'zone.z', platform: 'zone' },
+    { entity_id: 'sensor.ap_uptime', platform: 'unifi' },
+    { entity_id: 'sensor.speed', platform: 'speedtestdotnet' },
+    { entity_id: 'sensor.phone_battery', platform: 'mobile_app' },
+    { entity_id: 'sensor.plug_rssi', platform: 'zha', translation_key: 'rssi' },
+    { entity_id: 'sensor.plug_lqi', platform: 'zha', translation_key: 'lqi' },
+    { entity_id: 'sensor.plug_power', platform: 'zha', translation_key: null },
+    { entity_id: 'binary_sensor.motion', platform: 'zha', translation_key: null },
+    { entity_id: 'light.lamp', platform: 'hue' },
+  ]);
+  assert.deepEqual([...ids].sort(), ['device_tracker.t', 'person.a', 'sensor.ap_uptime', 'sensor.phone_battery', 'sensor.plug_lqi', 'sensor.plug_rssi', 'sensor.speed', 'zone.z']);
+  const registry = { floors: [], areas: [], devices: 3, deviceNames: { d1: 'Lamp', d2: 'Phone', d3: 'Plug' }, entities: [
+    { id: 'light.lamp', device: 'd1' }, { id: 'sensor.phone_battery', device: 'd2' }, { id: 'sensor.plug_rssi', device: 'd3' }, { id: 'sensor.plug_power', device: 'd3' }, { id: 'person.a' },
+  ] };
+  const guest = withoutPrivate(registry, (id) => ids.has(id));
+  assert.deepEqual(guest.entities.map((e) => e.id), ['light.lamp', 'sensor.plug_power']);
+  assert.deepEqual(guest.deviceNames, { d1: 'Lamp', d3: 'Plug' }, 'a device keeps its name while it has an entity a guest sees');
+  assert.equal(registry.entities.length, 5, 'the full registry is not changed');
+});

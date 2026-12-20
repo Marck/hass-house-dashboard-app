@@ -83,7 +83,8 @@ test('/api/ha/avatar: the picture from Home Assistant, 404 without one, 401 sign
   const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet });
   const avatars = createAvatars({ base: own.url.replace(/^ws/, 'http').replace(/api\/websocket$/, ''), token: () => TOKEN });
   let signedIn = true;
-  const auth = { handle: async () => false, handleApi: async () => false, session: () => (signedIn ? { kind: 'device', name: 'tablet', id: 'd1' } : null) };
+  // A person: a tablet needs its household window for pictures (authorization.test.js).
+  const auth = { handle: async () => false, handleApi: async () => false, session: () => (signedIn ? { kind: 'person', name: 'P', sub: 'p' } : null) };
   const dir = mkdtempSync(join(tmpdir(), 'avatar-'));
   const server = createServer(createHandler({ mode: 'live', root: dir, ha, avatars, auth, log: quiet }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
