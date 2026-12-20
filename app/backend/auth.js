@@ -24,6 +24,12 @@ export const IDENTITY_CHECK_MS = 15 * 60 * 1000;
 // oauth4webapi sets no timeout of its own: a provider that never answers would hold a sign-in or the identity check.
 const PROVIDER_TIMEOUT_MS = 10_000;
 const hash = (id) => createHash('sha256').update(id).digest('base64url');
+/** True when the provider was not reached or failed itself, as opposed to answering with a refusal. */
+const unreachable = (error) => {
+  if (error instanceof oauth.ResponseBodyError || error instanceof oauth.WWWAuthenticateChallengeError) return error.status >= 500;
+  if (error instanceof oauth.OperationProcessingError) return Boolean(error.cause && error.cause instanceof Response && error.cause.status >= 500);
+  return error instanceof TypeError || ['TimeoutError', 'AbortError'].includes(error && error.name);
+};
 
 /** Read the OIDC settings. Throws on anything missing or unsafe. */
 export function authSettings(env) {
@@ -264,8 +270,8 @@ export function createAuth({
             keep = Array.isArray(info.groups) && info.groups.includes(accessGroup);
           }
         } catch (error) {
-          // Refused by the provider: ended. Anything else (network, a 5xx): checked again next time.
-          if (!(error instanceof oauth.ResponseBodyError) || error.status >= 500) {
+          // Not reachable (network, timeout, a 5xx): checked again next time. Any other answer ends it.
+          if (unreachable(error)) {
             counts.unreachable += 1;
             keep = true;
           }
