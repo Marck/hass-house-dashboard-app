@@ -3,9 +3,8 @@
 //
 // Every refusal case runs twice: "refused, nothing sent" proves no service call
 // is made; "for the right reason" checks the status and reason, so a case
-// refused for the wrong reason does not pass unnoticed. The lock, PINs, rights
-// and private data are built (B2); what needs the command module (B3) and the
-// permitted commands are todos, and each of them fails today.
+// refused for the wrong reason does not pass unnoticed. Then what is allowed,
+// and exactly what reaches Home Assistant.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -16,7 +15,6 @@ import { jsonFile } from '../../app/backend/devices.js';
 
 const T0 = Date.UTC(2026, 11, 20, 12, 0, 0);
 const DAY = 24 * 3600_000;
-const BUILT = 'B3: the command module is not built yet';
 
 const STATES = {
   'light.lamp': { s: 'off', a: { supported_color_modes: ['brightness'] }, lc: 1 },
@@ -31,6 +29,9 @@ const STATES = {
   'climate.heat': { s: 'heat', a: { hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30 }, lc: 1 },
   'media_player.spk': { s: 'playing', a: { supported_features: 16384 | 4 | 32 | 1 }, lc: 1 },
   'scene.evening': { s: 'unknown', a: {}, lc: 1 },
+  'light.kitchen': { s: 'on', a: { supported_color_modes: ['brightness'] }, lc: 1 },
+  'light.porch': { s: 'on', a: {}, lc: 1 },
+  'valve.garden': { s: 'closed', a: {}, lc: 1 },
   'sensor.temp': { s: '20', a: { device_class: 'temperature' }, lc: 1 },
   'person.p': { s: 'home', a: { friendly_name: 'P' }, lc: 1 },
 };
@@ -41,7 +42,10 @@ const REGISTRY = {
     hidden: id === 'light.hidden', category: id === 'light.diag' ? 'diagnostic' : null,
   })),
 };
-const HOUSEHOLD = { entities: { 'light.readonly': { readOnly: true }, 'switch.enabled': { commands: true }, 'scene.evening': { commands: true } } };
+const HOUSEHOLD = { entities: {
+  'light.readonly': { readOnly: true }, 'light.porch': { readOnly: true },
+  'switch.enabled': { commands: true }, 'scene.evening': { commands: true }, 'valve.garden': { commands: true },
+} };
 
 /** One backend: a fake Home Assistant that records every service call, a clock, callers. */
 function world(opts = {}) {
@@ -51,16 +55,32 @@ function world(opts = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'commands-'));
   const calls = [];
   let clock = T0;
+  const contexts = new Set();
+  const lines = [];
   const ha = {
     connected: () => connected,
     registry: () => REGISTRY,
-    states: () => STATES,
-    callService: async (domain, service, data) => { calls.push({ domain, service, data }); return { context: `ctx${calls.length}` }; },
-    onChange: () => () => {},
+    entity: (id) => {
+      const e = REGISTRY.entities.find((x) => x.id === id);
+      return e ? { hidden: e.hidden, category: e.category, disabled: false } : null;
+    },
+    rawState: (id) => STATES[id] || null,
+    onContext: (fn) => { contexts.add(fn); return () => contexts.delete(fn); },
   };
-  const cmd = createCommands({ ha, household: () => HOUSEHOLD, store: jsonFile(join(dir, 'commands.json')), enabled, now: () => clock, log: { info() {}, warn() {}, error() {} } });
+  // The fake call_service: records the call; `w.answer` can change what Home Assistant does.
+  const call = async (domain, service, serviceData, entityId) => {
+    calls.push({ domain, service, data: { entity_id: entityId, ...serviceData } });
+    return w.answer ? w.answer(calls.length) : { context: `ctx${calls.length}` };
+  };
+  const cmd = createCommands({
+    ha, call, household: () => HOUSEHOLD, store: jsonFile(join(dir, 'commands.json')), enabled, now: () => clock, watering: opts.watering === true,
+    settleMs: opts.settleMs || 0, answerMs: opts.answerMs || 10_000,
+    log: { info: (l) => lines.push(l), warn: (l) => lines.push(l), error: (l) => lines.push(l) },
+  });
   const w = {
-    cmd, calls, dir, marked: 0,
+    cmd, calls, dir, lines, marked: 0, answer: null,
+    // Home Assistant tells a state change with this context.
+    change: (context) => contexts.forEach((fn) => fn(context)),
     // Called right before the request a case is about: the calls before it were the steps' own.
     mark: () => { w.marked = calls.length; },
     tick: (ms) => { clock += ms; },
@@ -202,15 +222,6 @@ const REFUSED = [
   }, 429, 'limit'],
 ];
 
-// Refused today, but their reason needs the command module (B3): schemas, Home Assistant, confirmations, limits.
-const NEEDS_B3 = [
-  'out of range', 'climate above the entity\'s maximum', 'brightness on a light that does not dim', 'an unavailable entity',
-  'an extra parameter', 'an expired confirmation', 'an entity that does not exist', 'an HVAC mode the entity does not list',
-  'a wrong type', 'a tablet\'s 21st command in a minute', 'a switch not enabled for commands', 'a second command to one entity within a second',
-  'a restored entity', 'a read-only entity', 'a hidden entity', 'a diagnostic entity', 'a confirmed command without a confirmation',
-  'a confirmation with changed parameters', 'a confirmation from another session', 'a confirmation dropped by "stop all commands"',
-  'Home Assistant not connected',
-];
 
 for (const [name, steps, status, reason, opts] of REFUSED) {
   test(`refused, nothing sent: ${name}`, async () => {
@@ -222,7 +233,7 @@ for (const [name, steps, status, reason, opts] of REFUSED) {
       assert.ok(!JSON.stringify(answer.body).match(/scrypt|salt|hash|\b[0-9]{6}\b/i), 'no PIN data in the answer');
     } finally { w.done(); }
   });
-  test(`refused for the right reason: ${name}`, { todo: NEEDS_B3.includes(name) ? BUILT : false }, async () => {
+  test(`refused for the right reason: ${name}`, async () => {
     const w = world(opts);
     try {
       const answer = await steps(w);
@@ -233,7 +244,7 @@ for (const [name, steps, status, reason, opts] of REFUSED) {
 }
 
 // What is allowed, and exactly what reaches Home Assistant.
-test('a person with a 5-day-old session switches a lamp: one call, only validated keys', { todo: BUILT }, async () => {
+test('a person with a 5-day-old session switches a lamp: one call, only validated keys', async () => {
   const w = world();
   try {
     const answer = await w.cmd.run(w.person, light('light.lamp', { brightness_pct: 40 }));
@@ -243,7 +254,7 @@ test('a person with a 5-day-old session switches a lamp: one call, only validate
   } finally { w.done(); }
 });
 
-test('a tablet unlocked by hold sends an everyday command it was given', { todo: BUILT }, async () => {
+test('a tablet unlocked by hold sends an everyday command it was given', async () => {
   const w = world();
   try {
     await setUp(w);
@@ -253,7 +264,7 @@ test('a tablet unlocked by hold sends an everyday command it was given', { todo:
   } finally { w.done(); }
 });
 
-test('the household PIN opens elevated commands and private data, until it falls back', { todo: BUILT }, async () => {
+test('the household PIN opens elevated commands and private data, until it falls back', async () => {
   const w = world();
   try {
     await setUp(w, { rights: { lights: true, switches: true } });
@@ -268,7 +279,7 @@ test('the household PIN opens elevated commands and private data, until it falls
   } finally { w.done(); }
 });
 
-test('a confirmed command: 428 with an id, then once with it; a racing second use is refused', { todo: BUILT }, async () => {
+test('a confirmed command: 428 with an id, then once with it; a racing second use is refused', async () => {
   const w = world();
   try {
     const first = await w.cmd.run(w.person, { command: 'scene.turn_on', entity: 'scene.evening' });
@@ -440,5 +451,124 @@ test('window changes are told to listeners: open, fall back, close', async () =>
     await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
     await w.cmd.lock(w.tablet, { action: 'lock' });
     assert.deepEqual(heard, ['d1:unlocked', 'd1:household', 'd1:locked']);
+  } finally { w.done(); }
+});
+
+// B3: the command module.
+test('outcomes: done with a matching state change, unknown without one, failed on an error, unknown without an answer', async () => {
+  const w = world({ settleMs: 50, answerMs: 50 });
+  try {
+    w.answer = (n) => { w.change(`ctx${n}`); return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, light())).body.outcome, 'done', 'the change came before the answer');
+    w.tick(1100);
+    w.answer = (n) => { setTimeout(() => w.change(`ctx${n}`), 5); return { context: { id: `ctx${n}` } }; };
+    assert.equal((await w.cmd.run(w.person, light())).body.outcome, 'done', 'the change came after the answer');
+    w.tick(1100);
+    w.answer = (n) => { w.change('someone-else'); return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, light())).body.outcome, 'unknown', 'a change with another context never completes it');
+    w.tick(1100);
+    w.answer = () => { throw new Error('error not_found'); };
+    assert.equal((await w.cmd.run(w.person, light())).body.outcome, 'failed');
+    w.tick(1100);
+    w.answer = () => new Promise(() => {});
+    assert.equal((await w.cmd.run(w.person, light())).body.outcome, 'unknown', 'no answer within the time: nothing retried');
+    assert.equal(w.calls.length, 5);
+  } finally { w.done(); }
+});
+
+test('only validated keys reach Home Assistant, from the table, with one entity', async () => {
+  const w = world();
+  try {
+    await w.cmd.run(w.person, { command: 'media_player.volume_set', entity: 'media_player.spk', params: { volume_level: 0.3 } });
+    await w.cmd.run(w.person, { command: 'climate.set_hvac_mode', entity: 'climate.heat', params: { hvac_mode: 'off' } });
+    assert.deepEqual(w.calls, [
+      { domain: 'media_player', service: 'volume_set', data: { entity_id: 'media_player.spk', volume_level: 0.3 } },
+      { domain: 'climate', service: 'set_hvac_mode', data: { entity_id: 'climate.heat', hvac_mode: 'off' } },
+    ]);
+    assert.equal((await w.cmd.run(w.person, { command: 'media_player.media_stop', entity: 'media_player.spk' })).status, 400, 'the speaker cannot stop: capability');
+  } finally { w.done(); }
+});
+
+test('all lights off: confirmed, then one call per light that is on, read-only lights kept', async () => {
+  const w = world();
+  try {
+    const first = await w.cmd.run(w.person, { command: 'light.all_off' });
+    assert.equal(first.status, 428);
+    const answer = await w.cmd.run(w.person, { command: 'light.all_off', confirm: first.body.confirm });
+    assert.equal(answer.status, 200);
+    assert.equal(answer.body.count, 1);
+    assert.deepEqual(w.calls, [{ domain: 'light', service: 'turn_off', data: { entity_id: 'light.kitchen' } }]);
+    assert.equal((await w.cmd.run(w.person, { command: 'light.all_off', entity: 'light.kitchen' })).status, 400, 'no entity for it');
+  } finally { w.done(); }
+});
+
+test('watering: refused while off, confirmed and per valve enabled when on', async () => {
+  const off = world();
+  try {
+    assert.equal((await off.cmd.run(off.person, { command: 'valve.open_valve', entity: 'valve.garden' })).status, 403);
+    assert.equal(off.calls.length, 0);
+  } finally { off.done(); }
+  const w = world({ watering: true });
+  try {
+    const first = await w.cmd.run(w.person, { command: 'valve.open_valve', entity: 'valve.garden' });
+    assert.equal(first.status, 428);
+    assert.equal((await w.cmd.run(w.person, { command: 'valve.open_valve', entity: 'valve.garden', confirm: first.body.confirm })).status, 200);
+    assert.deepEqual(w.calls, [{ domain: 'valve', service: 'open_valve', data: { entity_id: 'valve.garden' } }]);
+  } finally { w.done(); }
+});
+
+test('limits: 3 in flight, none to an entity while one is pending, a person 60 a minute', async () => {
+  const w = world();
+  try {
+    w.answer = () => new Promise(() => {});
+    const hanging = ['light.lamp', 'light.kitchen', 'media_player.spk'].map((id) => w.cmd.run(w.person, id.startsWith('light') ? light(id) : { command: 'media_player.media_pause', entity: id }));
+    await new Promise((r) => setImmediate(r));
+    assert.equal((await w.cmd.run(w.person, { command: 'climate.set_hvac_mode', entity: 'climate.heat', params: { hvac_mode: 'off' } })).status, 429, 'a fourth at once');
+    w.tick(2000);
+    assert.equal((await w.cmd.run(w.person, light())).status, 429, 'its entity is still pending');
+    assert.equal(w.calls.length, 3);
+    void hanging;
+  } finally { w.done(); }
+  const many = world();
+  try {
+    let last;
+    for (let i = 0; i < 61; i += 1) { last = await many.cmd.run(many.person, light()); many.tick(900 + 200); }
+    assert.equal(last.status, 200, 'spread over more than a minute');
+    const burst = world();
+    try {
+      const ids = ['light.lamp', 'light.kitchen'];
+      for (let i = 0; i < 60; i += 1) { await burst.cmd.run(burst.person, light(ids[i % 2])); burst.tick(510); }
+      assert.equal((await burst.cmd.run(burst.other, light('light.lamp'))).status, 200, 'another person has their own 60');
+      burst.tick(510);
+      assert.equal((await burst.cmd.run({ ...burst.person, key: 'another-session' }, light('light.kitchen'))).status, 429, 'the same person in another session does not');
+    } finally { burst.done(); }
+  } finally { many.done(); }
+});
+
+test('"stop all commands" while a command is pending: the call already sent stays sent, the next is refused', async () => {
+  const w = world();
+  try {
+    let release;
+    w.answer = (n) => new Promise((done) => { release = () => done({ context: `ctx${n}` }); });
+    const pending = w.cmd.run(w.person, light());
+    await new Promise((r) => setImmediate(r));
+    await w.cmd.stop(w.person);
+    release();
+    assert.equal((await pending).status, 200);
+    w.tick(2000);
+    assert.equal((await w.cmd.run(w.person, light('light.kitchen'))).status, 503);
+    assert.equal(w.calls.length, 1);
+  } finally { w.done(); }
+});
+
+test('one log line per command and refusal: no entity ids, names or values', async () => {
+  const w = world();
+  try {
+    await w.cmd.run(w.person, light('light.lamp', { brightness_pct: 37 }));
+    await w.cmd.run(w.person, light('light.kitchen', { brightness_pct: 101 }));
+    await w.cmd.run(w.tablet, light('light.lamp'));
+    const out = w.lines.join('\n');
+    assert.equal(w.lines.filter((l) => l.startsWith('command:')).length, 3);
+    for (const secret of ['light.lamp', 'light.kitchen', '37', '101', 'p1']) assert.ok(!out.includes(secret), 'not on the log');
   } finally { w.done(); }
 });

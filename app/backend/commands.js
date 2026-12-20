@@ -1,12 +1,17 @@
 // Step 10, device commands (design: docs/phase-2-architecture.md, step 10).
-// This part keeps each paired tablet's lock, its rights and both PINs, the
-// unlock and household windows, "stop all commands", and decides what private
-// data a caller may see. run() authorizes a command and then answers 501: the
-// command module itself (validation against Home Assistant, confirmations,
-// limits, the call) is not built yet, so nothing here sends a service call.
+// It keeps each paired tablet's lock, its rights and both PINs, the unlock and
+// household windows, "stop all commands", and decides what private data a
+// caller may see. run() is the only way to a service call: it authorizes,
+// validates against a fixed table, checks the entity again against Home
+// Assistant and the household's configuration, asks for a confirmation where
+// the table says so, applies the limits and sends one call_service with only
+// validated values. Commands are off unless the chart says exactly true.
 //
-// createCommands({ ha, store, enabled, devices, now, log }):
-//   ha         privateIds() (the entities that are private data), plus what the command module will use
+// createCommands({ ha, household, call, store, enabled, devices, watering, now, log }):
+//   ha         connected(), entity(id), rawState(id), registry(), onContext(fn), privateIds()
+//   household  () => the household configuration (entity options readOnly and commands)
+//   call       (domain, service, serviceData, entityId) => { context }: ha.serviceCaller(), used here only
+//   watering   valves stay refused unless true (no watering device yet; tests only)
 //   store      jsonFile() for "stopped" and each tablet's lock settings, rights, PIN hashes and failed tries
 //   enabled    commands.enabled from the chart: only the boolean true turns commands on
 //   devices    () => the paired devices ([{ id }]); a tablet that is not paired cannot be changed
@@ -38,29 +43,88 @@ export const PIN_STOP_AFTER = 20;
 const PIN_WAIT_MS = 30_000;
 const PIN_WAIT_MAX_MS = 15 * 60_000;
 const SWEEP_MS = 5_000;
+const CONFIRM_MS = 30_000;
+// Refused rather than queued (design, Limits).
+export const LIMITS = Object.freeze({ tablet: 20, person: 60, total: 120, inFlight: 3, perEntityMs: 1000 });
+const ANSWER_MS = 10_000; // no answer from Home Assistant: unknown
+const SETTLE_MS = 5_000; // a state change with the call's context within this: done
+
+// Media player features (Home Assistant's MediaPlayerEntityFeature).
+const FEATURE = { PAUSE: 1, VOLUME_SET: 4, PREVIOUS: 16, NEXT: 32, STOP: 4096, PLAY: 16384 };
+const supports = (bit) => (st) => ((Number(st.a && st.a.supported_features) || 0) & bit) === bit;
+const dims = (st) => {
+  const modes = st.a && st.a.supported_color_modes;
+  return Array.isArray(modes) && modes.some((m) => m !== 'onoff');
+};
+const listOf = (key) => (st) => (Array.isArray(st.a && st.a[key]) ? st.a[key] : []);
+const bound = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 // Only these exist; anything else is refused. The command module adds each one's schema (B3).
 const EVERYDAY = 'everyday';
 const ELEVATED = 'elevated';
+// params: each allowed key with its type, bounds or list; needs: a capability the entity must have now;
+// enable: the household must have enabled the entity for commands; group: no entity, every one of a domain.
+const media = (bit) => ({ category: 'music', class: EVERYDAY, needs: supports(bit), params: {} });
+const mode = (key, list) => ({ category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } } });
 export const COMMANDS = Object.freeze({
-  'light.turn_on': { category: 'lights', class: EVERYDAY },
-  'light.turn_off': { category: 'lights', class: EVERYDAY },
-  'media_player.media_play': { category: 'music', class: EVERYDAY },
-  'media_player.media_pause': { category: 'music', class: EVERYDAY },
-  'media_player.media_next_track': { category: 'music', class: EVERYDAY },
-  'media_player.media_previous_track': { category: 'music', class: EVERYDAY },
-  'media_player.media_stop': { category: 'music', class: EVERYDAY },
-  'media_player.volume_set': { category: 'music', class: EVERYDAY },
-  'climate.set_temperature': { category: 'climate', class: EVERYDAY },
-  'climate.set_hvac_mode': { category: 'climate', class: EVERYDAY },
-  'climate.set_fan_mode': { category: 'climate', class: EVERYDAY },
-  'climate.set_preset_mode': { category: 'climate', class: EVERYDAY },
-  'switch.turn_on': { category: 'switches', class: ELEVATED },
-  'switch.turn_off': { category: 'switches', class: ELEVATED },
-  'scene.turn_on': { category: 'scenes', class: ELEVATED, confirm: true },
-  'valve.open_valve': { category: 'watering', class: ELEVATED, confirm: true, off: true },
-  'valve.close_valve': { category: 'watering', class: ELEVATED, confirm: true, off: true },
+  'light.turn_on': { category: 'lights', class: EVERYDAY, params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
+  'light.turn_off': { category: 'lights', class: EVERYDAY, params: {} },
+  'light.all_off': { category: 'lights', class: ELEVATED, confirm: true, group: 'light', params: {} },
+  'media_player.media_play': media(FEATURE.PLAY),
+  'media_player.media_pause': media(FEATURE.PAUSE),
+  'media_player.media_next_track': media(FEATURE.NEXT),
+  'media_player.media_previous_track': media(FEATURE.PREVIOUS),
+  'media_player.media_stop': media(FEATURE.STOP),
+  'media_player.volume_set': { ...media(FEATURE.VOLUME_SET), params: { volume_level: { type: 'number', min: 0, max: 1, required: true } } },
+  'climate.set_temperature': {
+    category: 'climate', class: EVERYDAY,
+    params: { temperature: { type: 'number', required: true, range: (st) => [bound(st.a && st.a.min_temp), bound(st.a && st.a.max_temp)] } },
+  },
+  'climate.set_hvac_mode': mode('hvac_mode', 'hvac_modes'),
+  'climate.set_fan_mode': mode('fan_mode', 'fan_modes'),
+  'climate.set_preset_mode': mode('preset_mode', 'preset_modes'),
+  'switch.turn_on': { category: 'switches', class: ELEVATED, enable: true, params: {} },
+  'switch.turn_off': { category: 'switches', class: ELEVATED, enable: true, params: {} },
+  'scene.turn_on': { category: 'scenes', class: ELEVATED, confirm: true, enable: true, params: {} },
+  // Watering (design): built and tested against the fake Home Assistant, off until a device exists.
+  'valve.open_valve': { category: 'watering', class: ELEVATED, confirm: true, enable: true, off: true, params: {} },
+  'valve.close_valve': { category: 'watering', class: ELEVATED, confirm: true, enable: true, off: true, params: {} },
 });
+
+/** The parameters checked without the entity: known keys, exact types, fixed bounds. An answer when refused. */
+function checkParams(spec, params) {
+  if (params !== undefined && !plain(params)) return answer(400, 'wrong type');
+  const given = params || {};
+  if (Object.keys(given).some((k) => !Object.hasOwn(spec.params, k))) return answer(400, 'unknown property');
+  for (const [key, rule] of Object.entries(spec.params)) {
+    if (!(key in given)) {
+      if (rule.required) return answer(400, 'missing value');
+      continue;
+    }
+    const v = given[key];
+    const typed = (rule.type === 'integer' && Number.isInteger(v)) || (rule.type === 'number' && typeof v === 'number' && Number.isFinite(v))
+      || (rule.type === 'string' && typeof v === 'string' && v.length > 0 && v.length <= 64);
+    if (!typed) return answer(400, 'wrong type');
+    if ((rule.min !== undefined && v < rule.min) || (rule.max !== undefined && v > rule.max)) return answer(400, 'out of range');
+  }
+  return null;
+}
+
+/** The parameters checked against the entity's state now: capability, its own range and lists. */
+function checkAgainst(spec, params, st) {
+  if (spec.needs && !spec.needs(st)) return answer(400, 'capability not supported');
+  for (const [key, rule] of Object.entries(spec.params)) {
+    if (!(key in params)) continue;
+    const v = params[key];
+    if (rule.needs && !rule.needs(st)) return answer(400, 'capability not supported');
+    if (rule.range) {
+      const [min, max] = rule.range(st);
+      if (min === null || max === null || v < min || v > max) return answer(400, 'out of range');
+    }
+    if (rule.oneOf && !rule.oneOf(st).includes(v)) return answer(400, 'out of range');
+  }
+  return null;
+}
 const REQUEST_KEYS = ['command', 'entity', 'params', 'confirm'];
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 
@@ -83,7 +147,10 @@ const plain = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 /** An opaque id for the log: matching it to a person needs the sessions file. */
 const opaqueSub = (sub) => createHash('sha256').update(String(sub)).digest('hex').slice(0, 8);
 
-export function createCommands({ ha = null, store = null, enabled, devices = null, now = Date.now, log = console } = {}) {
+export function createCommands({
+  ha = null, household = () => ({}), call = null, store = null, enabled, devices = null, watering = false,
+  settleMs = SETTLE_MS, answerMs = ANSWER_MS, now = Date.now, log = console,
+} = {}) {
   const on = enabled === true;
   const saved = (store && store.read()) || {};
   const data = { stopped: saved.stopped === true, tablets: plain(saved.tablets) ? saved.tablets : {} };
@@ -92,6 +159,26 @@ export function createCommands({ ha = null, store = null, enabled, devices = nul
   const checking = new Set(); // tablets with a PIN check in flight: one at a time
   const listeners = new Set();
   let sweep = null;
+  const confirmations = new Map(); // id -> { who, command, entity, params, class, expires }, memory only
+  const hits = new Map(); // actor -> times of its commands in the last minute
+  let totalHits = [];
+  let inFlight = 0;
+  const entityAt = new Map(); // entity -> time of its last command
+  const pendingEntities = new Set();
+  const waiters = new Map(); // context id -> resolve, for "done"
+  const seen = new Map(); // context id -> time, state changes that came before the call's answer
+  if (ha && typeof ha.onContext === 'function') {
+    ha.onContext((context) => {
+      const resolve = waiters.get(context);
+      if (resolve) {
+        waiters.delete(context);
+        resolve(true);
+        return;
+      }
+      seen.set(context, now());
+      if (seen.size > 500) seen.delete(seen.keys().next().value);
+    });
+  }
 
   const save = () => store && store.write(data);
   const person = (caller) => Boolean(caller) && caller.kind === 'person';
@@ -148,8 +235,13 @@ export function createCommands({ ha = null, store = null, enabled, devices = nul
     windows.set(id, { level: stays ? 'household' : to, lastUse: now() });
     tell(id);
   }
+  /** Drops the confirmations of one caller (a tablet's window ended) or all of them. */
+  function dropConfirmations(who = null) {
+    for (const [key, c] of confirmations) if (!who || c.who === who) confirmations.delete(key);
+  }
   function end(id) {
     windows.delete(id);
+    dropConfirmations(`d:${id}`);
     tell(id);
   }
   const use = (id) => {
@@ -204,38 +296,165 @@ export function createCommands({ ha = null, store = null, enabled, devices = nul
     return PRIVATE_DOMAINS.includes(String(id).split('.')[0]) || Boolean(ids && ids.has(id));
   }
 
+  /** The limits, checked and counted together. An answer when refused. */
+  function limit(caller, entities) {
+    const t = now();
+    const actor = tablet(caller) ? `d:${caller.id}` : `p:${caller.sub}`;
+    const mine = (hits.get(actor) || []).filter((h) => t - h < 60_000);
+    totalHits = totalHits.filter((h) => t - h < 60_000);
+    for (const [key, list] of hits) if (!list.some((h) => t - h < 60_000)) hits.delete(key);
+    if (entities.some((e) => pendingEntities.has(e) || t - (entityAt.get(e) || -Infinity) < LIMITS.perEntityMs)) return WAIT;
+    if (mine.length >= (tablet(caller) ? LIMITS.tablet : LIMITS.person) || totalHits.length >= LIMITS.total) return answer(429, 'limit reached, try again in a minute');
+    if (inFlight >= LIMITS.inFlight) return answer(429, 'limit reached, too many at once');
+    mine.push(t);
+    hits.set(actor, mine);
+    totalHits.push(t);
+    entities.forEach((e) => entityAt.set(e, t));
+    if (entityAt.size > 1000) entityAt.delete(entityAt.keys().next().value);
+    return null;
+  }
+
+  /** One call_service: accepted, done (a state change with its context), failed or unknown. */
+  async function send(domain, service, serviceData, entityId) {
+    let timer;
+    const late = new Promise((done) => { timer = setTimeout(() => done({ outcome: 'unknown' }), answerMs); });
+    const sent = Promise.resolve().then(() => call(domain, service, serviceData, entityId)).then(
+      (res) => ({ outcome: 'accepted', context: res && res.context && (typeof res.context === 'string' ? res.context : res.context.id) }),
+      () => ({ outcome: 'failed' }),
+    );
+    const first = await Promise.race([sent, late]);
+    clearTimeout(timer);
+    if (first.outcome !== 'accepted' || !settleMs) return first.outcome;
+    if (!first.context) return 'unknown';
+    if (seen.delete(first.context)) return 'done';
+    const changed = await new Promise((done) => {
+      const wait = setTimeout(() => { waiters.delete(first.context); done(false); }, settleMs);
+      if (wait.unref) wait.unref();
+      waiters.set(first.context, (v) => { clearTimeout(wait); done(v); });
+    });
+    // A call with no matching state change (a lamp that was on already) is not reported as done.
+    return changed ? 'done' : 'unknown';
+  }
+
+  /** The entity as it is now. An answer when it may not be commanded. */
+  function checkEntity(id, spec) {
+    const info = ha.entity(id);
+    const st = ha.rawState(id);
+    if (!info || info.disabled || !st) return { refused: answer(409, 'unknown entity') };
+    if (info.hidden) return { refused: answer(409, 'entity is hidden') };
+    if (info.category) return { refused: answer(409, 'entity is a configuration or diagnostic entity') };
+    // A scene's state is when it last ran, "unknown" until then: only unavailable counts.
+    const gone = st.s === 'unavailable' || (st.s === 'unknown' && !id.startsWith('scene.')) || (st.a && st.a.restored === true);
+    if (gone) return { refused: answer(409, 'entity unavailable') };
+    const options = ((household() || {}).entities || {})[id] || {};
+    if (options.readOnly === true) return { refused: answer(403, 'entity is read-only') };
+    if (spec.enable && options.commands !== true) return { refused: answer(403, 'entity not enabled for commands') };
+    return { st };
+  }
+
+  async function runChecked(caller, request) {
+    if (!caller) return NO_SESSION;
+    if (!person(caller) && !tablet(caller)) return NO_SESSION;
+    if (!on) return answer(503, 'commands are off');
+    if (data.stopped) return answer(503, 'commands are stopped');
+    let size;
+    try {
+      size = Buffer.byteLength(JSON.stringify(request) || '');
+    } catch {
+      return answer(400, 'not JSON');
+    }
+    if (size > BODY_MAX) return answer(413, 'request too large');
+    if (!plain(request)) return answer(400, 'not a command');
+    if (Object.keys(request).some((key) => !REQUEST_KEYS.includes(key))) return answer(400, 'unknown property');
+    const command = typeof request.command === 'string' && Object.hasOwn(COMMANDS, request.command) ? request.command : null;
+    if (!command) return answer(400, 'unknown command');
+    const spec = COMMANDS[command];
+    const [domain, service] = command.split('.');
+    if (spec.group) {
+      if ('entity' in request) return answer(400, 'unknown property');
+    } else {
+      if (typeof request.entity !== 'string' || !ENTITY_ID.test(request.entity)) return answer(400, 'not an entity id');
+      if (request.entity.split('.')[0] !== domain) return answer(400, 'command and entity domain differ');
+    }
+    if ('confirm' in request && (typeof request.confirm !== 'string' || request.confirm.length > 64)) return answer(400, 'wrong type');
+    if (tablet(caller)) {
+      const lvl = level(caller.id);
+      if (lvl === 'locked') return answer(403, 'locked');
+      if (record(caller.id).rights[spec.category] !== true) return answer(403, 'not allowed on this tablet');
+      if (spec.class === ELEVATED && lvl !== 'household') return answer(403, 'household PIN needed');
+      use(caller.id);
+    }
+    if (spec.off && watering !== true) return answer(403, 'watering is not turned on');
+    const badParams = checkParams(spec, request.params);
+    if (badParams) return badParams;
+    if (!ha || !call || !ha.connected()) return answer(503, 'Home Assistant not connected');
+    const params = { ...(request.params || {}) };
+    let targets;
+    if (spec.group) {
+      const options = (household() || {}).entities || {};
+      targets = ((ha.registry() || {}).entities || [])
+        .filter((e) => e.id.startsWith(`${spec.group}.`) && !e.hidden && !e.category && !(options[e.id] && options[e.id].readOnly))
+        .filter((e) => { const st = ha.rawState(e.id); return st && st.s === 'on'; })
+        .map((e) => e.id);
+    } else {
+      const { refused, st } = checkEntity(request.entity, spec);
+      if (refused) return refused;
+      const bad = checkAgainst(spec, params, st);
+      if (bad) return bad;
+      targets = [request.entity];
+    }
+    const who = tablet(caller) ? `d:${caller.id}` : `s:${caller.key}`;
+    const entityKey = spec.group ? `all:${spec.group}` : request.entity;
+    const paramsKey = JSON.stringify(Object.keys(params).sort().map((k) => [k, params[k]]));
+    if (spec.confirm) {
+      if (!('confirm' in request)) {
+        for (const [key, c] of confirmations) if (c.expires <= now()) confirmations.delete(key);
+        if (confirmations.size >= 200) return answer(429, 'limit reached, too many confirmations open');
+        const id = randomBytes(16).toString('base64url');
+        confirmations.set(id, { who, command, entity: entityKey, params: paramsKey, class: spec.class, expires: now() + CONFIRM_MS });
+        return { status: 428, body: { error: 'confirm first', confirm: id, expires: CONFIRM_MS / 1000 } };
+      }
+      // Removed before anything else is done with it: two requests racing for one id cannot both pass.
+      const c = confirmations.get(request.confirm);
+      confirmations.delete(request.confirm);
+      const valid = c && c.expires > now() && c.who === who && c.command === command && c.entity === entityKey && c.params === paramsKey && c.class === spec.class;
+      if (!valid) return answer(403, 'confirmation not valid');
+    } else if ('confirm' in request) return answer(400, 'unknown property');
+    const limited = limit(caller, spec.group ? [] : targets);
+    if (limited) return limited;
+    inFlight += 1;
+    targets.forEach((e) => pendingEntities.add(e));
+    try {
+      const outcomes = [];
+      for (const entity of targets) {
+        const callService = spec.group ? 'turn_off' : service;
+        outcomes.push(await send(domain, callService, spec.group ? {} : params, entity));
+      }
+      let outcome = 'done';
+      if (outcomes.includes('failed')) outcome = 'failed';
+      else if (outcomes.includes('unknown')) outcome = 'unknown';
+      else if (outcomes.includes('accepted')) outcome = 'accepted';
+      return { status: 200, body: { outcome, ...(spec.group ? { count: targets.length } : {}) } };
+    } finally {
+      inFlight -= 1;
+      targets.forEach((e) => pendingEntities.delete(e));
+    }
+  }
+
   return {
     on: () => on,
     privateData,
     isPrivate,
 
-    /** Authorizes a command. The command module (B3) validates and sends it; until then: 501. */
+    /** The only way to a service call. Every answer, refusals included, gets one log line without ids, names or values. */
     async run(caller, request) {
-      if (!caller) return NO_SESSION;
-      if (!person(caller) && !tablet(caller)) return NO_SESSION;
-      if (!on) return answer(503, 'commands are off');
-      if (data.stopped) return answer(503, 'commands are stopped');
-      let size;
-      try {
-        size = Buffer.byteLength(JSON.stringify(request) || '');
-      } catch {
-        return answer(400, 'not JSON');
-      }
-      if (size > BODY_MAX) return answer(413, 'request too large');
-      if (!plain(request)) return answer(400, 'not a command');
-      if (Object.keys(request).some((key) => !REQUEST_KEYS.includes(key))) return answer(400, 'unknown property');
-      const spec = typeof request.command === 'string' && Object.hasOwn(COMMANDS, request.command) ? COMMANDS[request.command] : null;
-      if (!spec) return answer(400, 'unknown command');
-      if (typeof request.entity !== 'string' || !ENTITY_ID.test(request.entity)) return answer(400, 'not an entity id');
-      if (request.entity.split('.')[0] !== request.command.split('.')[0]) return answer(400, 'command and entity domain differ');
-      if (tablet(caller)) {
-        const lvl = level(caller.id);
-        if (lvl === 'locked') return answer(403, 'locked');
-        if (record(caller.id).rights[spec.category] !== true) return answer(403, 'not allowed on this tablet');
-        if (spec.class === ELEVATED && lvl !== 'household') return answer(403, 'household PIN needed');
-        use(caller.id);
-      }
-      return answer(501, 'the command module is not built yet');
+      const started = now();
+      const spec0 = plain(request) && typeof request.command === 'string' && Object.hasOwn(COMMANDS, request.command) ? request.command : null;
+      const out = await runChecked(caller, request);
+      const actor = tablet(caller) ? `tablet ${caller.id}` : (person(caller) ? `person ${opaqueSub(caller.sub)}` : 'nobody');
+      const cls = spec0 ? COMMANDS[spec0].class : '-';
+      log.info(`command: ${actor} ${cls} ${spec0 || 'unknown'} ${out.status}${out.body.outcome ? ` ${out.body.outcome}` : ''} ${now() - started}ms`);
+      return out;
     },
 
     async lock(caller, request) {
@@ -325,6 +544,7 @@ export function createCommands({ ha = null, store = null, enabled, devices = nul
       data.stopped = true;
       save();
       [...windows.keys()].forEach(end);
+      dropConfirmations();
       log.warn(`commands: stopped by person ${opaqueSub(caller.sub)}`);
       return OK;
     },

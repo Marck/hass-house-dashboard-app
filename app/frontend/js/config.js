@@ -98,8 +98,11 @@ const PEOPLE_MAX = 100;
 /** True when the household chose not to show this person (settings, People). */
 export const personHidden = (cfg, id) => Boolean(cfg.people && cfg.people.hidden.includes(id));
 
-/** Per-entity options, set in a room's settings but kept with the entity, so they hold in every room that shows it. */
-export const ENTITY_OPTIONS = ['readOnly', 'ignoreOffline'];
+/**
+ * Per-entity options, set in a room's settings but kept with the entity, so they hold in every room that shows it.
+ * commands: a switch, scene or valve a person enabled for commands (step 10); the backend checks it on every command.
+ */
+export const ENTITY_OPTIONS = ['readOnly', 'ignoreOffline', 'commands'];
 const ENTITY_OPTIONS_MAX = 1000;
 
 function normalizeEntities(raw) {
