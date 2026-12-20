@@ -24,12 +24,13 @@ function roomList(c, floor) {
   return `<ul class="room-list" aria-label="${t('plan.rooms')}">${items}</ul>`;
 }
 
-const legend = ({ t }) => `<ul class="legend" aria-label="${t('legend.title')}">
+// The door swatch only in a house with door sensors.
+const legend = ({ t }, doors) => `<ul class="legend" aria-label="${t('legend.title')}">
   <li><i class="swatch"></i>${t('legend.quiet')}</li>
   <li><i class="swatch is-lit"></i>${t('legend.light')}</li>
   <li><i class="swatch is-attn"></i>${t('legend.attention')}</li>
   <li><i class="swatch is-motion"></i>${t('legend.motion')}</li>
-  <li><i class="swatch is-door"></i>${t('legend.door')}</li>
+  ${doors ? `<li><i class="swatch is-door"></i>${t('legend.door')}</li>` : ''}
 </ul>`;
 
 function lightsCard(c) {
@@ -91,9 +92,13 @@ export function homeView(c) {
   const { s, d, t, tn, f } = c;
   const sum = homeSummary(d);
   const floor = d.floors.find((fl) => fl.id === s.floor) || d.floors[0];
-  const lead = [sum.doorsOpen.length ? tn('home.doors', sum.doorsOpen.length) : t('home.doors.none')];
+  // Doors are mentioned only in a house with door sensors.
+  const hasDoors = sum.doors.length > 0;
+  const lead = [];
+  if (hasDoors) lead.push(sum.doorsOpen.length ? tn('home.doors', sum.doorsOpen.length) : t('home.doors.none'));
   if (sum.motionNow.length) lead.push(t('home.motion', { room: roomNameRaw(c, sum.motionNow[sum.motionNow.length - 1]) }));
   if (sum.unreachable) lead.push(tn('home.unreachable', sum.unreachable));
+  if (!lead.length) lead.push(t('home.calm'));
 
   // A live person shows their zone only; the demo also shows a phone battery.
   // A picture only for an id the backend could serve; the icon stays behind it while it loads.
@@ -104,7 +109,7 @@ export function homeView(c) {
 
   const openId = sum.doorsOpen[0];
   const doorGlyphs = sum.doors.map((id) => `<i class="door-glyph${d.rooms[id].door.open ? ' is-open' : ''}"></i>`).join('');
-  const doorChip = openId
+  const doorChip = !hasDoors ? '' : openId
     ? `<button type="button" class="chip chip-btn is-door" ${act('room', openId)}><span class="door-glyphs">${doorGlyphs}</span>${t('home.doorOpen', { room: roomNameRaw(c, openId) })}</button>`
     : `<span class="chip"><span class="door-glyphs">${doorGlyphs}</span>${t('home.doorsClosed')}</span>`;
   const cam = d.camera;
@@ -127,7 +132,7 @@ export function homeView(c) {
     ${demoNote(c)}
     <section class="card plan" aria-label="${t('plan.title')}">
       <div class="plan-head">${floorTabs}${s.locked ? '' : editBtn}</div>
-      ${s.layout === 'phone' ? roomList(c, floor) : floorplan(c, floor) + legend(c)}
+      ${s.layout === 'phone' ? roomList(c, floor) : floorplan(c, floor) + legend(c, hasDoors)}
       ${s.planEdit && !s.locked ? planEditor(c) : ''}
     </section>
     ${cardGrid(c, 'home', HOME_CARDS, 'grid-home')}`;

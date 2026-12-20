@@ -7,7 +7,7 @@ import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { appView, context } from '../../app/frontend/js/views/app.js';
-import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf } from '../../app/frontend/js/live.js';
+import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf, roomIcon } from '../../app/frontend/js/live.js';
 import { LAYOUTS, render } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
@@ -243,4 +243,38 @@ test('"motion recently" ends 10 minutes after the movement stopped, also without
   ageMotion(d, NOW + 9 * 60);
   applyConfig(d, defaultConfig(d));
   assert.equal(d.rooms.bed.motion, null);
+});
+
+test('a live house without door sensors shows no doors: no chip, no door phrase, no legend entry, no door icons', () => {
+  const registry = JSON.parse(JSON.stringify(REGISTRY));
+  registry.entities = registry.entities.filter((e) => e.id !== 'binary_sensor.door');
+  const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lock: defaultLock(), access: defaultAccess() };
+  for (const [reg, doors] of [[registry, false], [REGISTRY, true]]) {
+    const d = createFixture();
+    buildLive(d, reg, JSON.parse(JSON.stringify(STATES)));
+    const cfg = defaultConfig(d);
+    applyConfig(d, cfg);
+    assert.ok(Object.values(d.rooms).every((r) => r.icon !== 'door'), 'a room icon never looks like a door sensor');
+    for (const lang of ['en', 'nl']) {
+      for (const layout of LAYOUTS) {
+        const i18n = createI18n(lang);
+        const html = appView(context({ ...base, layout, lang }, d, i18n, cfg));
+        const text = html.replace(/<[^>]+>/g, ' ');
+        for (const key of ['home.doors.none', 'home.doorsClosed']) assert.equal(text.includes(i18n.tx(key)), false, `${key} ${lang} ${layout}`);
+        if (!doors) {
+          assert.equal(html.includes('door-glyph'), false);
+          assert.equal(html.includes('is-door'), false, `no door chip or swatch ${lang} ${layout}`);
+          assert.equal(text.includes(i18n.tx('legend.door')), false);
+        } else {
+          assert.ok(html.includes(i18n.tx('home.doorOpen', { room: 'Living room' })), 'with a sensor the open door still shows');
+        }
+      }
+    }
+  }
+});
+
+test('room icons come from the area name, a house when nothing matches', () => {
+  const cases = { 'Master bedroom': 'bed', Slaapkamer: 'bed', Badkamer: 'bath', Kitchen: 'utensils', Woonkamer: 'sofa', Hallway: 'stairs', Overloop: 'stairs',
+    Kantoor: 'laptop', Tuin: 'tree', Garage: 'car', Bijkeuken: 'washer', Terras: 'sun', Central: 'home', Attic: 'home', '': 'home' };
+  for (const [name, ic] of Object.entries(cases)) assert.equal(roomIcon(name), ic, name);
 });
