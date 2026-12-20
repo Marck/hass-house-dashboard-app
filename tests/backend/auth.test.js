@@ -76,6 +76,7 @@ function idpHandler(req, res) {
       // As authentik: a refresh token only when offline_access was asked for.
       const refresh = String(code.scope || '').split(' ').includes('offline_access') && !idp.noRefresh ? randomBytes(16).toString('hex') : null;
       if (refresh) idp.refresh.set(refresh, 'user-1');
+      idp.access.set(idp.accessToken, 'user-1'); // userinfo answers for the sign-in's own access token
       json(200, {
         access_token: idp.accessToken, token_type: 'Bearer', expires_in: 300, ...(refresh ? { refresh_token: refresh } : {}),
         id_token: jwt({ iss: issuer.href, aud: 'dashboard', sub: 'user-1', name: 'Test Person', iat: t, exp: t + 300, nonce: idp.nonceOverride || code.nonce }),
@@ -561,6 +562,40 @@ test('identity check: a userinfo refusal or an answer for another person ends th
     }
   } finally {
     idp.userinfo = 'ok';
+    srv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('with an access group, sign-in itself needs the group', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hhd-group-'));
+  const auth5 = createAuth({
+    devices: createDevices({ store: jsonFile(join(dir, 'devices.json')) }),
+    issuer, publicUrl: new URL('http://dashboard.test'), clientId: 'dashboard', clientSecret: SECRET, accessGroup: 'dashboard-users',
+    sessions: createSessions({ store: jsonFile(join(dir, 'sessions.json')) }),
+    insecure: true, log: { warn() {}, info() {} },
+  });
+  const srv = createServer(createHandler({ mode: 'demo', root: site, auth: auth5 }));
+  await new Promise((done) => srv.listen(0, '127.0.0.1', done));
+  const get = (path, headers = {}) => new Promise((done) => request({ host: '127.0.0.1', port: srv.address().port, path, headers }, (res) => { res.resume(); done(res); }).end());
+  const signIn5 = async () => {
+    const res = await get('/auth/login');
+    const q = new URL(res.headers.location).searchParams;
+    const code = `code-${Math.random()}`;
+    idp.codes.set(code, { challenge: q.get('code_challenge'), nonce: q.get('nonce'), scope: q.get('scope') });
+    return get(`/auth/callback?code=${code}&state=${q.get('state')}`, { cookie: valueOf(cookieOf(res, 'hhd_login')) });
+  };
+  try {
+    idp.groups = ['someone-else'];
+    const refused = await signIn5();
+    assert.equal(refused.statusCode, 403, 'not in the group: no session');
+    assert.equal(cookieOf(refused, 'hhd_session'), undefined);
+    assert.equal(auth5.sessionCount(), 0);
+    idp.groups = ['dashboard-users'];
+    assert.equal((await signIn5()).statusCode, 303);
+    assert.equal(auth5.sessionCount(), 1);
+  } finally {
+    idp.groups = ['dashboard-users'];
     srv.close();
     rmSync(dir, { recursive: true, force: true });
   }

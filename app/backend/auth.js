@@ -230,6 +230,14 @@ export function createAuth({
         log.warn('sign-in: no refresh token; the identity provider must allow offline_access and the refresh_token grant');
         return fail(res, 503);
       }
+      // The provider's own policy should already refuse anyone else; checked here as well, as the identity check does.
+      if (accessGroup) {
+        const info = await oauth.processUserInfoResponse(as, client, claims.sub, await oauth.userInfoRequest(as, client, result.access_token, options));
+        if (!Array.isArray(info.groups) || !info.groups.includes(accessGroup)) {
+          log.warn('sign-in: refused, not in the access group');
+          return fail(res, 403);
+        }
+      }
       const { id, session: s } = sessions.add(claims.sub, label, accessGroup ? sealer.seal(result.refresh_token) : null);
       send(res, 303, { Location: '/', 'Set-Cookie': [cookie(SESSION, id, Math.floor((s.expires - now()) / 1000)), cookie(LOGIN, '', 0)] });
     } catch (error) {
