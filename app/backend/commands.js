@@ -204,6 +204,8 @@ export function createCommands({
       unlock: typeof t.unlock === 'string' ? t.unlock : null,
       household: typeof t.household === 'string' ? t.household : null,
       failed: Number.isInteger(t.failed) && t.failed > 0 ? t.failed : 0,
+      // The part of `failed` that were household PIN tries: a right unlock PIN does not clear those.
+      failedHousehold: Number.isInteger(t.failedHousehold) && t.failedHousehold > 0 ? Math.min(t.failedHousehold, t.failed) : 0,
       waitUntil: Number.isFinite(t.waitUntil) ? t.waitUntil : 0,
       pinsOff: t.pinsOff === true,
     };
@@ -266,18 +268,21 @@ export function createCommands({
     const fresh = record(id); // a person may have changed it while the hash ran
     if (fresh.salt !== t.salt || fresh[which] !== t[which] || fresh.pinsOff) return answer(409, 'the PIN changed');
     if (right) {
-      keep(id, { failed: 0, waitUntil: 0 });
+      // The unlock PIN is known to guests, so it only clears its own wrong tries; the household PIN clears all.
+      if (which === 'household') keep(id, { failed: 0, failedHousehold: 0, waitUntil: 0 });
+      else keep(id, { failed: fresh.failedHousehold, waitUntil: fresh.failedHousehold ? fresh.waitUntil : 0 });
       return null;
     }
     const failed = fresh.failed + 1;
+    const failedHousehold = fresh.failedHousehold + (which === 'household' ? 1 : 0);
     if (failed >= PIN_STOP_AFTER) {
-      keep(id, { failed: 0, waitUntil: 0, unlock: null, household: null, pinsOff: true, method: 'hold' });
+      keep(id, { failed: 0, failedHousehold: 0, waitUntil: 0, unlock: null, household: null, pinsOff: true, method: 'hold' });
       end(id);
       log.warn(`lock: tablet ${id} PINs off after too many wrong tries`);
       return PINS_OFF;
     }
     const wait = failed >= PIN_WAIT_AFTER ? Math.min(PIN_WAIT_MS * 2 ** (failed - PIN_WAIT_AFTER), PIN_WAIT_MAX_MS) : 0;
-    keep(id, { failed, waitUntil: wait ? now() + wait : 0 });
+    keep(id, { failed, failedHousehold, waitUntil: wait ? now() + wait : 0 });
     log.info(`lock: tablet ${id} wrong PIN`);
     return answer(403, 'wrong PIN');
   }
@@ -528,7 +533,7 @@ export function createCommands({
       const t = record(deviceId); // read again: another change may have landed while the hash ran
       if (t.salt && t.salt !== salt) return answer(409, 'the PIN changed');
       if (hash && same(hash, t[which === 'unlock' ? 'household' : 'unlock'])) return answer(400, 'the two PINs cannot be the same');
-      const changes = { salt, [which]: hash, failed: 0, waitUntil: 0, pinsOff: false };
+      const changes = { salt, [which]: hash, failed: 0, failedHousehold: 0, waitUntil: 0, pinsOff: false };
       if (which === 'unlock' && hash === null) changes.method = 'hold';
       keep(deviceId, changes);
       end(deviceId);

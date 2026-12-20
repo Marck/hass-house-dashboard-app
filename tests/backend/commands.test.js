@@ -392,6 +392,29 @@ test('wrong PINs: the wait survives a restart, parallel tries count once, and th
   } finally { w.done(); }
 });
 
+test('a right unlock PIN does not clear wrong household PIN tries', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    for (let i = 0; i < 4; i += 1) await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' });
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', pin: '111111' })).status, 200);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' })).status, 403);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' })).status, 429, 'the fifth household miss still starts the wait');
+    // The 20-try stop holds too, with the unlock PIN typed between every household guess.
+    for (let i = 0; i < 20; i += 1) {
+      w.tick(16 * 60_000);
+      await w.cmd.lock(w.tablet, { action: 'unlock', pin: '111111' });
+      await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' });
+    }
+    assert.equal(w.cmd.view(w.tablet).body.pinsOff, true);
+    // A right household PIN does clear the count.
+    await setUp(w);
+    for (let i = 0; i < 4; i += 1) await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' });
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' })).status, 200);
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' })).status, 403, 'counting starts again: no wait');
+  } finally { w.done(); }
+});
+
 test('after the 20-try stop a person sets a new PIN and it works', async () => {
   const w = world();
   try {
