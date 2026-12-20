@@ -83,7 +83,9 @@ export function buildLive(d, registry, states) {
     if (e.domain === 'person') d.ha.people[e.id] = e.name || null;
     const kind = kindOf(e.id, st && st.a);
     if (!kind || e.hidden || e.category) return;
-    d.ha.entities[e.id] = { kind, area: e.area, name: nameOf(e, st), ...(e.group === true ? { group: true } : {}) };
+    // Occupancy and presence stay on for minutes after the movement (a motion sensor's own hold).
+    const held = kind === 'motion' && st.a.device_class !== 'motion';
+    d.ha.entities[e.id] = { kind, area: e.area, name: nameOf(e, st), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
   });
   // Not live yet: no camera event or weather in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.
@@ -154,8 +156,18 @@ export function applyStates(d, states, now = Date.now() / 1000) {
         features: Object.keys(FEATURE).filter((f) => bits & FEATURE[f]),
       };
     } else if (e.kind === 'door') e.door = { nameKey, open: on };
-    else if (e.kind === 'motion') e.motion = on ? 'now' : (ok && st.lc && now - st.lc < RECENT_S ? 'recent' : null);
+    else if (e.kind === 'motion') {
+      e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion
+      e.motion = on ? 'now' : (e.since && now - e.since < RECENT_S ? 'recent' : null);
+    }
     else if (e.kind === 'temp') e.temp = ok ? numeric(st.s) : undefined;
+  });
+}
+
+/** "Motion recently" ends RECENT_S after the movement stopped, also when nothing else changes. */
+export function ageMotion(d, now = Date.now() / 1000) {
+  Object.values(d.ha.entities).forEach((e) => {
+    if (e.kind === 'motion' && e.motion === 'recent' && !(e.since && now - e.since < RECENT_S)) e.motion = null;
   });
 }
 

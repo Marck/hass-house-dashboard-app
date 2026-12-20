@@ -37,6 +37,20 @@ export function roomEntities(d, roomConfig) {
   };
 }
 
+const MOTION_RANK = { now: 2, recent: 1 };
+/**
+ * A room's motion from all its sensors. Motion sensors decide; occupancy and
+ * presence (held) count only in a room without one, because they stay on for
+ * minutes after the movement and would say "motion now" long after it stopped.
+ */
+function roomMotion(d, shown) {
+  const all = shown.filter((e) => e.kind === 'motion').map((e) => d.ha.entities[e.id]);
+  const moving = all.filter((e) => !e.held);
+  const used = moving.length ? moving : all;
+  const best = used.reduce((top, e) => ((MOTION_RANK[e.motion] || 0) > (MOTION_RANK[top && top.motion] || 0) ? e : top), used[0]);
+  return { state: best ? best.motion || null : null, history: best ? best.history : undefined };
+}
+
 /** Rebuild d.floors and d.rooms from the configuration and the registries. */
 export function applyConfig(d, cfg) {
   // Per-entity options (read-only, ignore when unavailable), for the views and summaries.
@@ -52,7 +66,7 @@ export function applyConfig(d, cfg) {
         return hit ? d.ha.entities[hit.id] : null;
       };
       const door = first('door');
-      const motion = first('motion');
+      const motion = roomMotion(d, shown);
       const temp = first('temp');
       d.rooms[id] = {
         icon: 'door',
@@ -65,8 +79,8 @@ export function applyConfig(d, cfg) {
         climate: refs('climate'),
         speakers: refs('speaker'),
         door: door ? door.door : undefined,
-        motion: motion ? motion.motion : null,
-        history: motion ? motion.history : undefined,
+        motion: motion.state,
+        history: motion.history,
         temp: temp ? temp.temp : undefined,
         missingAreas: found.missingAreas,
         missingEntities: found.missingEntities,

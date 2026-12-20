@@ -84,7 +84,7 @@ export default {
   'legend.quiet': 'rustig',
   'legend.light': 'Licht aan, één stip per lamp',
   'legend.attention': 'Oranje rand: vraagt aandacht',
-  'legend.motion': 'Beweging: ringen nu, gloed ongeveer 15 min',
+  'legend.motion': 'Beweging: ringen nu, gloed ongeveer 10 min',
   'legend.door': 'Deur open, deurblad klapt uit',
 
   'music.title': 'Muziek',
