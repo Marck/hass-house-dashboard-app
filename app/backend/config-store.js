@@ -6,6 +6,15 @@
 import { readJson } from './auth.js';
 
 export const CONFIG_MAX_BYTES = 200_000;
+// Private parts (people and calendars name people): a tablet gets them only with its household window open.
+const PRIVATE_PARTS = ['people', 'calendar'];
+
+/** The state as a caller may see it: in full, or without the private parts (marked as the guest view). */
+function viewOf(state, full) {
+  if (full || !state.config || !PRIVATE_PARTS.some((k) => Object.hasOwn(state.config, k))) return state;
+  const config = Object.fromEntries(Object.entries(state.config).filter(([k]) => !PRIVATE_PARTS.includes(k)));
+  return { revision: state.revision, config, view: 'guest' };
+}
 
 const json = (res, status, value) => {
   res.writeHead(status, {
@@ -21,10 +30,13 @@ export function createConfigStore({ store, onSave = () => {} }) {
   let state = loaded && Number.isInteger(loaded.revision) && loaded.config && typeof loaded.config === 'object'
     ? { revision: loaded.revision, config: loaded.config } : { revision: 0, config: null };
 
-  /** Handles /api/config. Returns true when answered. `foreign` refuses cross-site writes. */
-  async function handle(req, res, url, who, foreign) {
+  /**
+   * Handles /api/config. Returns true when answered. `foreign` refuses cross-site writes.
+   * `full`: the caller may see private data (a person, or a tablet with its household window open).
+   */
+  async function handle(req, res, url, who, foreign, full = who.kind === 'person') {
     if (url.pathname !== '/api/config') return false;
-    if (req.method === 'GET') return json(res, 200, state), true;
+    if (req.method === 'GET') return json(res, 200, viewOf(state, full)), true;
     if (req.method !== 'PUT') return json(res, 405, { error: 'method' }), true;
     if (foreign(req)) return json(res, 403, { error: 'forbidden' }), true;
     if (who.kind !== 'person') return json(res, 403, { error: 'a person must be signed in' }), true;
@@ -33,7 +45,7 @@ export function createConfigStore({ store, onSave = () => {} }) {
     if (!config || typeof config !== 'object' || Array.isArray(config) || !Number.isInteger(config.version)) {
       return json(res, 400, { error: 'config' }), true;
     }
-    if (body.revision !== state.revision) return json(res, 409, state), true;
+    if (body.revision !== state.revision) return json(res, 409, viewOf(state, full)), true;
     const next = { revision: state.revision + 1, config };
     store.write(next);
     state = next;

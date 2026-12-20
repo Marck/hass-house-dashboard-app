@@ -102,3 +102,17 @@ test('a saved configuration is reported once to the backend (so withheld people 
     srv.close();
   }
 });
+
+test('a tablet without its household window gets the configuration without people and calendars', async () => {
+  const current = (await call('GET', 'person')).body.revision;
+  const full = { version: 1, floors: [], label: 'house', people: { hidden: ['person.someone'] }, calendar: { ids: ['calendar.someone'], colors: {} } };
+  assert.equal((await call('PUT', 'person', { revision: current, config: full })).status, 200);
+  const guest = (await call('GET', 'device')).body;
+  assert.equal(guest.view, 'guest');
+  assert.equal(guest.revision, current + 1);
+  assert.deepEqual(guest.config, { version: 1, floors: [], label: 'house' });
+  assert.ok(!JSON.stringify(guest).includes('someone'));
+  const person = (await call('GET', 'person')).body;
+  assert.deepEqual(person.config, full);
+  assert.equal(person.view, undefined);
+});
