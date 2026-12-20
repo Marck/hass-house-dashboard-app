@@ -70,12 +70,17 @@ const page = (res, status, title, body) => send(res, status, TYPES['.html'], not
 // asked before every write, so a removed device or an ended session stops
 // receiving at once instead of keeping an open stream.
 const STREAM_MAX = 20;
+// Per session or tablet, so one caller cannot take every slot (tabs of one browser share a session).
+const STREAM_PER_CALLER = 5;
 const KEEPALIVE_MS = 25_000;
 let streams = 0;
+const perCaller = new Map(); // caller key -> open streams
 
-function stream(req, res, ha, allowed, view = null) {
-  if (streams >= STREAM_MAX) return send(res, 503, TYPES['.json'], '{"error":"too many streams"}');
+function stream(req, res, ha, allowed, view = null, caller = null) {
+  const mine = caller ? perCaller.get(caller) || 0 : 0;
+  if (streams >= STREAM_MAX || mine >= STREAM_PER_CALLER) return send(res, 503, TYPES['.json'], '{"error":"too many streams"}');
   streams += 1;
+  if (caller) perCaller.set(caller, mine + 1);
   res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   let stop = () => {};
   let keepalive = null;
@@ -84,6 +89,11 @@ function stream(req, res, ha, allowed, view = null) {
     if (!open) return;
     open = false;
     streams -= 1;
+    if (caller) {
+      const left = (perCaller.get(caller) || 1) - 1;
+      if (left > 0) perCaller.set(caller, left);
+      else perCaller.delete(caller);
+    }
     stop();
     clearInterval(keepalive);
   };
@@ -211,7 +221,8 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
           });
         } : null,
       } : null;
-      return stream(req, res, ha, () => !auth || Boolean(auth.session(req)), view);
+      const caller = who ? (who.kind === 'device' ? `d:${who.id}` : `s:${who.key}`) : null;
+      return stream(req, res, ha, () => !auth || Boolean(auth.session(req)), view, caller);
     }
     // Calendar names can be people's names: with the events, private data.
     if (ha && !full && ['/api/ha/calendars', '/api/ha/calendar', '/api/ha/network'].includes(pathname)) return noPrivate();
