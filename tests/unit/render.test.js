@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { edit } from '../../app/frontend/js/config.js';
 import { ICON_NAMES, icon } from '../../app/frontend/js/icons.js';
 import { render, setup, evConfigured, LAYOUTS } from './helpers.js';
+import { appView, context } from '../../app/frontend/js/views/app.js';
+import { createI18n } from '../../app/frontend/js/i18n/index.js';
 
 const ARTWORK = /class="plan-art"|class="property-art"|id="netmap"/;
 const mainSource = readFileSync(new URL('../../app/frontend/js/main.js', import.meta.url), 'utf8');
@@ -139,4 +141,36 @@ test('room settings list linked areas by id and offer the unlinked ones', () => 
   assert.ok(html.includes('<option value="area_16">'), 'the unlinked area can be picked');
   assert.ok(!html.includes('<option value="area_06">'), 'a linked area is not offered again');
   assert.ok(html.includes('data-action="entity-toggle" data-arg="room_06" data-val="light_19"'));
+});
+
+test('hostile names from Home Assistant, devices and people are escaped in every view', () => {
+  const evil = '<img src=x onerror=1>"\'';
+  const views = [
+    // (The availability tab is demo text only: no names to show.)
+    {}, { edit: true, planEdit: true }, { view: 'energy' }, { view: 'energy', edit: true }, { view: 'network' },
+    { room: 'room_01' }, { room: 'room_02' }, { room: 'room_01', roomCfg: true }, { settings: true }, { layout: 'phone' }, { view: 'network', layout: 'phone' },
+  ];
+  for (const state of views) {
+    const { d, cfg, s } = setup({ state });
+    // Every name the views may show becomes hostile: entities, rooms, players, titles, sensors, devices, the signed-in person.
+    const seen = new Set();
+    const walk = (o) => {
+      if (!o || typeof o !== 'object' || seen.has(o)) return;
+      seen.add(o);
+      for (const k of Object.keys(o)) {
+        if (['nameKey', 'titleKey', 'artistKey', 'labelKey'].includes(k) && o[k]) o[k] = { text: evil };
+        else if (k === 'name' && typeof o[k] === 'string') o[k] = evil;
+        else walk(o[k]);
+      }
+    };
+    walk(d);
+    d.cameras = { 'camera.x': { nameKey: { text: evil }, state: 'idle' } };
+    d.rooms.room_01.cameras = ['camera.x'];
+    s.me = { signedIn: true, kind: 'person', name: evil };
+    s.devices = [{ id: 'dev1', name: evil, created: 0, lastSeen: 0 }];
+    const html = appView(context(s, d, createI18n('en'), cfg));
+    assert.ok(!html.includes('<img src=x'), `unescaped name in ${JSON.stringify(state)}`);
+    assert.ok(html.includes('&lt;img src=x'), `the hostile names were shown in ${JSON.stringify(state)}`);
+    assert.ok(!/&amp;(lt|gt|quot|#39|amp);/.test(html), `escaped twice in ${JSON.stringify(state)}`);
+  }
 });
