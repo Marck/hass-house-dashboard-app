@@ -58,6 +58,9 @@ try {
     // The tablets' lock and private data, and the commands (off unless the chart says exactly true).
     commands = createCommands({
       ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', devices: () => devices.list(),
+      household: () => configStore.get().config || {},
+      // The only holder of call_service; with commands off it is never used.
+      call: ha ? ha.serviceCaller() : null,
     });
   }
 } catch (error) {

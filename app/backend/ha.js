@@ -35,6 +35,8 @@ export const ENERGY_READ = Object.freeze(['energy/get_prefs', 'energy/solar_fore
 
 /** Every command this connection may send. Nothing here can change anything. */
 export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ]);
+// The domains a command may target (commands.js); their registry entries are kept in the backend for revalidation.
+const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 'valve'];
 
 // The browser gets only the attributes the dashboard reads (an allowlist): a
 // new attribute in Home Assistant never reaches it by accident. Anything that
@@ -209,6 +211,9 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let netRegistry = null; // UniFi and ZHA entries for the network map, never sent as they are
   let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
   let guest = null; // the registry without private entities, made when first asked
+  let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
+  const contextListeners = new Set();
+  let serviceCallerTaken = false;
   let calendarList = null; // calendar entities: id and name only, for the settings and for checking requests
   const states = new Map(); // entity id -> compressed state as Home Assistant sent it
   const listeners = new Set();
@@ -239,13 +244,19 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   /** A read command. Anything not in READ is refused before it is sent. `params` cannot replace the id or the type. */
   function command(type, params = {}) {
     if (!READ.includes(type)) return Promise.reject(new Error(`refused: ${type} is not a read command`));
+    return exchange(type, params);
+  }
+
+  /** Sends one message and waits for its result. Only command() and the service caller use it. */
+  function exchange(type, params, { dropOnTimeout = true } = {}) {
     if (state !== 'connected') return Promise.reject(new Error('not connected'));
     const id = nextId++;
     return new Promise((done, fail) => {
       const timer = timers.setTimeout(() => {
         waiting.delete(id);
         fail(new Error('timeout'));
-        drop('timeout');
+        // A slow device is not a dead connection: only read commands drop it.
+        if (dropOnTimeout) drop('timeout');
       }, COMMAND_MS);
       waiting.set(id, { done, fail, timer });
       send({ ...params, id, type });
@@ -259,6 +270,10 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       netRegistry = keepNetworkRegistry({ devices, entities });
       privateIds = privateEntities(entities);
       guest = null;
+      commandEntities = new Map(entities.filter((e) => COMMAND_DOMAINS.includes(String(e.entity_id).split('.')[0])).map((e) => [e.entity_id, {
+        hidden: Boolean(e.hidden_by), disabled: Boolean(e.disabled_by),
+        category: e.entity_category === 'config' || e.entity_category === 'diagnostic' ? e.entity_category : null,
+      }]));
       calendarList = entities.filter((e) => e.entity_id.startsWith('calendar.') && !e.disabled_by)
         .map((e) => ({ id: e.entity_id, name: String(e.name || e.original_name || e.entity_id.slice('calendar.'.length)).slice(0, 80) }));
       loadedAt = now();
@@ -322,6 +337,13 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
 
   const snapshot = () => cleanAll(states, withhold());
 
+  /** The context id of a compressed state or diff (a string, or { id }), for commands.js to match its calls. */
+  function tellContext(compressed) {
+    const c = compressed && compressed.c;
+    const id = typeof c === 'string' ? c : (c && typeof c.id === 'string' ? c.id : null);
+    if (id) contextListeners.forEach((fn) => fn(id));
+  }
+
   /** Home Assistant's state message: a = added (full), c = changed (diff), r = removed. */
   function onStates(event) {
     if (fresh) {
@@ -331,11 +353,12 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return queue({ reset: true });
     }
     const set = [];
-    for (const [id, st] of Object.entries(event.a || {})) { states.set(id, st); set.push(id); }
+    for (const [id, st] of Object.entries(event.a || {})) { states.set(id, st); set.push(id); tellContext(st); }
     for (const [id, diff] of Object.entries(event.c || {})) {
       const old = states.get(id);
       if (!old) continue;
       const add = diff['+'] || {};
+      tellContext(add);
       const next = { ...old, a: { ...(old.a || {}), ...(add.a || {}) } };
       if ('s' in add) next.s = add.s;
       if ('lc' in add) next.lc = add.lc;
@@ -489,6 +512,28 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return guest;
     },
     privateIds: () => privateIds,
+    /** Registry facts about an entity a command may target, or null (commands.js). Never sent to a browser. */
+    entity: (id) => commandEntities.get(id) || null,
+    /** The state as Home Assistant sent it (commands.js checks capabilities and ranges). Never sent to a browser. */
+    rawState: (id) => (state === 'connected' && !fresh ? states.get(id) || null : null),
+    connected: () => state === 'connected' && !fresh,
+    /** fn(contextId) for every state change that carries one; returns a function that stops it. */
+    onContext(fn) {
+      contextListeners.add(fn);
+      return () => contextListeners.delete(fn);
+    },
+    /**
+     * The function that sends call_service, handed out once: main.js gives it to
+     * the command module and nothing else can get it. One entity as target and
+     * only the service data the command module validated; never a template, list or script.
+     */
+    serviceCaller() {
+      if (serviceCallerTaken) throw new Error('the service caller was handed out already');
+      serviceCallerTaken = true;
+      return (domain, service, serviceData, entityId) => exchange('call_service', {
+        domain, service, service_data: serviceData, target: { entity_id: entityId },
+      }, { dropOnTimeout: false });
+    },
     /** Every state, without credentials or context. */
     states: () => (state === 'connected' && !fresh ? snapshot() : null),
     /** The calendars Home Assistant has: id and name only, or null before the registry loaded. */

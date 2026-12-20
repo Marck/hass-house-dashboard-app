@@ -469,3 +469,11 @@ test('private data (step 10): people, trackers, zones, the network map\'s entiti
   assert.deepEqual(guest.deviceNames, { d1: 'Lamp', d3: 'Plug' }, 'a device keeps its name while it has an entity a guest sees');
   assert.equal(registry.entities.length, 5, 'the full registry is not changed');
 });
+
+test('call_service: never a read command, and its sender is handed out once', async () => {
+  const { READ, createHa } = await import('../../app/backend/ha.js');
+  assert.ok(!READ.includes('call_service'));
+  const ha = createHa({ url: 'ws://127.0.0.1:1/api/websocket', token: () => 't', WebSocketImpl: class { close() {} }, log: { info() {}, warn() {}, error() {} } });
+  assert.equal(typeof ha.serviceCaller(), 'function');
+  assert.throws(() => ha.serviceCaller(), /handed out already/);
+});
