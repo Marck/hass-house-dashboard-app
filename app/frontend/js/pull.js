@@ -20,14 +20,35 @@ export function pullCloses({ dy, ms, moved, height }) {
 
 /** How long after the last scroll a live update waits before it renders. */
 export const QUIET_MS = 400;
+/** A field left focused this long without typing no longer holds live updates back. */
+export const EDIT_MAX_MS = 5 * 60_000;
+/** How often a held-back update looks again while a field has the focus. */
+export const EDIT_POLL_MS = 1000;
+const NOT_FIELDS = ['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'file', 'color', 'hidden', 'image'];
 
 /**
- * Milliseconds a live re-render waits, 0 for now. Replacing the page under a
- * finger or a momentum scroll stops the scroll on iOS, so live updates wait
- * while the screen is touched and until scrolling has been still for QUIET_MS.
+ * Whether a render would undo what is being done in this element: a text
+ * field keeps its typing until it loses the focus, and a select's open picker
+ * closes when it is replaced.
  */
-export function quietIn({ now, touching, scrolledAt }) {
+export function isField(el) {
+  if (!el || !el.tagName) return false;
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+  if (el.tagName !== 'INPUT') return Boolean(el.isContentEditable);
+  return !NOT_FIELDS.includes(String(el.type || 'text').toLowerCase());
+}
+
+/**
+ * Milliseconds a background render waits, 0 for now. Replacing the page under
+ * a finger or a momentum scroll stops the scroll on iOS, so it waits while the
+ * screen is touched and until scrolling has been still for QUIET_MS. It also
+ * waits while a field has the focus (`editedAt`: when it got the focus or was
+ * last typed in, 0 when no field has it), for at most EDIT_MAX_MS of no typing,
+ * so a field left open on a wall tablet cannot stop it showing the house.
+ */
+export function quietIn({ now, touching, scrolledAt, editedAt = 0 }) {
   if (touching) return QUIET_MS;
+  if (editedAt && now - editedAt < EDIT_MAX_MS) return EDIT_POLL_MS;
   const left = scrolledAt + QUIET_MS - now;
   return left > 0 ? left : 0;
 }

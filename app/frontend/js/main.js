@@ -20,7 +20,7 @@ import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, removeStates, sunFrom } from './live.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
-import { pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
+import { isField, pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
 
 const PREFS_KEY = 'hhd.prefs';
 const CONFIG_KEY = 'hhd.config';
@@ -128,6 +128,9 @@ let pinBlockedUntil = 0;
 let pull = null; // a sheet being pulled down, see pullStart
 let touching = false; // a finger is on the screen: live updates wait (quietIn)
 let scrolledAt = 0; // when anything last scrolled, momentum included
+let editedAt = 0; // when a field last got the focus or was typed in (quietIn)
+let editedField = null; // the field editedAt belongs to
+let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
 const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual }));
@@ -242,6 +245,34 @@ function render() {
   measure();
 }
 
+/** What quietIn needs now. A field counts only while it still has the focus. */
+function quiet() {
+  const a = document.activeElement;
+  const field = a && root.contains(a) && isField(a) ? a : null;
+  // A focus event is not fired everywhere (a page without the focus), so a
+  // newly focused field is noticed here as well.
+  if (field && field !== editedField) editedAt = Date.now();
+  editedField = field;
+  return quietIn({ now: Date.now(), touching, scrolledAt, editedAt: field ? editedAt : 0 });
+}
+
+/**
+ * A render that nobody asked for (data arriving, a timer) waits until it
+ * cannot undo what the user is doing (quietIn). A tap still renders at once.
+ */
+function renderSoon() {
+  if (!soonTimer) soonTimer = window.setTimeout(renderWhenQuiet, 0);
+}
+function renderWhenQuiet() {
+  const wait = quiet();
+  if (wait) {
+    soonTimer = window.setTimeout(renderWhenQuiet, wait);
+    return;
+  }
+  soonTimer = 0;
+  render();
+}
+
 /** The network map is laid out for its real pixel width; re-render once if that changed. */
 function measure() {
   const map = document.getElementById('netmap');
@@ -306,7 +337,7 @@ const sync = createConfigSync({
     applyConfig(d, cfg);
     loadWeek(); // another device may have chosen other calendars
     route();
-    render();
+    renderSoon();
   },
 });
 const pushConfig = () => sync.push();
@@ -1109,6 +1140,10 @@ root.addEventListener('touchstart', (event) => {
 const untouched = (event) => { touching = event.touches.length > 0; };
 root.addEventListener('touchend', untouched, { passive: true });
 root.addEventListener('touchcancel', untouched, { passive: true });
+// A field that gets the focus or is typed in holds background renders back (quietIn).
+const edited = (event) => { if (isField(event.target)) editedAt = Date.now(); };
+root.addEventListener('focusin', edited);
+root.addEventListener('input', edited);
 // Scroll does not bubble: capture it for the sheets, and listen on the window for the page.
 const scrolled = () => { scrolledAt = Date.now(); };
 root.addEventListener('scroll', scrolled, { capture: true, passive: true });
@@ -1169,7 +1204,7 @@ function loadCalendars() {
     .then((body) => {
       if (!body || !Array.isArray(body.calendars)) return;
       d.calendars = body.calendars.map((cal) => ({ id: String(cal.id), name: String(cal.name || cal.id) }));
-      render();
+      renderSoon();
     })
     .catch(() => {});
 }
@@ -1190,7 +1225,7 @@ function loadWeek() {
     .then((body) => {
       if (!body || body.week !== week || !Array.isArray(body.events)) return;
       d.week = { week, events: body.events, unavailable: Array.isArray(body.unavailable) ? body.unavailable : [] };
-      render();
+      renderSoon();
     })
     .catch(() => {});
 }
@@ -1208,7 +1243,7 @@ function loadNetwork() {
 }
 
 function liveRefresh() {
-  const wait = quietIn({ now: Date.now(), touching, scrolledAt });
+  const wait = quiet();
   if (wait) {
     liveState.timer = window.setTimeout(liveRefresh, wait);
     return;
@@ -1343,7 +1378,7 @@ function loadDevices() {
     .then((body) => {
       if (!body) return;
       s.devices = Array.isArray(body.devices) ? body.devices : [];
-      render();
+      renderSoon();
     })
     .catch(() => {});
 }
@@ -1359,7 +1394,7 @@ function loadHa() {
       const n = (v) => (Number.isFinite(v) ? v : 0);
       const c = body.counts || {};
       s.ha = { state: body.state, areas: n(c.areas), entities: n(c.entities), loaded: Boolean(body.counts) };
-      render();
+      renderSoon();
     })
     .catch(() => {});
 }
@@ -1396,7 +1431,7 @@ function loadMe() {
     .then((me) => {
       if (!me || !me.signedIn) return;
       s.me = { signedIn: true, kind: me.kind === 'device' ? 'device' : 'person', name: String(me.name || '') };
-      render();
+      renderSoon();
       if (s.me.kind === 'person') loadDevices();
       syncConfig();
       setInterval(syncConfig, 60_000);

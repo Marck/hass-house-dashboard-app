@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pullCloses, pullOffset, quietIn, QUIET_MS } from '../../app/frontend/js/pull.js';
+import { readFileSync } from 'node:fs';
+import { EDIT_MAX_MS, EDIT_POLL_MS, isField, pullCloses, pullOffset, quietIn, QUIET_MS } from '../../app/frontend/js/pull.js';
 
 const H = 800;
 
@@ -27,4 +28,33 @@ test('live updates wait while the screen is touched or still scrolling', () => {
   assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 9_900 }), QUIET_MS - 100, 'a momentum scroll that just moved');
   assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 10_000 - QUIET_MS }), 0, 'still long enough');
   assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 0 }), 0, 'never scrolled');
+});
+
+test('live updates wait while a field has the focus, at most 5 minutes after the last typing', () => {
+  const now = 1_000_000;
+  assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - 10 }), EDIT_POLL_MS, 'typing');
+  assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - EDIT_MAX_MS + 1 }), EDIT_POLL_MS, 'just inside');
+  assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - EDIT_MAX_MS }), 0, 'a field left open on a wall tablet');
+  assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: 0 }), 0, 'no field has the focus');
+  assert.equal(quietIn({ now, touching: true, scrolledAt: 0, editedAt: now }), QUIET_MS, 'a finger still counts');
+});
+
+test('a field is what a render would undo: text, select, textarea; not a switch, slider or button', () => {
+  const el = (tagName, type, extra = {}) => ({ tagName, type, ...extra });
+  for (const f of [el('INPUT', 'text'), el('INPUT', 'search'), el('INPUT', 'number'), el('INPUT', ''), el('INPUT', 'PASSWORD'), el('SELECT'), el('TEXTAREA'), el('DIV', undefined, { isContentEditable: true })]) {
+    assert.equal(isField(f), true, `${f.tagName} ${f.type}`);
+  }
+  for (const f of [el('INPUT', 'checkbox'), el('INPUT', 'range'), el('INPUT', 'file'), el('BUTTON'), el('DIV'), null, {}]) {
+    assert.equal(isField(f), false, `${f && f.tagName} ${f && f.type}`);
+  }
+});
+
+test('data arriving in the background never renders directly (it would undo typing)', () => {
+  const main = readFileSync(new URL('../../app/frontend/js/main.js', import.meta.url), 'utf8');
+  const loaders = [...main.matchAll(/^function (load\w+)\(\) \{\n([\s\S]*?)^\}$/gm)];
+  assert.ok(loaders.length >= 5, 'the loaders are found');
+  for (const [, name, body] of loaders) assert.ok(!/\brender\(\)/.test(body), `${name} uses renderSoon()`);
+  const adopt = /adopt\(config\) \{([\s\S]*?)\n {2}\},/.exec(main);
+  assert.ok(adopt && !/\brender\(\)/.test(adopt[1]), 'a configuration from another device uses renderSoon()');
+  assert.match(main, /function liveRefresh\(\) \{\n {2}const wait = quiet\(\);/, 'live updates use the same rule');
 });
