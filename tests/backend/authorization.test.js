@@ -87,6 +87,39 @@ test('authorization matrix: every API route, every caller', async () => {
   }
 });
 
+// Step 10 (owner, 2026-12-18): private data waits for the household PIN on a tablet.
+// A todo until the backend keeps the household window (B2); the matrix above shows today's answers.
+const PRIVATE = [
+  ['GET', `/api/ha/calendar?week=${thisMonday()}`], ['GET', '/api/ha/network'], ['GET', '/api/ha/avatar/person.p'],
+];
+test('a tablet without the household window gets no calendar events, network data, pictures or people', { todo: 'B2: the household window is not built yet' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'authz-'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+  const auth = { handle: async () => false, handleApi: async () => false, foreign: () => false, session: (req) => CALLERS[req.headers['x-caller']] || null };
+  const configStore = createConfigStore({ store: jsonFile(join(dir, 'config.json')) });
+  const withPerson = { ...ha, states: () => ({ 'light.x': { s: 'on', a: {}, lc: 1 }, 'person.p': { s: 'home', a: { friendly_name: 'P' }, lc: 1 } }) };
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha: withPerson, avatars, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const get = (path, caller) => new Promise((done) => {
+    request({ host: '127.0.0.1', port: server.address().port, path, headers: { 'x-caller': caller } }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => done({ status: res.statusCode, body }));
+    }).end();
+  });
+  try {
+    for (const [, path] of PRIVATE) {
+      assert.equal((await get(path, 'device')).status, 403, `${path} as a tablet`);
+      assert.equal((await get(path, 'person')).status, 200, `${path} as a person`);
+    }
+    assert.ok(!(await get('/api/ha/states', 'device')).body.includes('person.p'), 'no person states for a tablet');
+    assert.ok((await get('/api/ha/states', 'person')).body.includes('person.p'));
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no API route escapes the matrix: every route in the backend is listed', () => {
   const src = ['app.js', 'config-store.js'].map((f) => readFileSync(new URL(`../../app/backend/${f}`, import.meta.url), 'utf8')).join('\n');
   const routes = new Set([...src.matchAll(/pathname(?:\s*===|\s*!==)\s*'(\/api[^']*)'/g)].map((m) => m[1]));
