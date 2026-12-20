@@ -580,45 +580,45 @@ Scope: frontend, backend, image, chart, CI, git history and the running preview.
 
 Credentials and data leaks
 
-- [ ] No Home Assistant token, session id, OIDC secret or Home Assistant address reaches the browser: page source, scripts, `localStorage`, cookies readable by script, API responses, the live stream, error pages. Checked by a test that scans every API response and stream event for the test token and the fake Home Assistant's address.
-- [ ] Every state attribute that can carry a credential is filtered (`entity_picture*`, `access_token`, URLs with a `token` parameter), checked against the Home Assistant source of the running version for every domain the dashboard shows.
-- [ ] Logs, diagnostics and the exported configuration hold no credential, identity header or Home Assistant address.
-- [ ] Secret scan of the full git history of every branch (gitleaks or equivalent), the CI logs, and every published image, not only the deployed one.
+- [x] No Home Assistant token, session id, OIDC secret or Home Assistant address reaches the browser: page source, scripts, `localStorage`, cookies readable by script, API responses, the live stream, error pages. Checked by a test that scans every API response and stream event for the test token and the fake Home Assistant's address. Done 2026-12-20: `tests/backend/leak-scan.test.js` scans every API answer and stream event, for a person and a tablet.
+- [x] Every state attribute that can carry a credential is filtered (`entity_picture*`, `access_token`, URLs with a `token` parameter), checked against the Home Assistant source of the running version for every domain the dashboard shows. Done 2026-12-20: a per-domain allowlist of attributes; the live states had no value with a token or URL (counts only).
+- [ ] Logs, diagnostics and the exported configuration hold no credential, identity header or Home Assistant address. Logs: tested. Diagnostics and the export: checked by reading only; a test is still to add.
+- [x] Secret scan of the full git history of every branch (gitleaks or equivalent), the CI logs, and every published image, not only the deployed one. Done 2026-12-20: gitleaks over every commit on every branch, the CI logs since the last scan, and a Trivy secret scan of every published image tag: none found.
 
 Injection and input handling
 
-- [ ] Command injection: service calls are built only from the allow-list (A4); entity ids, services and fields are validated against it and against the entity's real capabilities; nothing from a request becomes a service name, a domain or an unchecked field. A test tries every endpoint with crafted ids, domains and nested payloads.
-- [ ] No shell, `eval`, `Function` or dynamic `import` on request data (checked by a lint rule and a search).
-- [ ] Cross-site scripting: every user label and every Home Assistant name is escaped; no `innerHTML` with unescaped data; the Content-Security-Policy stays without `unsafe-inline` and `unsafe-eval`. A test renders hostile names in every view.
-- [ ] Prototype pollution and oversized input: `__proto__`, `constructor` and deep or huge JSON in the configuration, pairing and command bodies are refused.
-- [ ] Path traversal in static files, header injection in redirects and cookies, open redirects in the sign-in flow.
-- [ ] No server-side request forgery: the backend never connects to an address taken from a request.
+- [x] Command injection: service calls are built only from the allow-list (A4); entity ids, services and fields are validated against it and against the entity's real capabilities; nothing from a request becomes a service name, a domain or an unchecked field. A test tries every endpoint with crafted ids, domains and nested payloads. Done 2026-12-20: one fixed table and strict schemas, `tests/backend/commands.test.js`.
+- [x] No shell, `eval`, `Function` or dynamic `import` on request data (checked by a lint rule and a search). Done 2026-12-20: a search found none; lint forbids eval, string timers, `Function` and `javascript:` URLs.
+- [x] Cross-site scripting: every user label and every Home Assistant name is escaped; no `innerHTML` with unescaped data; the Content-Security-Policy stays without `unsafe-inline` and `unsafe-eval`. A test renders hostile names in every view. Done 2026-12-20: `tests/unit/render.test.js` renders every view with hostile names, escaped once.
+- [x] Prototype pollution and oversized input: `__proto__`, `constructor` and deep or huge JSON in the configuration, pairing and command bodies are refused. Done 2026-12-20: `tests/backend/leak-scan.test.js` (`__proto__`) and the body size tests.
+- [x] Path traversal in static files, header injection in redirects and cookies, open redirects in the sign-in flow. Done 2026-12-20: traversal tested (`server.test.js`); redirects are fixed paths; cookie values are made by the backend.
+- [x] No server-side request forgery: the backend never connects to an address taken from a request. Done 2026-12-20: pictures and camera images only from Home Assistant's own address, ids checked (`avatar.test.js`, `camera.test.js`).
 
 Authentication, sessions and authorization
 
 - [x] An authorization matrix test: every route for no session, an expired or revoked session, a paired device and a person, including commands. Done 2026-12-01 (`tests/backend/authorization.test.js`, with a check that no API route escapes it; expired, forged and removed sessions in `tests/backend/auth.test.js`).
-- [ ] Cross-site requests (CSRF): every state-changing route refuses a foreign origin; cookies stay `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`.
-- [ ] OIDC: state, nonce, PKCE and the fixed redirect URI cannot be bypassed; session fixation is not possible.
-- [ ] Pairing: guessing is rate limited, codes expire, an anonymous flood cannot push out a real pairing, a device cannot approve or remove devices.
-- [ ] Revocation and expiry end every open stream at once.
+- [x] Cross-site requests (CSRF): every state-changing route refuses a foreign origin; cookies stay `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`. Done 2026-12-20: Origin checked on every state-changing route; cookies checked live.
+- [x] OIDC: state, nonce, PKCE and the fixed redirect URI cannot be bypassed; session fixation is not possible. Done 2026-12-20: tested (`auth.test.js`) and seen on the live sign-in redirect; a new session id at every sign-in.
+- [ ] Pairing: guessing is rate limited, codes expire, an anonymous flood cannot push out a real pairing, a device cannot approve or remove devices. Rate limit, expiry and device rights: tested. The flood item waits for the owner (accept or fix).
+- [x] Revocation and expiry end every open stream at once. Done 2026-12-20: `auth.test.js`, `streams.test.js`.
 
 Denial of service
 
-- [ ] Limits on streams per session, pending logins and pairings, body sizes and command rate; checked by tests that exceed each.
+- [x] Limits on streams per session, pending logins and pairings, body sizes and command rate; checked by tests that exceed each. Done 2026-12-20: streams also per session or tablet; each limit has a test.
 
 Supply chain and platform
 
-- [ ] Dependency audit (`npm audit`) and an image scan (Trivy or Grype) with no open high or critical issue; base image and dependencies pinned; an SBOM generated.
+- [x] Dependency audit (`npm audit`) and an image scan (Trivy or Grype) with no open high or critical issue; base image and dependencies pinned; an SBOM generated. Done 2026-12-20: production dependencies 0, image 0; base image and dependencies pinned; an SBOM kept with the report.
 - [x] NetworkPolicy enforcement proven with a test pod (needs approval): the dashboard reaches only DNS, the identity provider and the Home Assistant API port; nothing else in the cluster reaches the dashboard. In-cluster part done 2026-12-03 with the owner's approval (report private): enforced. The checks from outside the LAN followed the same day.
 - [x] Proof that the LAN and VPN restriction on the route holds for traffic from outside; if it does not, a working alternative. Done 2026-12-03 from the owner's phone: refused without VPN, open with VPN; no route through an in-cluster tunnel that forwards public traffic serves the dashboard or Home Assistant. Such a route would bypass lan-only (its allow list includes the pod network, where the tunnel's traffic comes from), so none may be added for either without a review. The VPN is the intended way in and is not affected.
-- [ ] Pod Security `restricted`, read-only root filesystem, no service account token, the token mounted read-only.
+- [x] Pod Security `restricted`, read-only root filesystem, no service account token, the token mounted read-only. Done 2026-12-20: checked in the rendered chart.
 
 Result
 
-- [ ] The full report (method, findings, severity, how each was found and fixed) is kept outside the repository, with the owner. It never goes into git, an issue, a pull request or a CI log.
-- [ ] Each finding fixed in its own pull request with a test that fails before the fix, or accepted in writing by the owner. A fix's pull request describes the change, not the weakness: no reproduction steps, payloads or affected versions.
-- [ ] No open critical or high finding.
-- [ ] The owner approves the report. Only then may 7.5 end in a production rollout.
+- [x] The full report (method, findings, severity, how each was found and fixed) is kept outside the repository, with the owner. It never goes into git, an issue, a pull request or a CI log. Done 2026-12-20.
+- [ ] Each finding fixed in its own pull request with a test that fails before the fix, or accepted in writing by the owner. A fix's pull request describes the change, not the weakness: no reproduction steps, payloads or affected versions. Fixes: done, #101 to #110. Four low or info items wait for the owner to accept or ask for a fix.
+- [x] No open critical or high finding. Done 2026-12-20, on `main` and in release v0.16.0.
+- [ ] The owner approves the report. Only then may 7.5 end in a production rollout. Waiting.
 - [ ] Optional: a short public summary in `docs/security-and-privacy.md`, only after every finding is fixed, and only if it holds nothing an attacker can use and nothing that identifies the household. Not allowed in it: open or accepted findings, how a weakness worked, payloads, internal host or service names, addresses, ports beyond the documented defaults, network layout, cluster or ingress configuration, data schemas (configuration, API or storage formats), entity or area ids, software versions tied to a finding. Allowed: that the review was done, its date, the categories checked and that no finding is open. The owner reads it before it is merged.
 
 ### 7.5 Verification and rollback
@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.15.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
-| Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Images released later are not yet scanned |
+| Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.16.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
+| Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the iPad Air 2 after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-The preview runs release v0.15.0 (2026-12-20). Work merged after that is not in the preview yet.
+The preview runs release v0.16.0 (2026-12-20). Work merged after that is not in the preview yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -810,7 +810,7 @@ The preview runs release v0.15.0 (2026-12-20). Work merged after that is not in 
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
-| Security review (7.4) | No: after step 10 is built; gate before commands are turned on in the preview and before production | | | |
+| Security review (7.4) | Review done 2026-12-20 (code and the running preview, no test pod); its fixes are merged (#101 to #110) and in v0.16.0; the report waits for the owner's approval | | | |
 
 Explicitly outstanding until tested on the hardware: **Safari 15 cookie persistence on the iPad Air 2**, and **all iPhone 13 acceptance** (`docs/device-testing.md`). Neither may be marked done from an emulator or a desktop browser.
 
@@ -828,7 +828,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: no, see the step 10 status below |
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
 | Phase 3 | Cluster/container/Helm work beyond the preview | No |
-| Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | No |
+| Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | Started 2026-12-20 ("Yes please do it"): the code and the running preview, without the test pod. The report is with the owner, not approved yet |
 | Preview releases | Merge and release to the preview without a go per release | Yes, standing, 2026-11-29 |
 | Production rollout | Deploy approved cluster changes, after the security review | No |
 
@@ -1041,7 +1041,10 @@ Append an entry whenever meaningful work is completed:
 - Released v0.14.0 to the preview (part B, commands off).
 - Completed: cameras (owner, 2026-12-20). A room shows each camera's snapshot, fetched by the backend from Home Assistant's camera proxy (`/api/ha/camera/<id>`, at most one fetch per camera every 4 seconds, refreshed every 5 seconds on screen) and "camera off" without one; the camera's own URL and access token never reach the browser. Cameras, alarm panels, locks and lock sensors are private like people and the network: a tablet sees them only with its household window, unless a person turns on "visible to guests" for that camera in room settings (two taps). The house has no alarm panel or lock yet, so those are private by rule but not shown. The paired-devices list was already for people only.
 - Released v0.15.0 to the preview (cameras).
-- Next: turning commands on, only after the owner's approval.
+- Completed: step 10 B5, live controls send commands (still off).
+- Completed: the security review (7.4) of the code and the running preview; its fixes in #101 to #110, the report kept outside the repository with the owner.
+- Released v0.16.0 to the preview (B5 and the review's fixes).
+- Next: the owner approves the review's report; then the device tests; then turning commands on, only after the owner's approval.
 
 ## 12. Open questions / required inputs
 
