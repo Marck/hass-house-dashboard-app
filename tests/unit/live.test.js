@@ -7,7 +7,7 @@ import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { appView, context } from '../../app/frontend/js/views/app.js';
-import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf, roomIcon } from '../../app/frontend/js/live.js';
+import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
 import { LAYOUTS, render } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
@@ -277,4 +277,37 @@ test('room icons come from the area name, a house when nothing matches', () => {
   const cases = { 'Master bedroom': 'bed', Slaapkamer: 'bed', Badkamer: 'bath', Kitchen: 'utensils', Woonkamer: 'sofa', Hallway: 'stairs', Overloop: 'stairs',
     Kantoor: 'laptop', Tuin: 'tree', Garage: 'car', Bijkeuken: 'washer', Terras: 'sun', Central: 'home', Attic: 'home', '': 'home' };
   for (const [name, ic] of Object.entries(cases)) assert.equal(roomIcon(name), ic, name);
+});
+
+test('a room groups a device\'s entities under the device name, every layout and language (owner, 2026-12-17)', () => {
+  const registry = JSON.parse(JSON.stringify(REGISTRY));
+  registry.deviceNames = { clock: 'Desk clock', bulb: 'Ceiling' };
+  const add = (id, device) => registry.entities.push({ id, domain: id.split('.')[0], name: null, area: 'living', hidden: false, device });
+  ['light.ind_1', 'light.ind_2', 'light.matrix', 'switch.transition'].forEach((id) => add(id, 'clock'));
+  add('light.ceiling', 'bulb');
+  const states = JSON.parse(JSON.stringify(STATES));
+  const st = (name) => ({ s: 'off', a: { friendly_name: name }, lc: NOW });
+  Object.assign(states, { 'light.ind_1': st('Desk clock Indicator 1'), 'light.ind_2': st('Desk clock - Indicator 2'), 'light.matrix': st('Matrix'),
+    'switch.transition': st('Desk clock Transition'), 'light.ceiling': st('Ceiling') });
+  const d = createFixture();
+  buildLive(d, registry, states);
+  const cfg = defaultConfig(d);
+  applyConfig(d, cfg);
+  const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', room: 'living', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lock: defaultLock(), access: defaultAccess() };
+  for (const lang of ['en', 'nl']) {
+    for (const layout of LAYOUTS) {
+      const html = appView(context({ ...base, layout, lang }, d, createI18n(lang), cfg));
+      const lights = html.slice(html.indexOf('light-grid'), html.indexOf('</ul>', html.indexOf('light-grid')));
+      assert.equal((lights.match(/class="tile-group"/g) || []).length, 1, `one heading among the lights ${lang} ${layout}`);
+      assert.ok(lights.indexOf('<b>Lamp one</b>') < lights.indexOf('Desk clock</h4>'), 'entities without a group first');
+      for (const name of ['Indicator 1', 'Indicator 2', 'Matrix']) assert.ok(lights.includes(`<b>${name}</b>`), `${name} under its device`);
+      assert.ok(lights.includes('<b>Ceiling</b>') && !lights.includes('Ceiling</h4>'), 'a device with one entity here gets no heading');
+      assert.ok(html.includes('<b>Desk clock Transition</b>'), 'alone in its section, a switch keeps its full name');
+      assert.ok(html.includes('data-arg="light.ind_1"'), 'still the same control');
+    }
+  }
+  assert.equal(shortName('Desk clock - Indicator 2', 'Desk clock'), 'Indicator 2');
+  assert.equal(shortName('Matrix', 'Desk clock'), null);
+  assert.equal(shortName('Desk clock', 'Desk clock'), null, 'the device\'s main entity keeps the device name');
+  assert.equal(shortName('Desk clocks', 'Desk clock'), null, 'only the whole device name');
 });

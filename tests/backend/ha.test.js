@@ -76,11 +76,25 @@ test('the browser gets areas per entity, also through the device, and no disable
   });
   assert.deepEqual(r.entities, [
     { id: 'light.lamp_one', domain: 'light', name: 'Lamp one', area: 'living', hidden: false, category: null },
-    { id: 'sensor.temp_one', domain: 'sensor', name: 'Temperature', area: 'kitchen', hidden: true, category: null },
+    { id: 'sensor.temp_one', domain: 'sensor', name: 'Temperature', area: 'kitchen', hidden: true, category: null, device: 'dev1' },
     { id: 'switch.setting_one', domain: 'switch', name: 'Auto update', area: 'living', hidden: false, category: 'config' },
   ]);
   assert.deepEqual(r.areas[0], { id: 'living', name: 'Living room', floor: 'ground' });
   assert.equal(r.devices, 1);
+  assert.deepEqual(r.deviceNames, { dev1: 'Sensor one' }, 'names of the devices the entities belong to');
+});
+
+test('device names: the user\'s name first, only devices with an entity sent, none without a name', () => {
+  const r = shapeRegistry({
+    devices: [{ id: 'a', name: 'Clock', name_by_user: 'Desk clock' }, { id: 'b', name: 'Unused' }, { id: 'c', name: null }],
+    entities: [
+      { entity_id: 'light.one', device_id: 'a', original_name: 'Indicator 1' },
+      { entity_id: 'light.two', device_id: 'c', original_name: 'Lamp' },
+      { entity_id: 'light.three', device_id: 'gone', original_name: 'Lamp' },
+    ],
+  });
+  assert.deepEqual(r.deviceNames, { a: 'Desk clock' });
+  assert.deepEqual(r.entities.map((e) => e.device), ['a', undefined, undefined]);
 });
 
 test('connects, loads the registries and sends nothing but reads', async () => {
