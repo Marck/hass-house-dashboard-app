@@ -5,6 +5,7 @@ import { networkView } from './network.js';
 import { roomSheet } from './room.js';
 import { roomConfigSheet, settingsSheet } from './editor.js';
 import { pinPad } from './lock.js';
+import { pin6Pad } from './tablet.js';
 import { groupSheet } from './music.js';
 import { onboardSheet } from './onboard.js';
 
@@ -14,7 +15,8 @@ export const VIEWS = { home: homeView, energy: energyView, network: networkView 
 export function appView(c) {
   const { s, d } = c;
   let overlay = '';
-  if (s.pinPad) overlay = pinPad(c);
+  if (s.pin6) overlay = pin6Pad(c);
+  else if (s.pinPad) overlay = pinPad(c);
   else if (s.onboard && !s.locked) overlay = onboardSheet(c);
   else if (s.settings && !s.locked) overlay = settingsSheet(c);
   else if (s.grouping) overlay = groupSheet(c);

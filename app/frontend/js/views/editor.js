@@ -72,7 +72,12 @@ function entityOptions(c, e, ename) {
     toggle({ on: readOnly, label: t('roomcfg.readOnlyFor', { name: ename }), action: 'entity-readonly', arg: e.id, tone: unlocking ? 'amber' : 'teal' })) : '';
   const quiet = opt('ignoreOffline', t('roomcfg.ignoreOffline'), t('roomcfg.ignoreOfflineHelp'),
     toggle({ on: entityOption(cfg, e.id, 'ignoreOffline'), label: t('roomcfg.ignoreOfflineFor', { name: ename }), action: 'entity-ignore', arg: e.id }));
-  return `<div class="ed-opts">${lock}${quiet}</div>`;
+  // A switch is controlled only once enabled for commands (step 10); enabling needs a second tap.
+  const enabled = entityOption(cfg, e.id, 'commands');
+  const enabling = !enabled && s.confirm === `cmd:${e.id}`;
+  const commands = e.kind === 'switch' ? opt('commands', t('roomcfg.commands'), t(enabling ? 'roomcfg.commandsConfirm' : 'roomcfg.commandsHelp'),
+    toggle({ on: enabled, label: t('roomcfg.commandsFor', { name: ename }), action: 'entity-commands', arg: e.id, tone: enabling ? 'amber' : 'teal' })) : '';
+  return `<div class="ed-opts">${lock}${commands}${quiet}</div>`;
 }
 
 export function roomConfigSheet(c, id) {

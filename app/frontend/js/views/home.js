@@ -8,6 +8,7 @@ import { sunArc } from '../charts.js';
 import { act, seg, live, cardGrid, roomName, roomNameRaw, floorName, canEditConfig, demoNote } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
+import { householdOpen, needsHousehold } from './tablet.js';
 
 function roomList(c, floor) {
   const { d, t, f } = c;
@@ -120,8 +121,10 @@ export function homeView(c) {
   const editBtn = !canEditConfig(s) ? '' : `<button type="button" class="btn${s.planEdit ? ' is-on' : ''}" aria-pressed="${s.planEdit}" ${act('plan-edit')}>${icon('edit')}<span>${t(s.planEdit ? 'common.done' : 'common.edit')}</span></button>`;
 
   return `<div class="page-head"><div><h1>${t('home.title')}</h1><p class="lead">${lead.join(' ')}</p></div></div>
-    <ul class="people" aria-label="${t('home.people')}">${people}</ul>
+    ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
     <div class="chips">
+      ${d.live && needsHousehold(s) && s.tablet && s.tablet.pins && s.tablet.pins.household ? `<button type="button" class="chip chip-btn" ${act('household-pin')}>${icon('user')}${t('household.peopleChip')}</button>` : ''}
+      ${householdOpen(c)}
       ${live(c)}
       ${d.live ? '' : `<span class="chip">${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}</span>
       ${d.energy.battery && d.energy.battery.soc !== null ? `<span class="chip">${t('home.battery')} <b>${f.pct(d.energy.battery.soc)}</b></span>` : ''}`}

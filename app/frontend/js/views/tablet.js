@@ -1,0 +1,99 @@
+// Step 10 in the interface: the household PIN on a paired tablet, the places
+// that wait for it, and what a signed-in person sets for each tablet. The
+// backend decides (commands.js); this only shows its answers (GET /api/tablet).
+import { esc } from '../util.js';
+import { icon } from '../icons.js';
+import { act, toggle, seg, eyebrow } from './parts.js';
+
+export const PIN6 = 6;
+export const TABLET_RIGHTS = ['lights', 'music', 'climate', 'switches', 'scenes', 'watering'];
+export const TABLET_IDLE = [1, 2, 5, 10];
+
+/** A paired tablet without its household window: calendar events, people and the network wait for the PIN. */
+export const needsHousehold = (s) => Boolean(s.me && s.me.kind === 'device') && !(s.tablet && s.tablet.level === 'household');
+
+/** In place of private data on a tablet. `id` keeps the card's place (and its morph key). */
+export function householdGate(c, title, ic, id = '') {
+  const { s, t } = c;
+  const pin = Boolean(s.tablet && s.tablet.pins && s.tablet.pins.household);
+  const body = pin
+    ? `<div class="btn-row"><button type="button" class="btn" ${act('household-pin')}>${icon('lock')}<span>${t('household.enter')}</span></button></div>`
+    : `<p class="muted">${t('household.noPin')}</p>`;
+  return `<section class="card household-gate"${id ? ` id="${id}"` : ''}><div class="eyebrow"><h2>${icon(ic)}${title}</h2></div>
+    <p>${t('household.help')}</p>${body}</section>`;
+}
+
+/** While the household window is open on a tablet: a way to close it. */
+export function householdOpen({ s, t }) {
+  if (!(s.me && s.me.kind === 'device' && s.tablet && s.tablet.level === 'household')) return '';
+  return `<button type="button" class="chip chip-btn" ${act('household-close')}>${icon('lock')}${t('household.close')}</button>`;
+}
+
+/** The 6-digit pad: the household or unlock PIN on a tablet, or a person setting one. */
+export function pin6Pad({ s, t }) {
+  const p = s.pin6;
+  const title = p.mode === 'set' ? t(p.which === 'household' ? 'household.setHousehold' : 'household.setUnlock') : t(p.mode === 'household' ? 'household.enter' : 'lock.enterPin');
+  const dots = Array.from({ length: PIN6 }, (_, i) => `<i class="${i < p.entry.length ? 'is-on' : ''}"></i>`).join('');
+  const key = (digit) => `<button type="button" class="pin-key" ${act('pin6-digit', String(digit))}>${digit}</button>`;
+  return `<div class="sheet-backdrop" data-action="pin6-cancel"></div>
+    <div class="sheet pinpad" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <button type="button" class="icon-btn sheet-close" aria-label="${t('common.close')}" ${act('pin6-cancel')}>${icon('close')}</button>
+      <h2 id="sheet-title">${title}</h2>
+      ${p.mode === 'set' ? `<p class="muted">${t('household.pinRule')}</p>` : ''}
+      <p class="pin-dots" role="status" aria-label="${t('lock.pinProgress', { n: p.entry.length, total: PIN6 })}">${dots}</p>
+      <div class="pin-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}
+        <span></span>${key(0)}<button type="button" class="pin-key is-plain" aria-label="${t('lock.pinBack')}" ${act('pin6-back')}>${icon('back')}</button></div>
+    </div>`;
+}
+
+const row = (ic, title, help, control, cls = '') => `<div class="tile ed-row${cls}"><span class="ic-box">${icon(ic)}</span>
+  <span class="ed-name"><b>${title}</b><small>${help}</small></span>${control}</div>`;
+
+/** What a person sets for one tablet: rights, how it unlocks, both PINs, lock now. */
+export function tabletPanel(c, id) {
+  const { s, t } = c;
+  const tab = s.tablet && s.tablet.tablets && s.tablet.tablets[id];
+  if (!tab) return '';
+  const recent = Boolean(s.tablet.recent);
+  const off = !recent;
+  const rights = TABLET_RIGHTS.map((key) => row(key === 'lights' ? 'bulb' : 'home', t(`rights.${key}`), t(`rights.${key}Help`),
+    toggle({ on: Boolean(tab.rights[key]), label: t(`rights.${key}`), action: 'tablet-right', arg: id, val: key, disabled: off }))).join('');
+  const method = seg(t('tablet.method'), ['hold', 'pin'].map((m) => ({
+    label: t(`tablet.method.${m}`), on: tab.method === m, attrs: `${act('tablet-method', id, m)}${off || (m === 'pin' && !tab.pins.unlock) ? ' disabled' : ''}`,
+  })));
+  const idle = seg(t('tablet.idle'), TABLET_IDLE.map((n) => ({ label: t('tablet.minutes', { n }), on: tab.idle === n, attrs: `${act('tablet-idle', id, String(n))}${off ? ' disabled' : ''}` })));
+  const pinRow = (which) => row('lock', t(`tablet.pin.${which}`), t(tab.pins[which] ? 'tablet.pin.set' : 'tablet.pin.none'),
+    `<span class="btn-row"><button type="button" class="btn" ${act('tablet-pin', id, which)}${off ? ' disabled' : ''}><span>${t(tab.pins[which] ? 'tablet.pin.change' : 'tablet.pin.add')}</span></button>
+      ${tab.pins[which] ? `<button type="button" class="btn" ${act('tablet-pin-remove', id, which)}${off ? ' disabled' : ''}><span>${t('tablet.pin.remove')}</span></button>` : ''}</span>`, ' ed-wrap');
+  const again = recent ? '' : `<p class="menu-note is-warn">${t('tablet.recent')} <button type="button" class="btn is-small" ${act('sign-in-again')}><span>${t('tablet.signInAgain')}</span></button></p>`;
+  return `<div class="tablet-panel">${again}
+    <p class="muted">${t(`tablet.level.${tab.level}`)}${tab.pinsOff ? ` ${t('tablet.pinsOff')}` : ''}</p>
+    ${eyebrow(t('tablet.rights'))}${rights}
+    ${eyebrow(t('tablet.unlock'))}<div class="tile ed-row ed-wrap">${method}${idle}</div>
+    ${pinRow('unlock')}${pinRow('household')}
+    <div class="btn-row"><button type="button" class="btn" ${act('tablet-lock', id)}>${icon('lock')}<span>${t('tablet.lockNow')}</span></button></div></div>`;
+}
+
+/** Commands for the whole household: their state, stop and turn back on; sign out everywhere. */
+export function commandsSettings(c) {
+  const { s, t } = c;
+  if (!(s.me && s.me.kind === 'person')) return '';
+  const state = (s.tablet && s.tablet.commands) || 'off';
+  const recent = Boolean(s.tablet && s.tablet.recent);
+  const button = state === 'on'
+    ? `<button type="button" class="btn btn-danger" ${act('commands-stop')}><span>${t('commands.stop')}</span></button>`
+    : (state === 'stopped' ? `<button type="button" class="btn" ${act('commands-resume')}${recent ? '' : ' disabled'}><span>${t('commands.resume')}</span></button>` : '');
+  return `${eyebrow(t('commands.heading'))}${row('gear', t(`commands.state.${state}`), t(`commands.state.${state}Help`), button, ' ed-wrap')}
+    <div class="btn-row"><button type="button" class="btn" ${act('sign-out-everywhere')}><span>${t('commands.signOutEverywhere')}</span></button></div>`;
+}
+
+/** A paired tablet's own line in the settings: the household window and how to open or close it. */
+export function tabletSelf(c) {
+  const { s, t } = c;
+  if (!(s.me && s.me.kind === 'device') || !s.tablet) return '';
+  const open = s.tablet.level === 'household';
+  const control = open
+    ? `<button type="button" class="btn" ${act('household-close')}><span>${t('household.close')}</span></button>`
+    : (s.tablet.pins && s.tablet.pins.household ? `<button type="button" class="btn" ${act('household-pin')}><span>${t('household.enter')}</span></button>` : '');
+  return row('lock', t(`tablet.level.${s.tablet.level}`), esc(t(open ? 'household.openHelp' : 'household.help')), control, ' ed-wrap');
+}

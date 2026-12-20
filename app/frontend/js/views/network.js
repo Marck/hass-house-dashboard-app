@@ -6,6 +6,7 @@ import { netSources, netViews } from '../config.js';
 import { layoutNetwork } from '../art/netlayout.js';
 import { pingChart, outageBars, meter } from '../charts.js';
 import { act, seg, cardGrid, showId, demoNote } from './parts.js';
+import { householdGate, needsHousehold } from './tablet.js';
 
 const BANDS = { unifi: ['wired', 'g5', 'g24', 'unknown'], zigbee: ['zb'] };
 
@@ -203,6 +204,8 @@ function mapCard(c, m) {
 
 export function networkView(c) {
   const { s, d, cfg, t, tn, f } = c;
+  // The network layout is for the household: a paired tablet needs its household window (step 10).
+  if (d.live && needsHousehold(s)) return `<div class="page-head"><div><h1>${t('nav.network')}</h1></div></div>${householdGate(c, t('nav.network'), 'network')}`;
   const present = netPresent(d, cfg);
   const views = netViews(cfg).filter((v) => v === 'all' || present.includes(v));
   const view = views.includes(s.netView) ? s.netView : 'all';

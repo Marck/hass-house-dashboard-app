@@ -6,6 +6,7 @@ import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { act, eyebrow, toggle, seg } from './parts.js';
 import { CALENDAR_COLORS, calendarColor } from '../config.js';
+import { householdGate, needsHousehold } from './tablet.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -53,6 +54,8 @@ function chip(c, ev, day, monday) {
 export function weekCard(c) {
   const { s, d, cfg, t, f } = c;
   const chosen = (cfg.calendar && cfg.calendar.ids) || [];
+  // A paired tablet sees calendar events only with its household window open (step 10).
+  if (d.live && chosen.length && needsHousehold(s)) return householdGate(c, t('card.week'), 'calendar', 'card-week');
   if (!chosen.length && d.live && !s.edit && !(d.calendars || []).length) return '';
   const monday = weekStart(new Date(), s.calWeek || 0);
   const sunday = new Date(monday.getTime() + 6 * DAY);
