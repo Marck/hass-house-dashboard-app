@@ -9,6 +9,7 @@ import { NOTICE_CSP, notice } from './notice.js';
 import { parseWeek } from './calendar.js';
 import { readJson } from './auth.js';
 import { createCommands } from './commands.js';
+import { CAMERA_ID, cameraWidth } from './camera.js';
 
 export const MODES = ['demo', 'live'];
 
@@ -151,7 +152,7 @@ const COMMAND_ROUTES = {
 };
 const BODY_READ_MAX = 8192; // the command module itself refuses more than 2 KB, with its own answer
 
-export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, calendars = null, configStore = null, commands = null, log = console }) {
+export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
   // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
   if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
@@ -230,6 +231,17 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
       const body = await calendars.week(Array.isArray(chosen) ? chosen : [], monday, new Set(list.map((c) => c.id)));
       return send(res, 200, TYPES['.json'], JSON.stringify(body), { 'Cache-Control': 'no-store' });
     }
+    // A camera image: private unless a person made this camera visible to guests.
+    if (ha && pathname.startsWith('/api/ha/camera/')) {
+      const id = pathname.slice('/api/ha/camera/'.length);
+      const known = CAMERA_ID.test(id) && (ha.registry() || { entities: [] }).entities.some((e) => e.id === id && !e.hidden);
+      if (!known) return send(res, 404, TYPES['.json'], '{"error":"no camera"}', { 'Cache-Control': 'no-store' });
+      if (!full && commands.isPrivate(id)) return noPrivate();
+      const image = cameras ? await cameras.get(id, cameraWidth(url.searchParams.get('w'))) : null;
+      if (image && image.off) return send(res, 503, TYPES['.json'], '{"error":"camera off"}', { 'Cache-Control': 'no-store' });
+      if (!image) return send(res, 502, TYPES['.json'], '{"error":"no image"}', { 'Cache-Control': 'no-store' });
+      return send(res, 200, image.type, image.body, { 'Cache-Control': 'no-store' });
+    }
     if (ha && avatars && pathname.startsWith('/api/ha/avatar/')) {
       const path = ha.personPicture(pathname.slice('/api/ha/avatar/'.length));
       const image = path ? await avatars.get(path) : null;
@@ -249,7 +261,7 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
       return send(res, 200, TYPES['.json'], JSON.stringify(network), { 'Cache-Control': 'no-store' });
     }
     if (ha && pathname === '/api/ha/registry') {
-      const registry = full ? ha.registry() : ha.guestRegistry();
+      const registry = full ? ha.registry() : ha.guestRegistry(commands.exempt());
       if (!registry) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       return send(res, 200, TYPES['.json'], JSON.stringify(registry), { 'Cache-Control': 'no-store' });
     }

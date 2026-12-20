@@ -16,6 +16,8 @@
   }
   window.addEventListener('error', function (event) {
     var target = event.target;
+    // A camera snapshot that fails is a camera that is off; the tile says so itself.
+    if (target && target.hasAttribute && target.hasAttribute('data-cam')) return;
     if (target && target !== window && (target.src || target.href)) {
       show('Could not load ' + name(target.src || target.href));
       return;

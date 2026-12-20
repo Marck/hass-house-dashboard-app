@@ -183,7 +183,8 @@ test('live states: loaded, kept current, and never with a credential or who did 
   ha.start();
   await until(() => ha.states());
   const all = ha.states();
-  assert.deepEqual(Object.keys(all).sort(), ['light.lamp_one'], 'a camera is not a domain the dashboard shows, so it is not sent at all');
+  assert.deepEqual(Object.keys(all).sort(), ['camera.door_one', 'light.lamp_one']);
+  assert.deepEqual(all['camera.door_one'].a, {}, 'a camera\'s state only: never its picture URL or access token');
   assert.equal(ha.status().states, 2);
   await until(() => changes.some((c) => c.reset));
   fake.pushStates({ c: { 'light.lamp_one': { '+': { s: 'off', a: { brightness: 0 }, lc: 3 }, '-': { a: ['friendly_name'] } } } });
@@ -193,7 +194,7 @@ test('live states: loaded, kept current, and never with a credential or who did 
   const set = Object.assign({}, ...last.map((c) => c.set));
   assert.deepEqual(set['light.lamp_one'], { s: 'off', a: {}, lc: 3 }, 'brightness is not on the allowlist (the dashboard does not read it)');
   assert.deepEqual(set['sensor.new_one'], { s: '21', a: {}, lc: 4 });
-  assert.ok(!last.some((c) => c.remove.includes('camera.door_one')), 'its removal is not announced either');
+  assert.ok(last.some((c) => c.remove.includes('camera.door_one')), 'its removal is announced');
   assert.ok(!ha.states()['camera.door_one']);
   ha.stop();
   const text = JSON.stringify(changes);
@@ -392,7 +393,7 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
   ha.start();
   try {
     await until(() => ha.states());
-    assert.deepEqual(Object.keys(ha.states()).sort(), ['light.x', 'person.one', 'sun.sun']);
+    assert.deepEqual(Object.keys(ha.states()).sort(), ['camera.x', 'light.x', 'person.one', 'sun.sun']);
     own.pushStates({ c: { 'person.two': { '+': { s: 'home' } } } });
     own.pushStates({ a: { 'light.y': { s: 'off', a: {}, lc: 2 } } });
     await until(() => changes.some((c) => c.set && 'light.y' in c.set));
@@ -404,7 +405,7 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
     ha.resend();
     await until(() => changes.filter((c) => c.reset).length >= 3 && !('person.one' in changes.filter((c) => c.reset).at(-1).set));
     const reg = shapeRegistry({ entities: Object.keys(states).map((entity_id) => ({ entity_id })) });
-    assert.deepEqual(reg.entities.map((e) => e.id).sort(), ['light.x', 'person.one', 'person.two', 'sun.sun'], 'the registry carries the shown domains only');
+    assert.deepEqual(reg.entities.map((e) => e.id).sort(), ['camera.x', 'light.x', 'person.one', 'person.two', 'sun.sun'], 'the registry carries the shown domains only');
     assert.ok(!logged.lines.some((l) => /person\.|device_tracker|zone\./.test(l)), 'no person, tracker or zone in the log');
   } finally {
     ha.stop();

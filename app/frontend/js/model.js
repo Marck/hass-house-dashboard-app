@@ -78,6 +78,7 @@ export function applyConfig(d, cfg) {
         switches: refs('switch'),
         climate: refs('climate'),
         speakers: refs('speaker'),
+        cameras: refs('camera'),
         door: door ? door.door : undefined,
         motion: motion.state,
         history: motion.history,

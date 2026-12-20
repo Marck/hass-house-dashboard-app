@@ -54,12 +54,15 @@ const ALLOWED_ATTR = {
   // the zone they are in (home, not_home or a zone's name), never where in it.
   person: ['friendly_name'],
   device_tracker: ['friendly_name'],
+  // A camera's entity_picture and access_token open its image to anyone holding them: never sent.
+  camera: ['friendly_name'],
   zone: ['friendly_name'],
 };
 // Only the domains the dashboard shows reach the browser, as states and as
-// registry entries: no device trackers, zones, cameras, calendars, scripts or
+// registry entries: no device trackers, zones, calendars, scripts or
 // anything else Home Assistant has. Add a domain only with a documented reason.
-export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person']);
+// Cameras: their state only (idle, recording, streaming, off); the image comes from camera.js.
+export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'camera']);
 const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
 
 /** The attribute names an entity of this domain may send to the browser. */
@@ -146,13 +149,18 @@ export function haSettings(env) {
 // built from (UniFi, the speedtest, Zigbee signal); people's phones.
 const PRIVATE_PLATFORMS = ['unifi', 'speedtestdotnet', 'mobile_app'];
 const PRIVATE_ZHA_KEYS = ['rssi', 'lqi'];
-export const PRIVATE_DOMAINS = Object.freeze(['person', 'device_tracker', 'zone']);
+// Cameras, alarm panels and locks show who is home and whether the house is open:
+// private unless a person exempts one (EXEMPT_DOMAINS in commands.js), such as a babycam.
+export const PRIVATE_DOMAINS = Object.freeze(['person', 'device_tracker', 'zone', 'camera', 'alarm_control_panel', 'lock']);
+// A lock reported as a binary sensor says the same as a lock.
+const PRIVATE_CLASSES = ['lock'];
 
 /** The entity ids that are private data, from Home Assistant's entity registry. */
 export function privateEntities(entities = []) {
   return new Set(entities.filter((e) => PRIVATE_DOMAINS.includes(String(e.entity_id).split('.')[0])
     || PRIVATE_PLATFORMS.includes(e.platform)
-    || (e.platform === 'zha' && PRIVATE_ZHA_KEYS.includes(e.translation_key))).map((e) => e.entity_id));
+    || (e.platform === 'zha' && PRIVATE_ZHA_KEYS.includes(e.translation_key))
+    || (String(e.entity_id).startsWith('binary_sensor.') && PRIVATE_CLASSES.includes(e.device_class || e.original_device_class))).map((e) => e.entity_id));
 }
 
 /** The registry without private entities, and without the names of devices that only had those. */
@@ -505,11 +513,17 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return { state, since, version, loadedAt, counts: counts || null, states: state === 'connected' && !fresh ? states.size : null };
     },
     registry: () => registry,
-    /** The registry for a tablet without the household window: no private entities, no people's names. */
-    guestRegistry() {
+    /**
+     * The registry for a tablet without the household window: no private entities, no people's
+     * names. `exempt`: private entities a person made visible to guests (commands.js).
+     */
+    guestRegistry(exempt = new Set()) {
       if (!registry) return null;
-      if (!guest) guest = withoutPrivate(registry, (id) => privateIds.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0]));
-      return guest;
+      const key = [...exempt].sort().join(',');
+      if (!guest || guest.key !== key) {
+        guest = { key, registry: withoutPrivate(registry, (id) => !exempt.has(id) && (privateIds.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0]))) };
+      }
+      return guest.registry;
     },
     privateIds: () => privateIds,
     /** Registry facts about an entity a command may target, or null (commands.js). Never sent to a browser. */

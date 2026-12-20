@@ -111,6 +111,7 @@ const s = {
   tablet: null, // GET /api/tablet: a tablet its own lock, a person every tablet's settings (step 10)
   pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry }
   tabletOpen: null, // the tablet whose lock and rights a person has open in the settings
+  camTick: 0, // camera snapshots on screen are fetched again each time this changes
 };
 s.locked = s.lock.enabled;
 const d = createFixture();
@@ -771,6 +772,12 @@ const actions = {
     if (on && !confirmed(`ro:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'readOnly', !on)) commit();
   },
+  // Showing a camera to guests needs a second tap; hiding it again is one.
+  'entity-guest'(entityId) {
+    const on = entityOption(cfg, entityId, 'guest');
+    if (!on && !confirmed(`guest:${entityId}`)) return;
+    if (edit.setEntityOption(cfg, entityId, 'guest', !on)) commit();
+  },
   // Enabling a switch for commands needs a second tap; disabling is one.
   'entity-commands'(entityId) {
     const on = entityOption(cfg, entityId, 'commands');
@@ -1196,6 +1203,26 @@ root.addEventListener('change', (event) => {
 // Hold to unlock, by touch, mouse or keyboard. Letting go early cancels it.
 const holdButton = (event) => (event.target.closest ? event.target.closest('[data-hold="unlock"]') : null);
 root.addEventListener('pointerdown', activePing, { passive: true });
+
+// Camera snapshots: a new one every few seconds while one is on screen and the page is visible.
+// The backend fetches at most one per camera every 4 seconds, however many tablets look.
+const CAMERA_REFRESH_MS = 5000;
+window.setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  const images = root.querySelectorAll('img[data-cam]');
+  if (!images.length) return;
+  s.camTick += 1;
+  images.forEach((img) => { img.src = img.src.replace(/([?&]t=)\d+/, `$1${s.camTick}`); });
+}, CAMERA_REFRESH_MS);
+// A snapshot that fails (camera off, private again) shows "camera off" instead of a broken image.
+root.addEventListener('error', (event) => {
+  const img = event.target;
+  if (img && img.matches && img.matches('img[data-cam]')) img.parentNode.classList.add('is-off');
+}, true);
+root.addEventListener('load', (event) => {
+  const img = event.target;
+  if (img && img.matches && img.matches('img[data-cam]')) img.parentNode.classList.remove('is-off');
+}, true);
 root.addEventListener('pointerdown', (event) => {
   const button = holdButton(event);
   if (button) startHold(button);

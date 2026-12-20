@@ -1,5 +1,6 @@
 // Screen A: room detail sheet.
 import { icon } from '../icons.js';
+import { esc } from '../util.js';
 import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from '../model.js';
 import { thermoScale } from '../charts.js';
 import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig } from './parts.js';
@@ -161,6 +162,25 @@ function powerSection(c, id, missing) {
   return `<section>${eyebrow(t('room.power'), t('room.powerSub'))}<ul class="light-grid">${cards}${missing.map((eid) => `<li>${missingTile(c, eid, 'light')}</li>`).join('')}</ul></section>`;
 }
 
+// Snapshots, refreshed by main.js (CAMERA_REFRESH_MS) while they are on screen.
+export const CAMERA_WIDTH = 640;
+const CAMERA_STATES = ['idle', 'recording', 'streaming'];
+
+/** The room's cameras: a snapshot each, or "camera off" when it has none. */
+function cameraSection(c, id) {
+  const { s, d, t } = c;
+  const ids = (d.rooms[id].cameras || []).filter((cid) => d.cameras && d.cameras[cid]);
+  if (!ids.length) return '';
+  const cards = ids.map((cid) => {
+    const cam = d.cameras[cid];
+    const on = CAMERA_STATES.includes(cam.state);
+    const img = on ? `<img data-cam="${esc(cid)}" src="/api/ha/camera/${esc(cid)}?w=${CAMERA_WIDTH}&amp;t=${s.camTick || 0}" alt="${esc(t(cam.nameKey))}" width="640" height="360" decoding="async">` : '';
+    return `<li class="cam"><div class="cam-frame${on ? '' : ' is-off'}">${img}<span class="cam-off">${icon('camera')}${t('camera.off')}</span></div>
+      <b>${t(cam.nameKey)}</b><small>${t(`camera.state.${on ? cam.state : 'unavailable'}`)}</small></li>`;
+  }).join('');
+  return `<section>${eyebrow(t('room.cameras'))}<ul class="cam-grid">${cards}</ul></section>`;
+}
+
 /** Problems with the room's configuration that have no section of their own. */
 function configBanners(c, id, others) {
   const { d, t } = c;
@@ -188,7 +208,7 @@ export function roomSheet(c, id) {
 
   const missing = (kind) => room.missingEntities.filter((eid) => kindOf(eid) === kind);
   const others = room.missingEntities.filter((eid) => !['light', 'switch', 'climate'].includes(kindOf(eid)));
-  const body = climateSection(c, id, missing('climate')) + lightsSection(c, id, sum, missing('light')) + motionSection(c, id) + powerSection(c, id, missing('switch'));
+  const body = cameraSection(c, id) + climateSection(c, id, missing('climate')) + lightsSection(c, id, sum, missing('light')) + motionSection(c, id) + powerSection(c, id, missing('switch'));
 
   return `<div class="sheet-backdrop" data-action="close-sheet"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">

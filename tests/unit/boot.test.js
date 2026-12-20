@@ -39,3 +39,11 @@ test('a file that does not load is still reported', () => {
   handlers.error({ target: { src: 'https://host.example/js/main.js' } });
   assert.equal(banner.textContent, 'Could not load main.js');
 });
+
+test('a camera snapshot that fails is not an error: its tile shows "camera off"', () => {
+  const { handlers, banner } = boot();
+  handlers.error({ target: { src: '/api/ha/camera/camera.baby?w=640&t=3', hasAttribute: (k) => k === 'data-cam' } });
+  assert.equal(banner.textContent, '');
+  handlers.error({ target: { src: '/js/main.js', hasAttribute: () => false } });
+  assert.equal(banner.textContent, 'Could not load main.js', 'any other file still is');
+});
