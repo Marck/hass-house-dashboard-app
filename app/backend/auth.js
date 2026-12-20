@@ -67,6 +67,7 @@ export function readJson(req, limit = 2048) {
       }
     });
     req.on('error', () => done(null));
+    req.on('close', () => done(null)); // destroyed for its size: settle instead of waiting forever
   });
 }
 

@@ -46,7 +46,8 @@ Settings, About in the running dashboard shows the commit the image was built fr
 | `PUBLIC_URL` | | The dashboard's own https URL; the redirect URI is `PUBLIC_URL/auth/callback` |
 | `SESSION_IDLE_DAYS` | `7` | A person session ends after this many days without use (1 to 90); each use renews it |
 | `SESSION_MAX_DAYS` | `30` | A person session ends this many days after sign-in, used or not (from `SESSION_IDLE_DAYS` to 365). `SESSION_HOURS` was replaced by these two; if it is still set, the server does not start |
-| `DATA_DIR` | `/data` | The paired devices (`devices.json`), the person sessions (`sessions.json`, hashes only) and the household's configuration (`config.json`). Needs a writable volume; losing it means pairing the tablets again and restoring the configuration from an export |
+| `COMMANDS_ENABLED` | off | Device commands (step 10). Only the exact value `true` turns them on; missing or anything else is off. The chart sets it from `commands.enabled` (default `false`). The tablets' lock and the household PIN work either way |
+| `DATA_DIR` | `/data` | The paired devices (`devices.json`), the person sessions (`sessions.json`, hashes only), the tablets' lock settings, rights and PIN hashes (`commands.json`) and the household's configuration (`config.json`). Needs a writable volume; losing it means pairing the tablets again and restoring the configuration from an export |
 
 Any variable starting with `HASS_` or `HOME_ASSISTANT_` stops the demo from starting.
 

@@ -1,11 +1,14 @@
 // The dashboard backend's request handler: the frontend, /healthz, /api/info,
 // /api/me, with OIDC on the sign-in routes and, in live mode, the read-only
-// Home Assistant status and registry (/api/ha, /api/ha/registry).
+// Home Assistant status and registry (/api/ha, /api/ha/registry), and the
+// tablets' lock and the commands (step 10, commands.js).
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { NOTICE_CSP, notice } from './notice.js';
 import { parseWeek } from './calendar.js';
+import { readJson } from './auth.js';
+import { createCommands } from './commands.js';
 
 export const MODES = ['demo', 'live'];
 
@@ -69,7 +72,7 @@ const STREAM_MAX = 20;
 const KEEPALIVE_MS = 25_000;
 let streams = 0;
 
-function stream(req, res, ha, allowed) {
+function stream(req, res, ha, allowed, view = null) {
   if (streams >= STREAM_MAX) return send(res, 503, TYPES['.json'], '{"error":"too many streams"}');
   streams += 1;
   res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
@@ -92,9 +95,23 @@ function stream(req, res, ha, allowed) {
     res.write(text);
   };
   const write = (event, data) => out(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  const all = ha.states();
-  if (all) write('states', all);
-  stop = ha.onChange((change) => (change.reset ? write('states', change.set) : write('change', { set: change.set, remove: change.remove })));
+  // A tablet without its household window gets no private states (view.filter);
+  // when its window opens or closes it gets every state again, as it may see them now.
+  const filter = view ? view.filter : (states) => states;
+  const keepId = (id) => Object.hasOwn(filter({ [id]: true }), id);
+  const sendAll = () => {
+    const all = ha.states();
+    if (all) write('states', filter(all));
+  };
+  sendAll();
+  const stopHa = ha.onChange((change) => {
+    if (change.reset) return write('states', filter(change.set));
+    const set = filter(change.set || {});
+    const remove = (change.remove || []).filter(keepId);
+    if (Object.keys(set).length || remove.length) write('change', { set, remove });
+  });
+  const stopWindow = view && view.onWindow ? view.onWindow(sendAll) : () => {};
+  stop = () => { stopHa(); stopWindow(); };
   keepalive = setInterval(() => out(': keepalive\n\n'), KEEPALIVE_MS);
   req.on('close', close);
   res.on('close', close);
@@ -122,7 +139,21 @@ export const PUBLIC_PATHS = new Set(['/welcome.html', '/pair.html', '/js/pair.js
  * With it, everything but /healthz, the sign-in routes and PUBLIC_PATHS needs a
  * person or a paired device.
  */
-export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, calendars = null, configStore = null, log = console }) {
+// The lock and command routes (commands.js): method and path, and what each does with the body.
+const COMMAND_ROUTES = {
+  'POST /api/command': (c, who, b) => c.run(who, b),
+  'POST /api/lock': (c, who, b) => c.lock(who, b),
+  'PUT /api/tablet/rights': (c, who, b) => c.rights(who, b.device, b.rights),
+  'PUT /api/tablet/pin': (c, who, b) => c.pin(who, b.device, b.which, b.pin),
+  'PUT /api/tablet/lock': (c, who, b) => c.settings(who, b.device, b.lock),
+  'POST /api/commands/stop': (c, who) => c.stop(who),
+  'POST /api/commands/resume': (c, who) => c.resume(who),
+};
+const BODY_READ_MAX = 8192; // the command module itself refuses more than 2 KB, with its own answer
+
+export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, calendars = null, configStore = null, commands = null, log = console }) {
+  // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
+  if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
   const info = JSON.stringify({ mode, auth: auth ? 'oidc' : 'none' });
   async function serve(req, res) {
@@ -139,6 +170,21 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
     }
     if (who && await auth.handleApi(req, res, url, who)) return;
     if (who && configStore && await configStore.handle(req, res, url, who, auth.foreign)) return;
+    // Private data (calendar events, people, the network): everyone without sign-in
+    // (local development only, see settings()), a person, or a tablet with its household window open.
+    const full = !auth || commands.privateData(who);
+    const noPrivate = () => send(res, 403, TYPES['.json'], '{"error":"household PIN"}', { 'Cache-Control': 'no-store' });
+    const act = who && COMMAND_ROUTES[`${req.method} ${pathname}`];
+    if (act) {
+      if (auth.foreign(req)) return send(res, 403, TYPES['.json'], '{"error":"forbidden"}');
+      const body = await readJson(req, BODY_READ_MAX);
+      const out = body === null ? { status: 400, body: { error: 'not JSON' } } : await act(commands, who, typeof body === 'object' ? body : {});
+      return send(res, out.status, TYPES['.json'], JSON.stringify(out.body), { 'Cache-Control': 'no-store' });
+    }
+    if (who && read && pathname === '/api/tablet') {
+      const out = commands.view(who);
+      return send(res, out.status, TYPES['.json'], JSON.stringify(out.body), { 'Cache-Control': 'no-store' });
+    }
     if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'method not allowed\n', { Allow: 'GET, HEAD' });
     if (pathname === '/api/info') return send(res, 200, TYPES['.json'], info);
     if (pathname === '/api/me') {
@@ -149,9 +195,26 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
     if (ha && pathname === '/api/ha/states') {
       const all = ha.states();
       if (!all) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
-      return send(res, 200, TYPES['.json'], JSON.stringify(all), { 'Cache-Control': 'no-store' });
+      return send(res, 200, TYPES['.json'], JSON.stringify(full ? all : commands.filterStates(who, all)), { 'Cache-Control': 'no-store' });
     }
-    if (ha && pathname === '/api/ha/stream') return stream(req, res, ha, () => !auth || Boolean(auth.session(req)));
+    if (ha && pathname === '/api/ha/stream') {
+      // The caller is looked up again on every write: a session that ended or a window that closed counts at once.
+      const view = auth ? {
+        filter: (states) => commands.filterStates(auth.session(req), states),
+        onWindow: who.kind === 'device' ? (fn) => {
+          let was = commands.privateData(who);
+          return commands.onWindow((id) => {
+            if (id !== who.id || commands.privateData(who) === was) return;
+            was = !was;
+            fn();
+          });
+        } : null,
+      } : null;
+      return stream(req, res, ha, () => !auth || Boolean(auth.session(req)), view);
+    }
+    // Calendar names can be people's names: with the events, private data.
+    if (ha && !full && ['/api/ha/calendars', '/api/ha/calendar', '/api/ha/network'].includes(pathname)) return noPrivate();
+    if (ha && !full && pathname.startsWith('/api/ha/avatar/')) return noPrivate();
     if (ha && pathname === '/api/ha/calendars') {
       const list = ha.calendars();
       if (!list) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
@@ -186,7 +249,7 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
       return send(res, 200, TYPES['.json'], JSON.stringify(network), { 'Cache-Control': 'no-store' });
     }
     if (ha && pathname === '/api/ha/registry') {
-      const registry = ha.registry();
+      const registry = full ? ha.registry() : ha.guestRegistry();
       if (!registry) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       return send(res, 200, TYPES['.json'], JSON.stringify(registry), { 'Cache-Control': 'no-store' });
     }

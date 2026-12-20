@@ -7,7 +7,8 @@
 // HASS_URL and HASS_TOKEN_FILE or HASS_TOKEN),
 // STATIC_DIR (default app/frontend), AUTH_MODE (none or oidc) and, for oidc,
 // OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_IDLE_DAYS, SESSION_MAX_DAYS and
-// DATA_DIR (default /data: the paired devices and the household's configuration).
+// DATA_DIR (default /data: the paired devices and the household's configuration),
+// COMMANDS_ENABLED (only "true" turns device commands on; anything else is off).
 // It logs no request data and no token.
 import { createServer } from 'node:http';
 import { createHandler, settings } from './app.js';
@@ -19,6 +20,7 @@ import { createEnergy } from './energy.js';
 import { createAvatars } from './avatar.js';
 import { createCalendars } from './calendar.js';
 import { createConfigStore } from './config-store.js';
+import { createCommands } from './commands.js';
 
 let config;
 let auth = null;
@@ -27,6 +29,7 @@ let energy = null;
 let avatars = null;
 let calendars = null;
 let configStore = null;
+let commands = null;
 try {
   config = settings(process.env);
   const sign = authSettings(process.env);
@@ -43,24 +46,30 @@ try {
     calendars = createCalendars(haConfig);
   }
   if (sign.mode === 'oidc') {
+    const devices = createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) });
     auth = createAuth({
       ...sign,
-      devices: createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) }),
+      devices,
       sessions: createSessions({ store: jsonFile(`${sign.dataDir}/sessions.json`), idleMs: sign.idleMs, maxMs: sign.maxMs }),
     });
     // The household's configuration; without sign-in it stays in each browser.
     configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend() });
+    // The tablets' lock and private data, and the commands (off unless the chart says exactly true).
+    commands = createCommands({
+      ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', devices: () => devices.list(),
+    });
   }
 } catch (error) {
   console.error(`Not started: ${error.message}`);
   process.exit(1);
 }
 
-const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, calendars, configStore }));
+const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, calendars, configStore, commands }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {
-  console.log(`Dashboard backend listening on port ${config.port}, mode ${config.mode}, sign-in ${auth ? 'oidc' : 'none'}`);
+  console.log(`Dashboard backend listening on port ${config.port}, mode ${config.mode}, sign-in ${auth ? 'oidc' : 'none'}, commands ${commands && commands.on() ? 'on' : 'off'}`);
+  if (commands) commands.start();
   if (ha) ha.start();
   if (energy) energy.start();
 });
@@ -69,6 +78,7 @@ server.listen(config.port, config.host, () => {
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     if (energy) energy.stop();
+    if (commands) commands.close();
     if (ha) ha.stop();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 5_000).unref();
