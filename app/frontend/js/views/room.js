@@ -174,7 +174,7 @@ function cameraSection(c, id) {
   const cards = ids.map((cid) => {
     const cam = d.cameras[cid];
     const on = CAMERA_STATES.includes(cam.state);
-    const img = on ? `<img data-cam="${esc(cid)}" src="/api/ha/camera/${esc(cid)}?w=${CAMERA_WIDTH}&amp;t=${s.camTick || 0}" alt="${esc(t(cam.nameKey))}" width="640" height="360" decoding="async">` : '';
+    const img = on ? `<img data-cam="${esc(cid)}" src="/api/ha/camera/${esc(cid)}?w=${CAMERA_WIDTH}&amp;t=${s.camTick || 0}" alt="${t(cam.nameKey)}" width="640" height="360" decoding="async">` : '';
     return `<li class="cam"><div class="cam-frame${on ? '' : ' is-off'}">${img}<span class="cam-off">${icon('camera')}${t('camera.off')}</span></div>
       <b>${t(cam.nameKey)}</b><small>${t(`camera.state.${on ? cam.state : 'unavailable'}`)}</small></li>`;
   }).join('');
