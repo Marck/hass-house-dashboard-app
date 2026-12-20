@@ -12,7 +12,7 @@
  * from the backend. `toast(key)` tells the user.
  */
 export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, adopt, toast }) {
-  const server = { on: false, revision: 0, pushing: false, again: false, config: null };
+  const server = { on: false, revision: 0, pushing: false, again: false, config: null, saves: 0 };
 
   /** Use the backend's configuration when it is newer than what this browser shows. */
   function take(state) {
@@ -30,6 +30,7 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
       return Promise.resolve();
     }
     server.pushing = true;
+    server.saves += 1;
     const sent = JSON.stringify(current());
     return fetch('/api/config', {
       method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
@@ -62,10 +63,14 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
   /** Load the household's configuration; the first time, move this browser's own there. */
   function pull() {
     if (editing()) return Promise.resolve(); // never swap the configuration under an open editor
+    const saves = server.saves;
     return fetch('/api/config', { credentials: 'same-origin', cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((state) => {
         if (!state) return undefined;
+        // An answer that may have left the backend before this browser's own
+        // save would bring the old configuration back; the next check is current.
+        if (server.pushing || server.saves !== saves) return undefined;
         const first = !server.on;
         server.on = true;
         if (state.config) return take(state);

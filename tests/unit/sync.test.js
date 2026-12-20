@@ -4,11 +4,16 @@ import { createConfigSync } from '../../app/frontend/js/sync.js';
 
 /** A backend with one stored configuration and revisions, as app/backend/config-store.js answers. */
 function backend(stored = null) {
-  const server = { revision: stored ? 1 : 0, config: stored, puts: 0, delay: null };
+  const server = { revision: stored ? 1 : 0, config: stored, puts: 0, delay: null, slowGet: null };
   async function fetch(url, opts = {}) {
     assert.equal(url, '/api/config');
     const reply = (status, body) => ({ ok: status === 200, status, json: async () => body });
-    if (!opts.method) return reply(200, { revision: server.revision, config: server.config });
+    if (!opts.method) {
+      // The answer is what the backend held when the request arrived, however late it comes back.
+      const held = { revision: server.revision, config: server.config };
+      if (server.slowGet) await server.slowGet;
+      return reply(200, held);
+    }
     server.puts += 1;
     if (server.delay) await server.delay;
     const body = JSON.parse(opts.body);
@@ -149,4 +154,45 @@ test('a refused save leaves config() as the backend holds it', async () => {
   phone.config = { version: 1, label: 'mine' };
   await phone.sync.push();
   assert.deepEqual(phone.sync.config(), { version: 1, label: 'from the tablet' });
+});
+
+test('an answer that left the backend before a save never undoes that save (owner: settings switched back)', async () => {
+  const api = backend({ version: 1, label: 'v1' });
+  const phone = device(api);
+  await phone.sync.pull();
+  let answer;
+  api.server.slowGet = new Promise((resolve) => { answer = resolve; });
+  const late = phone.sync.pull(); // a timer's check, still on its way
+  api.server.slowGet = null;
+  phone.config = { version: 1, label: 'v2' };
+  await phone.sync.push();
+  assert.equal(api.server.revision, 2);
+  answer();
+  await late;
+  assert.deepEqual(phone.config, { version: 1, label: 'v2' });
+  assert.equal(phone.adopted.length, 1, 'only the first check was applied');
+  // The next check sees the saved revision and changes nothing; another device's save still arrives.
+  await phone.sync.pull();
+  assert.deepEqual(phone.config, { version: 1, label: 'v2' });
+  const other = device(api);
+  await other.sync.pull();
+  other.config = { version: 1, label: 'v3' };
+  await other.sync.push();
+  await phone.sync.pull();
+  assert.deepEqual(phone.config, { version: 1, label: 'v3' });
+});
+
+test('a check that answers while a save is still underway is ignored', async () => {
+  const api = backend({ version: 1, label: 'v1' });
+  const phone = device(api);
+  await phone.sync.pull();
+  let release;
+  api.server.delay = new Promise((resolve) => { release = resolve; });
+  phone.config = { version: 1, label: 'v2' };
+  const saving = phone.sync.push();
+  await phone.sync.pull(); // answers revision 1 while the save is held
+  assert.deepEqual(phone.config, { version: 1, label: 'v2' });
+  release();
+  await saving;
+  assert.deepEqual(api.server.config, { version: 1, label: 'v2' });
 });

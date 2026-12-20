@@ -28,6 +28,11 @@ test('live updates wait while the screen is touched or still scrolling', () => {
   assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 9_900 }), QUIET_MS - 100, 'a momentum scroll that just moved');
   assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 10_000 - QUIET_MS }), 0, 'still long enough');
   assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 0 }), 0, 'never scrolled');
+  // Owner, 2026-12-17: taps on a menu closed it without applying. The click
+  // after a release must land before a background render.
+  assert.equal(quietIn({ now: 10_000, touching: false, pressing: true, scrolledAt: 0 }), QUIET_MS, 'a mouse button held');
+  assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 0, releasedAt: 9_990 }), QUIET_MS - 10, 'just let go');
+  assert.equal(quietIn({ now: 10_000, touching: false, scrolledAt: 0, releasedAt: 10_000 - QUIET_MS }), 0, 'the click has landed');
 });
 
 test('live updates wait while a field has the focus, at most 5 minutes after the last typing', () => {
@@ -57,4 +62,19 @@ test('data arriving in the background never renders directly (it would undo typi
   const adopt = /adopt\(config\) \{([\s\S]*?)\n {2}\},/.exec(main);
   assert.ok(adopt && !/\brender\(\)/.test(adopt[1]), 'a configuration from another device uses renderSoon()');
   assert.match(main, /function liveRefresh\(\) \{\n {2}const wait = quiet\(\);/, 'live updates use the same rule');
+});
+
+test('data arriving in the background keeps an open menu and an armed second tap (owner: buttons switched back)', () => {
+  const main = readFileSync(new URL('../../app/frontend/js/main.js', import.meta.url), 'utf8');
+  const route = /^function route\(\{ background = false \} = \{\}\) \{\n([\s\S]*?)^\}$/m.exec(main);
+  assert.ok(route, 'route() takes background');
+  const [before, after] = route[1].split('if (background) return;');
+  assert.ok(after !== undefined, 'a background route returns before resetting the menu');
+  assert.ok(!/s\.menu = null|s\.confirm = null/.test(before) && /s\.menu = null/.test(after) && /s\.confirm = null/.test(after));
+  const live = /^function liveRefresh\(\) \{\n([\s\S]*?)^\}$/m.exec(main)[1];
+  assert.match(live, /route\(\{ background: true \}\)/);
+  assert.doesNotMatch(live, /route\(\)/);
+  const adopt = /adopt\(config\) \{([\s\S]*?)\n {2}\},/.exec(main)[1];
+  assert.match(adopt, /route\(\{ background: true \}\)/);
+  assert.doesNotMatch(adopt, /route\(\)/);
 });
