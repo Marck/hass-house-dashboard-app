@@ -45,11 +45,14 @@ export function isField(el) {
  * waits while a field has the focus (`editedAt`: when it got the focus or was
  * last typed in, 0 when no field has it), for at most EDIT_MAX_MS of no typing,
  * so a field left open on a wall tablet cannot stop it showing the house.
+ * A press (`pressing`, finger or mouse button down) counts like a touch, and
+ * the click that follows its release (`releasedAt`) lands before any render,
+ * so a tap never hits a control that is being redrawn.
  */
-export function quietIn({ now, touching, scrolledAt, editedAt = 0 }) {
-  if (touching) return QUIET_MS;
+export function quietIn({ now, touching, pressing = false, scrolledAt, releasedAt = 0, editedAt = 0 }) {
+  if (touching || pressing) return QUIET_MS;
   if (editedAt && now - editedAt < EDIT_MAX_MS) return EDIT_POLL_MS;
-  const left = scrolledAt + QUIET_MS - now;
+  const left = Math.max(scrolledAt, releasedAt) + QUIET_MS - now;
   return left > 0 ? left : 0;
 }
 

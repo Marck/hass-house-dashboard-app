@@ -129,6 +129,10 @@ let pinBlockedUntil = 0;
 let pull = null; // a sheet being pulled down, see pullStart
 let touching = false; // a finger is on the screen: live updates wait (quietIn)
 let scrolledAt = 0; // when anything last scrolled, momentum included
+let pressedAt = 0; // a mouse button went down on the page (a finger: touching); 0 once let go
+// A button let go outside the window sends no mouseup; it stops holding renders back after this.
+const PRESS_MAX_MS = 10_000;
+let releasedAt = 0; // when the last finger or button let go: its click comes next
 let editedAt = 0; // when a field last got the focus or was typed in (quietIn)
 let editedField = null; // the field editedAt belongs to
 let soonTimer = 0;
@@ -264,7 +268,7 @@ function quiet() {
   // newly focused field is noticed here as well.
   if (field && field !== editedField) editedAt = Date.now();
   editedField = field;
-  return quietIn({ now: Date.now(), touching, scrolledAt, editedAt: field ? editedAt : 0 });
+  return quietIn({ now: Date.now(), touching, pressing: Date.now() - pressedAt < PRESS_MAX_MS, scrolledAt, releasedAt, editedAt: field ? editedAt : 0 });
 }
 
 /**
@@ -295,7 +299,12 @@ function measure() {
   }
 }
 
-function route() {
+/**
+ * Derive the screen from the address. background (live data, another
+ * device's configuration) only re-checks what the address points at: an open
+ * menu and an armed second tap stay, or every update would close them.
+ */
+function route({ background = false } = {}) {
   // Room ids are the demo's room_NN or, live, Home Assistant area ids.
   const match = /^#\/(home|energy|network)(?:\/(settings|speakers|[a-z0-9_]{1,60}))?(?:\/(config))?$/.exec(window.location.hash);
   s.view = match ? match[1] : 'home';
@@ -311,6 +320,7 @@ function route() {
   if (s.room) s.floor = d.rooms[s.room].floor;
   if (!d.floors.some((fl) => fl.id === s.floor)) s.floor = d.floors[0].id;
   if (!netViews(cfg).includes(s.netView)) s.netView = 'all';
+  if (background) return;
   s.menu = null;
   s.confirm = null;
 }
@@ -347,7 +357,7 @@ const sync = createConfigSync({
     if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(DEVICE_STEPS);
     applyConfig(d, cfg);
     loadWeek(); // another device may have chosen other calendars
-    route();
+    route({ background: true });
     renderSoon();
   },
 });
@@ -1148,7 +1158,10 @@ root.addEventListener('touchstart', (event) => {
   touching = true;
   if (event.touches.length === 1) pullStart(event.target, event.touches[0].clientY);
 }, { passive: true });
-const untouched = (event) => { touching = event.touches.length > 0; };
+const untouched = (event) => {
+  touching = event.touches.length > 0;
+  releasedAt = Date.now();
+};
 root.addEventListener('touchend', untouched, { passive: true });
 root.addEventListener('touchcancel', untouched, { passive: true });
 // A field that gets the focus or is typed in holds background renders back (quietIn).
@@ -1165,7 +1178,13 @@ root.addEventListener('touchmove', (event) => {
 root.addEventListener('touchend', pullEnd);
 root.addEventListener('touchcancel', pullEnd);
 root.addEventListener('mousedown', (event) => {
+  pressedAt = Date.now();
   if (event.button === 0) pullStart(event.target, event.clientY);
+});
+window.addEventListener('mouseup', () => {
+  if (!pressedAt) return;
+  pressedAt = 0;
+  releasedAt = Date.now();
 });
 window.addEventListener('mousemove', (event) => {
   if (pull && pullMove(event.clientY)) event.preventDefault();
@@ -1265,7 +1284,7 @@ function liveRefresh() {
   applyConfig(d, cfg);
   liveEnergy();
   if (liveState.network) d.network = buildNetworkLive(liveState.network);
-  route();
+  route({ background: true });
   render({ patch: true });
 }
 
