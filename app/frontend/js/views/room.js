@@ -98,17 +98,36 @@ function climateSection(c, id, missing) {
 const lockedTile = ({ t }, ic, nameKey, stateText, cls) => `<div class="tile ${cls} is-locked"><span class="ic-box">${icon(ic)}</span>
   <b>${t(nameKey)}</b><small>${stateText} · ${icon('lock')}<span>${t('entity.readOnly')}</span></small></div>`;
 
+/**
+ * Tiles of one section, with the entities of a device that has more than one
+ * here under that device's name (shorter tile names: the heading says the rest).
+ * tile(id, nameKey) draws one tile; nameKey is null for the entity's own name.
+ */
+function byDevice({ d, t }, ids, tile) {
+  const devOf = (eid) => {
+    const e = d.ha.entities[eid];
+    return e && e.device && d.ha.devices[e.device] ? e.device : null;
+  };
+  const count = {};
+  ids.forEach((eid) => { const dev = devOf(eid); if (dev) count[dev] = (count[dev] || 0) + 1; });
+  const loose = ids.filter((eid) => !(count[devOf(eid)] > 1));
+  const groups = [...new Set(ids.map(devOf).filter((dev) => count[dev] > 1))];
+  return loose.map((eid) => tile(eid, null)).join('') + groups.map((dev) => `<li class="tile-group"><h4>${t(d.ha.devices[dev].nameKey)}</h4></li>${ids.filter((eid) => devOf(eid) === dev)
+    .map((eid) => tile(eid, d.ha.entities[eid].short ? { text: d.ha.entities[eid].short } : null)).join('')}`).join('');
+}
+
 function lightsSection(c, id, sum, missing) {
   const { d, t, tx, f } = c;
   const room = d.rooms[id];
   if (!room.lights.length && !missing.length) return '';
-  const cards = room.lights.map((lid) => {
+  const cards = byDevice(c, room.lights, (lid, short) => {
     const state = lightState(d, lid);
+    const name = short || d.lights[lid].nameKey;
     const quiet = state === 'unavailable' && ignoredOffline(d, lid) ? ' is-quiet' : '';
-    if (readOnlyEntity(d, lid)) return `<li>${lockedTile(c, 'bulb', d.lights[lid].nameKey, t(`light.state.${state}`), `light is-${state}${quiet}`)}</li>`;
+    if (readOnlyEntity(d, lid)) return `<li>${lockedTile(c, 'bulb', name, t(`light.state.${state}`), `light is-${state}${quiet}`)}</li>`;
     return `<li><button type="button" class="tile light is-${state}${quiet}" aria-pressed="${state === 'on'}"${state === 'unavailable' ? ' aria-disabled="true"' : ''} ${act('light', lid)}>
-      <span class="ic-box">${icon('bulb')}</span><b>${t(d.lights[lid].nameKey)}</b><small>${t(`light.state.${state}`)}</small></button></li>`;
-  }).join('');
+      <span class="ic-box">${icon('bulb')}</span><b>${t(name)}</b><small>${t(`light.state.${state}`)}</small></button></li>`;
+  });
   const feeds = [...new Set(room.lights.map((lid) => d.lights[lid].feed).filter((sw) => sw && !d.switches[sw].on))];
   const banner = feeds.map((sw) => `<div class="banner is-warn" role="status"><p>${t('room.switchOff', { name: tx(d.switches[sw].nameKey) })}</p>
     ${readOnlyEntity(d, sw) ? '' : `<button type="button" class="btn btn-gold" ${act('power-on', sw)}><span>${t('room.powerOn')}</span></button>`}</div>`).join('');
@@ -132,12 +151,13 @@ function powerSection(c, id, missing) {
   const { d, t } = c;
   const room = d.rooms[id];
   if (!room.switches.length && !missing.length) return '';
-  const cards = room.switches.map((sw) => {
+  const cards = byDevice(c, room.switches, (sw, short) => {
     const item = d.switches[sw];
-    if (readOnlyEntity(d, sw)) return `<li>${lockedTile(c, 'power', item.nameKey, `${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}`, `light${item.on ? ' is-on' : ' is-off'}`)}</li>`;
+    const name = short || item.nameKey;
+    if (readOnlyEntity(d, sw)) return `<li>${lockedTile(c, 'power', name, `${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}`, `light${item.on ? ' is-on' : ' is-off'}`)}</li>`;
     return `<li><button type="button" class="tile light${item.on ? ' is-on' : ' is-off'}" role="switch" aria-checked="${item.on}" ${act('switch', sw)}>
-      <span class="ic-box">${icon('power')}</span><b>${t(item.nameKey)}</b><small>${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}</small></button></li>`;
-  }).join('');
+      <span class="ic-box">${icon('power')}</span><b>${t(name)}</b><small>${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}</small></button></li>`;
+  });
   return `<section>${eyebrow(t('room.power'), t('room.powerSub'))}<ul class="light-grid">${cards}${missing.map((eid) => `<li>${missingTile(c, eid, 'light')}</li>`).join('')}</ul></section>`;
 }
 

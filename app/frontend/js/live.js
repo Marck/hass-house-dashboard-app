@@ -56,7 +56,17 @@ export function kindOf(id, attrs) {
   return null;
 }
 
-const nameOf = (entity, state) => entity.name || (state && state.a && state.a.friendly_name) || entity.id;
+// The name Home Assistant shows (friendly_name: device and entity name together); the registry's own
+// name is often only the part after the device's name ("Indicator 1").
+const nameOf = (entity, state) => (state && state.a && state.a.friendly_name) || entity.name || entity.id;
+
+/** The name without its device's name in front, for a tile under that device's heading; null when it has none. */
+export function shortName(full, device) {
+  if (!device || !full.toLowerCase().startsWith(device.toLowerCase())) return null;
+  if (!/[\s\-–:·|/]/.test(full.charAt(device.length))) return null; // the whole word: "Desk clocks" is another name
+  const rest = full.slice(device.length).replace(/^[\s\-–:·|/]+/, '');
+  return rest && rest !== full ? rest : null;
+}
 const usable = (st) => Boolean(st) && !OFF.includes(st.s);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
@@ -87,6 +97,9 @@ export function buildLive(d, registry, states) {
   d.climate = {};
   d.speakers = {};
   d.tempGroups = [];
+  Object.entries(registry.deviceNames || {}).forEach(([id, name]) => {
+    d.ha.devices[id] = { name: String(name), nameKey: lit(name) };
+  });
   registry.areas.forEach((a) => {
     d.ha.areas[a.id] = { nameKey: lit(a.name) };
     d.roomDefs[a.id] = { nameKey: lit(a.name), icon: roomIcon(a.name), size: [3, 3], areas: [a.id] };
@@ -105,7 +118,10 @@ export function buildLive(d, registry, states) {
     if (!kind || e.hidden || e.category) return;
     // Occupancy and presence stay on for minutes after the movement (a motion sensor's own hold).
     const held = kind === 'motion' && st.a.device_class !== 'motion';
-    d.ha.entities[e.id] = { kind, area: e.area, name: nameOf(e, st), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
+    const name = nameOf(e, st);
+    const device = e.device && d.ha.devices[e.device] ? e.device : null;
+    const short = device ? shortName(name, d.ha.devices[device].name) : null;
+    d.ha.entities[e.id] = { kind, area: e.area, name, ...(device ? { device } : {}), ...(short ? { short } : {}), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
   });
   // Not live yet: no camera event or weather in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.

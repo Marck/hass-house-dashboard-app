@@ -145,12 +145,17 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
   // A permanent speaker group is its own media player; Home Assistant's cast
   // integration says so only through the device's model (2026.11.1).
   const groups = new Set(devices.filter((d) => d.model === 'Google Cast Group').map((d) => d.id));
+  // A room groups a device's entities under its name (the user's name first).
+  const named = new Map(devices.map((d) => [d.id, d.name_by_user || d.name || null]).filter(([, name]) => name));
+  const shown = entities.filter((e) => !e.disabled_by && streamed(e.entity_id));
+  const deviceNames = {};
+  shown.forEach((e) => { if (named.has(e.device_id)) deviceNames[e.device_id] = named.get(e.device_id); });
   return {
     floors: floors.map((f) => ({ id: f.floor_id, name: f.name, level: f.level ?? null })),
     areas: areas.map((a) => ({ id: a.area_id, name: a.name, floor: a.floor_id || null })),
     devices: devices.length,
-    entities: entities
-      .filter((e) => !e.disabled_by && streamed(e.entity_id))
+    deviceNames,
+    entities: shown
       .map((e) => ({
         id: e.entity_id,
         domain: e.entity_id.split('.')[0],
@@ -160,6 +165,7 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
         // config or diagnostic: an integration's settings, not something to show
         category: e.entity_category === 'config' || e.entity_category === 'diagnostic' ? e.entity_category : null,
         ...(e.entity_id.startsWith('media_player.') && groups.has(e.device_id) ? { group: true } : {}),
+        ...(named.has(e.device_id) ? { device: e.device_id } : {}),
       })),
   };
 }
