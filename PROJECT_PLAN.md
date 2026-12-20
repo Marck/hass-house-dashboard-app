@@ -805,7 +805,7 @@ The preview runs release v0.15.0 (2026-12-20). Work merged after that is not in 
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
 | 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
-| 10. Commands | No: design approved 2026-12-17 (`docs/phase-2-architecture.md`, step 10), implementation next; commands stay off until the gate in that design | | | |
+| 10. Commands | Built with commands off (B1 to B5, 2026-12-20): the command module, the lock and household PIN, and the live controls sending to it; commands stay off until the gate in that design | Yes, against a fake Home Assistant, including a browser check of a lamp, the confirmed all lights off and its cancel | No: commands are off in the preview | No |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |

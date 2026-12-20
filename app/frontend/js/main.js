@@ -18,6 +18,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, removeStates, sunFrom, ageMotion } from './live.js';
+import { toCommand, answerOf } from './command.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS } from './views/tablet.js';
@@ -1123,18 +1124,20 @@ root.addEventListener('click', (event) => {
   const name = el.getAttribute('data-action');
   const fn = actions[name];
   if (!fn) return;
+  const armed = cmdConfirm; // any tap uses up an asked confirmation; only the same tap sends it
+  cmdConfirm = null;
   if (isBlocked(s.lock, s.locked, name)) {
     lockedHint();
-    return;
-  }
-  if (readOnly(name)) {
-    toast('toast.readOnly');
-    render();
     return;
   }
   // A read-only entity is never switched, whatever asked for it (room settings).
   if (['light', 'control'].includes(actionKind(name)) && readOnlyEntity(d, el.getAttribute('data-arg') || '')) {
     toast('toast.readOnlyEntity');
+    render();
+    return;
+  }
+  if (liveControl(name)) {
+    sendCommand(name, el.getAttribute('data-arg') || '', el.getAttribute('data-val') || '', armed);
     render();
     return;
   }
@@ -1160,9 +1163,10 @@ root.addEventListener('input', (event) => {
     lockedHint();
     return;
   }
-  if (kind && readOnly(kind)) {
+  // Live: the slider moves while it is dragged, the command goes when it is let go (change).
+  if (kind && liveControl(kind) && !toCommand(kind, el.getAttribute('data-arg') || '', el.value, d)) {
     render();
-    toast('toast.readOnly');
+    toast('toast.cmdNotYet');
     return;
   }
   if (kind === 'volume') {
@@ -1188,6 +1192,10 @@ root.addEventListener('change', (event) => {
   if (kind && isBlocked(s.lock, s.locked, kind)) {
     render();
     return;
+  }
+  if (kind && liveControl(kind) && toCommand(kind, el.getAttribute('data-arg') || '', el.value, d)) {
+    cmdConfirm = null;
+    sendCommand(kind, el.getAttribute('data-arg') || '', el.value, null);
   }
   if (kind === 'climate-target') render();
   if (kind === 'config-import') importConfig(el.files && el.files[0]);
@@ -1404,7 +1412,32 @@ root.addEventListener('click', (event) => {
 // data never appears as if it were the house, and a saved configuration is
 // read against the real areas.
 const liveState = { on: false, ready: false, registry: null, source: null, timer: 0, retry: 0, states: {}, energy: null, network: null };
-const readOnly = (name) => liveState.on && ['light', 'control'].includes(actionKind(name));
+const liveControl = (name) => liveState.on && ['light', 'control'].includes(actionKind(name));
+
+// Step 10: a live control asks the backend (POST /api/command), which checks
+// everything again and refuses while commands are off. Nothing is switched here:
+// the new state comes back through the stream.
+let cmdConfirm = null; // { key, id, until }: the confirmation the backend asked for
+
+function sendCommand(name, arg, val, armed) {
+  const cmd = toCommand(name, arg, val, d);
+  if (!cmd) {
+    toast('toast.cmdNotYet');
+    return;
+  }
+  const key = JSON.stringify(cmd);
+  const confirm = armed && armed.key === key && armed.until > Date.now() ? armed.id : null;
+  api('POST', '/api/command', confirm ? { ...cmd, confirm } : cmd).then(({ status, body }) => {
+    const a = answerOf(status, body);
+    if (a.confirm) cmdConfirm = { key, id: a.confirm, until: Date.now() + a.expires * 1000 };
+    if (a.toast || a.locked) applyStates(d, liveState.states); // undo a slider moved for nothing
+    if (a.locked) {
+      loadTablet();
+      lockedHint();
+    } else if (a.toast) toast(a.toast);
+    renderSoon();
+  });
+}
 
 function liveMessage(key) {
   root.innerHTML = `<main class="boot-msg"><p>${i18n.t(key)}</p></main>`;
