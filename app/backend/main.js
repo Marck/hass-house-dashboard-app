@@ -71,7 +71,7 @@ try {
   process.exit(1);
 }
 
-const server = createServer(createHandler({ ...config, auth, ha, energy, avatars, cameras, calendars, configStore, commands }));
+const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, avatars, cameras, calendars, configStore, commands }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {
