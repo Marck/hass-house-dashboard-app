@@ -3,6 +3,8 @@ import globals from 'globals';
 import compat from 'eslint-plugin-compat';
 
 const unused = ['error', { args: 'after-used', caughtErrors: 'none' }];
+// No code from strings, anywhere (security review): eval, string timers, Function, javascript: URLs.
+const NO_EVAL = { 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error', 'no-script-url': 'error' };
 
 export default [
   { ignores: ['node_modules/**', 'coverage/**', 'dist/**'] },
@@ -19,6 +21,7 @@ export default [
       eqeqeq: 'error',
       'no-var': 'error',
       'prefer-const': 'error',
+      ...NO_EVAL,
     },
   },
   {
@@ -30,6 +33,11 @@ export default [
   {
     files: ['tests/**/*.js', 'scripts/**/*.mjs', 'eslint.config.js', 'app/backend/**/*.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: globals.node },
-    rules: { 'no-unused-vars': unused, eqeqeq: 'error', 'prefer-const': 'error' },
+    rules: { 'no-unused-vars': unused, eqeqeq: 'error', 'prefer-const': 'error', ...NO_EVAL },
+  },
+  {
+    // Tests feed hostile URLs (javascript: among them) to prove they are refused.
+    files: ['tests/**/*.js'],
+    rules: { 'no-script-url': 'off' },
   },
 ];
