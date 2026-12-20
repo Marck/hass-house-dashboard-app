@@ -21,6 +21,8 @@ const MAX_PAIRING = 50;
 const MAX_MISSES = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const IDENTITY_CHECK_MS = 15 * 60 * 1000;
+// oauth4webapi sets no timeout of its own: a provider that never answers would hold a sign-in or the identity check.
+const PROVIDER_TIMEOUT_MS = 10_000;
 const hash = (id) => createHash('sha256').update(id).digest('base64url');
 
 /** Read the OIDC settings. Throws on anything missing or unsafe. */
@@ -112,11 +114,13 @@ const html = { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Pol
  * createDevices(), `sessions` from createSessions(). `insecure` allows plain http to the identity provider and
  * drops the Secure cookie flag; tests only.
  */
-export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices, sessions, accessGroup = null, insecure = false, now = Date.now, log = console }) {
+export function createAuth({
+  issuer, publicUrl, clientId, clientSecret, devices, sessions, accessGroup = null, insecure = false, timeoutMs = PROVIDER_TIMEOUT_MS, now = Date.now, log = console,
+}) {
   const client = { client_id: clientId };
   const clientAuth = oauth.ClientSecretBasic(clientSecret);
   const redirectUri = new URL('/auth/callback', publicUrl).href;
-  const options = insecure ? { [oauth.allowInsecureRequests]: true } : {};
+  const options = { signal: () => AbortSignal.timeout(timeoutMs), ...(insecure ? { [oauth.allowInsecureRequests]: true } : {}) };
   const secure = !insecure;
   const name = (base) => (secure ? `__Host-${base}` : base);
   const SESSION = name('hhd_session');

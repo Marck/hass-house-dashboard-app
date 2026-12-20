@@ -19,6 +19,8 @@ const idp = {
   codes: new Map(), nonceOverride: null, tokenCalls: 0, accessToken: randomBytes(16).toString('hex'),
   // Refresh tokens and the access tokens they gave, the person's groups, and switches for the identity check.
   refresh: new Map(), access: new Map(), groups: ['dashboard-users'], down: false, noRefresh: false,
+  // The token endpoint answers this late (ms): a provider that hangs.
+  stallMs: 0,
 };
 let idpServer;
 let issuer;
@@ -43,7 +45,9 @@ function idpHandler(req, res) {
   if (url.pathname === '/o/token' && req.method === 'POST') {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
-    req.on('end', () => {
+    req.on('end', async () => {
+      if (idp.stallMs) await new Promise((r) => setTimeout(r, idp.stallMs));
+      if (res.destroyed) return;
       idp.tokenCalls += 1;
       const form = new URLSearchParams(body);
       // RFC 6749 2.3.1: id and secret are form-encoded before Basic encoding.
@@ -485,6 +489,39 @@ test('identity check: kept while in the group; ended when removed, refused or wi
     assert.ok(lines.some((l) => l.includes('offline_access')));
     assert.ok(!lines.join('\n').includes('user-1'), 'counts only on the log');
   } finally {
+    srv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a provider that hangs does not stall the identity check: it counts as not reachable and the next check runs', { timeout: 20_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hhd-stall-'));
+  const auth3 = createAuth({
+    devices: createDevices({ store: jsonFile(join(dir, 'devices.json')) }),
+    issuer, publicUrl: new URL('http://dashboard.test'), clientId: 'dashboard', clientSecret: SECRET, accessGroup: 'dashboard-users',
+    sessions: createSessions({ store: jsonFile(join(dir, 'sessions.json')) }),
+    insecure: true, timeoutMs: 300, log: { warn() {}, info() {} },
+  });
+  const srv = createServer(createHandler({ mode: 'demo', root: site, auth: auth3 }));
+  await new Promise((done) => srv.listen(0, '127.0.0.1', done));
+  try {
+    const res = await new Promise((done) => request({ host: '127.0.0.1', port: srv.address().port, path: '/auth/login' }, done).end());
+    res.resume();
+    const q = new URL(res.headers.location).searchParams;
+    const code = `code-${Math.random()}`;
+    idp.codes.set(code, { challenge: q.get('code_challenge'), nonce: q.get('nonce'), scope: q.get('scope') });
+    const login = valueOf(cookieOf(res, 'hhd_login'));
+    const back = await new Promise((done) => request({ host: '127.0.0.1', port: srv.address().port, path: `/auth/callback?code=${code}&state=${q.get('state')}`, headers: { cookie: login } }, done).end());
+    back.resume();
+    assert.equal(back.statusCode, 303);
+    idp.stallMs = 3000;
+    const started = Date.now();
+    assert.deepEqual(await auth3.recheck(), { checked: 1, ended: 0, unreachable: 1 });
+    assert.ok(Date.now() - started < 2000, 'gave up within the timeout');
+    idp.stallMs = 0;
+    assert.deepEqual(await auth3.recheck(), { checked: 1, ended: 0, unreachable: 0 }, 'the next check runs');
+  } finally {
+    idp.stallMs = 0;
     srv.close();
     rmSync(dir, { recursive: true, force: true });
   }
