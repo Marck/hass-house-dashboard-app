@@ -50,3 +50,42 @@ test('at most 20 live streams; the 21st is refused, a closed stream frees its sl
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('with sign-in, one session or tablet holds at most 5 streams and cannot use up the others', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'streams-'));
+  const callers = { a: { kind: 'person', name: 'A', sub: 'a', key: 'ka', signedIn: Date.now() }, t: { kind: 'device', name: 'T', id: 't1' } };
+  const auth = { handle: async () => false, handleApi: async () => false, foreign: () => false, session: (req) => callers[req.headers['x-caller']] || null };
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, log: { info() {}, warn() {}, error() {} } }));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const open = (who) => new Promise((done) => {
+    const req = request({ host: '127.0.0.1', port: server.address().port, path: '/api/ha/stream', headers: { 'x-caller': who } }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return done({ status: res.statusCode, req }); }
+      res.once('data', () => done({ status: 200, req, res }));
+    });
+    req.end();
+  });
+  const opened = [];
+  try {
+    for (let i = 0; i < 5; i += 1) opened.push(await open('a'));
+    assert.ok(opened.every((s) => s.status === 200));
+    const over = await open('a');
+    opened.push(over);
+    assert.equal(over.status, 503, 'the sixth from one session is refused');
+    const other = await open('t');
+    opened.push(other);
+    assert.equal(other.status, 200, 'another caller still gets one');
+    opened[0].req.destroy();
+    let again;
+    for (let i = 0; i < 50; i += 1) {
+      again = await open('a');
+      if (again.status === 200) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    opened.push(again);
+    assert.equal(again.status, 200, 'a closed stream frees its caller\'s slot');
+  } finally {
+    opened.forEach((s) => s.req.destroy());
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
