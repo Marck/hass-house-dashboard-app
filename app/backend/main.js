@@ -6,7 +6,8 @@
 // DASHBOARD_MODE (demo or live; live reads Home Assistant, see ha.js, with
 // HASS_URL and HASS_TOKEN_FILE or HASS_TOKEN),
 // STATIC_DIR (default app/frontend), AUTH_MODE (none or oidc) and, for oidc,
-// OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_IDLE_DAYS, SESSION_MAX_DAYS and
+// OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_IDLE_DAYS, SESSION_MAX_DAYS,
+// OIDC_ACCESS_GROUP (turns on the 15-minute identity check) and
 // DATA_DIR (default /data: the paired devices and the household's configuration),
 // COMMANDS_ENABLED (only "true" turns device commands on; anything else is off).
 // It logs no request data and no token.
@@ -70,6 +71,7 @@ server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {
   console.log(`Dashboard backend listening on port ${config.port}, mode ${config.mode}, sign-in ${auth ? 'oidc' : 'none'}, commands ${commands && commands.on() ? 'on' : 'off'}`);
   if (commands) commands.start();
+  if (auth) auth.start();
   if (ha) ha.start();
   if (energy) energy.start();
 });
@@ -79,6 +81,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     if (energy) energy.stop();
     if (commands) commands.close();
+    if (auth) auth.stop();
     if (ha) ha.stop();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 5_000).unref();

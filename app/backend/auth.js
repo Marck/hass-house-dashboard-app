@@ -2,8 +2,12 @@
 // and a state bound to the browser by a cookie. Devices (a wall tablet): a
 // pairing code that a signed-in person approves. The backend keeps every
 // session; the browser holds only a random id in an HttpOnly cookie. No token
-// from the identity provider is kept, logged or sent to the browser.
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+// from the identity provider is logged or sent to the browser. With an access
+// group set (OIDC_ACCESS_GROUP) the refresh token is kept, sealed with a key
+// derived from the client secret, and every 15 minutes the backend refreshes
+// it and reads the person's groups from userinfo: a person removed from the
+// group, deactivated or revoked is signed out within 15 minutes (step 10).
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomInt } from 'node:crypto';
 import * as oauth from 'oauth4webapi';
 import { NOTICE_CSP, notice } from './notice.js';
 import { SESSION_IDLE_DAYS, SESSION_MAX_DAYS } from './sessions.js';
@@ -16,6 +20,7 @@ const MAX_PAIRING = 50;
 // guess out of reach, and a typo or two costs nothing.
 const MAX_MISSES = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const IDENTITY_CHECK_MS = 15 * 60 * 1000;
 const hash = (id) => createHash('sha256').update(id).digest('base64url');
 
 /** Read the OIDC settings. Throws on anything missing or unsafe. */
@@ -35,7 +40,35 @@ export function authSettings(env) {
   if (!(maxDays >= idleDays && maxDays <= 365)) throw new Error('SESSION_MAX_DAYS must be between SESSION_IDLE_DAYS and 365');
   const dataDir = env.DATA_DIR || '/data';
   const day = 24 * 3600 * 1000;
-  return { mode, issuer, publicUrl, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, idleMs: idleDays * day, maxMs: maxDays * day, dataDir };
+  const accessGroup = env.OIDC_ACCESS_GROUP ? String(env.OIDC_ACCESS_GROUP) : null;
+  if (accessGroup && (accessGroup.length > 256 || [...accessGroup].some((ch) => ch.charCodeAt(0) < 32))) throw new Error('OIDC_ACCESS_GROUP must be a group name');
+  return {
+    mode, issuer, publicUrl, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, idleMs: idleDays * day, maxMs: maxDays * day, dataDir, accessGroup,
+  };
+}
+
+/** Seals and opens a refresh token (AES-256-GCM) with a key derived from the client secret. */
+export function tokenSeal(clientSecret) {
+  const key = Buffer.from(hkdfSync('sha256', String(clientSecret), 'house-dashboard', 'refresh-token-v1', 32));
+  return {
+    seal(text) {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', key, iv);
+      const body = Buffer.concat([cipher.update(String(text), 'utf8'), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
+    },
+    /** The token, or null when it was sealed with another key or changed. */
+    open(sealed) {
+      try {
+        const raw = Buffer.from(String(sealed), 'base64url');
+        const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+        decipher.setAuthTag(raw.subarray(12, 28));
+        return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
+      } catch {
+        return null;
+      }
+    },
+  };
 }
 
 function parseCookies(header = '') {
@@ -79,7 +112,7 @@ const html = { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Pol
  * createDevices(), `sessions` from createSessions(). `insecure` allows plain http to the identity provider and
  * drops the Secure cookie flag; tests only.
  */
-export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices, sessions, insecure = false, now = Date.now, log = console }) {
+export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices, sessions, accessGroup = null, insecure = false, now = Date.now, log = console }) {
   const client = { client_id: clientId };
   const clientAuth = oauth.ClientSecretBasic(clientSecret);
   const redirectUri = new URL('/auth/callback', publicUrl).href;
@@ -93,7 +126,10 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
   const pending = new Map();
   const pairing = new Map(); // hash of the tablet's pairing secret -> { code, expires, approved }
   const misses = new Map(); // person session hash -> { count, until }
+  const sealer = tokenSeal(clientSecret);
   let server = null;
+  let checkTimer = null;
+  let checking = false;
 
   async function discover() {
     if (!server) server = await oauth.processDiscoveryResponse(issuer, await oauth.discoveryRequest(issuer, { ...options, algorithm: 'oidc' }));
@@ -158,7 +194,8 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
     pending.set(state, { nonce, verifier, expires: now() + LOGIN_TTL });
     const url = new URL(as.authorization_endpoint);
     url.search = new URLSearchParams({
-      response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: 'openid profile',
+      // offline_access: a refresh token for the identity check (only kept with an access group).
+      response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: accessGroup ? 'openid profile offline_access' : 'openid profile',
       state, nonce, code_challenge: await oauth.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
     }).toString();
     send(res, 302, { Location: url.href, 'Set-Cookie': cookie(LOGIN, state, LOGIN_TTL / 1000) });
@@ -178,7 +215,12 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
       const result = await oauth.processAuthorizationCodeResponse(as, client, response, { expectedNonce: started.nonce, requireIdToken: true });
       const claims = oauth.getValidatedIdTokenClaims(result);
       const label = String(claims.name || claims.preferred_username || '').slice(0, 80);
-      const { id, session: s } = sessions.add(claims.sub, label);
+      // Without a refresh token the identity check could not run: refused rather than unchecked.
+      if (accessGroup && !result.refresh_token) {
+        log.warn('sign-in: no refresh token; the identity provider must allow offline_access and the refresh_token grant');
+        return fail(res, 503);
+      }
+      const { id, session: s } = sessions.add(claims.sub, label, accessGroup ? sealer.seal(result.refresh_token) : null);
       send(res, 303, { Location: '/', 'Set-Cookie': [cookie(SESSION, id, Math.floor((s.expires - now()) / 1000)), cookie(LOGIN, '', 0)] });
     } catch (error) {
       // The error name only: messages can carry values from the provider.
@@ -187,10 +229,59 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
     }
   }
 
-  function logout(req, res) {
+  /**
+   * The identity check: for every session, refresh its token and read the
+   * person's groups from userinfo. Ended when the provider refuses the refresh
+   * (deactivated, revoked, expired), the group is missing, or the session has
+   * no token it can use. A provider that cannot be reached ends nothing. Counts
+   * only on the log.
+   */
+  async function recheck() {
+    if (!accessGroup || checking) return null;
+    checking = true;
+    const counts = { checked: 0, ended: 0, unreachable: 0 };
+    try {
+      let as;
+      try {
+        as = await discover();
+      } catch {
+        counts.unreachable = sessions.forCheck().length;
+        return counts;
+      }
+      for (const s of sessions.forCheck()) {
+        counts.checked += 1;
+        const token = s.refresh && sealer.open(s.refresh);
+        let keep = false;
+        try {
+          if (token) {
+            const result = await oauth.processRefreshTokenResponse(as, client, await oauth.refreshTokenGrantRequest(as, client, clientAuth, token, options));
+            if (result.refresh_token) sessions.setRefresh(s.key, sealer.seal(result.refresh_token));
+            const info = await oauth.processUserInfoResponse(as, client, s.sub, await oauth.userInfoRequest(as, client, result.access_token, options));
+            keep = Array.isArray(info.groups) && info.groups.includes(accessGroup);
+          }
+        } catch (error) {
+          // Refused by the provider: ended. Anything else (network, a 5xx): checked again next time.
+          if (!(error instanceof oauth.ResponseBodyError) || error.status >= 500) {
+            counts.unreachable += 1;
+            keep = true;
+          }
+        }
+        if (!keep && sessions.end(s.key)) counts.ended += 1;
+      }
+      return counts;
+    } finally {
+      checking = false;
+      if (counts.ended || counts.unreachable) log.warn(`identity check: ${counts.checked} checked, ${counts.ended} ended, ${counts.unreachable} not reachable`);
+    }
+  }
+
+  function logout(req, res, everywhere = false) {
     if (foreign(req)) return send(res, 403, { 'Content-Type': 'text/plain; charset=utf-8' }, 'forbidden\n');
     const cookies = parseCookies(req.headers.cookie);
-    sessions.remove(cookies[SESSION]);
+    const person = everywhere ? sessions.check(cookies[SESSION], false) : null;
+    if (everywhere && !person) return send(res, 401, { 'Content-Type': 'text/plain; charset=utf-8' }, 'sign in\n');
+    if (person) sessions.removeAll(person.session.sub);
+    else sessions.remove(cookies[SESSION]);
     // A device signs out by being removed under Settings, not here: a child
     // pressing "sign out" on the wall tablet should not undo the pairing.
     send(res, 204, { 'Set-Cookie': cookie(SESSION, '', 0) });
@@ -249,6 +340,7 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
     if (route === 'GET /auth/login') return login(req, res).then(() => true);
     if (route === 'GET /auth/callback') return callback(req, res, url).then(() => true);
     if (route === 'POST /auth/logout') return logout(req, res), true;
+    if (route === 'POST /auth/logout-everywhere') return logout(req, res, true), true;
     if (route === 'POST /auth/pair/start') return pairStart(req, res), true;
     if (route === 'GET /auth/pair/poll') return pairPoll(req, res), true;
     if (route === 'GET /auth/signed-out') {
@@ -273,5 +365,17 @@ export function createAuth({ issuer, publicUrl, clientId, clientSecret, devices,
     return json(res, 404, { error: 'not found' }), true;
   }
 
-  return { handle, handleApi, session, foreign, sessionCount: () => sessions.count() };
+  return {
+    handle, handleApi, session, foreign, recheck, sessionCount: () => sessions.count(),
+    /** Starts the identity check every 15 minutes (with an access group). */
+    start() {
+      if (!accessGroup || checkTimer) return;
+      checkTimer = setInterval(() => { recheck().catch((error) => log.warn(`identity check failed (${error.code || error.name})`)); }, IDENTITY_CHECK_MS);
+      if (checkTimer.unref) checkTimer.unref();
+    },
+    stop() {
+      clearInterval(checkTimer);
+      checkTimer = null;
+    },
+  };
 }

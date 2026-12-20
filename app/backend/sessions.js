@@ -2,7 +2,8 @@
 // without use and `maxMs` after sign-in, whichever comes first. Only a hash of
 // the session id is stored. The list lives in a JSON file, replaced atomically,
 // so a restart keeps people signed in. An unreadable file means nobody is
-// signed in.
+// signed in. A session may hold the identity provider's refresh token, sealed
+// by auth.js (never in the view), for the 15-minute identity check.
 import { createHash, randomBytes } from 'node:crypto';
 
 const hash = (id) => createHash('sha256').update(id).digest('base64url');
@@ -29,12 +30,12 @@ export function createSessions({ store, idleMs = SESSION_IDLE_DAYS * DAY, maxMs 
   const view = (s) => ({ sub: s.sub, name: s.name, kind: 'person', signedIn: s.signedIn, expires: s.expires, key: s.idHash });
 
   return {
-    /** A new session. The id is returned once, for the cookie, and never stored. */
-    add(sub, name) {
+    /** A new session. The id is returned once, for the cookie, and never stored. `refresh`: a sealed refresh token. */
+    add(sub, name, refresh = null) {
       live();
       const id = randomBytes(32).toString('base64url');
       const t = now();
-      const session = { idHash: hash(id), sub, name, signedIn: t, lastSeen: t, expires: 0 };
+      const session = { idHash: hash(id), sub, name, signedIn: t, lastSeen: t, expires: 0, ...(refresh ? { refresh } : {}) };
       session.expires = until(session);
       sessions.push(session);
       save();
@@ -66,6 +67,25 @@ export function createSessions({ store, idleMs = SESSION_IDLE_DAYS * DAY, maxMs 
       if (sessions.length === before) return false;
       save();
       return true;
+    },
+    /** Every live session for the identity check: its key, person and sealed refresh token (null without one). */
+    forCheck() {
+      live();
+      return sessions.map((s) => ({ key: s.idHash, sub: s.sub, refresh: typeof s.refresh === 'string' ? s.refresh : null }));
+    },
+    /** Keeps the refresh token a refresh returned (the provider may rotate it). */
+    setRefresh(key, refresh) {
+      const session = sessions.find((s) => s.idHash === key);
+      if (!session || session.refresh === refresh) return;
+      session.refresh = refresh;
+      save();
+    },
+    /** Ends one session by its key (the identity check). */
+    end(key) {
+      const before = sessions.length;
+      sessions = sessions.filter((s) => s.idHash !== key);
+      if (sessions.length !== before) save();
+      return sessions.length !== before;
     },
     /** Ends every session of one person ("sign out everywhere"). Returns how many ended. */
     removeAll(sub) {
