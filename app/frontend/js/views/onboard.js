@@ -1,6 +1,7 @@
 // First-run setup, one step at a time. Every step can be skipped and every
 // choice is also in the settings afterwards.
 import { esc } from '../util.js';
+import { commandsSettings, tabletPanel, tabletSelf } from './tablet.js';
 import { textInput } from './parts.js';
 import { icon } from '../icons.js';
 import { LANGS } from '../i18n/index.js';
@@ -56,21 +57,24 @@ function signedIn({ s, t }) {
 function devicesLive(c) {
   const { s, t } = c;
   if (s.me.kind === 'device') {
-    return `${eyebrow(t('devices.heading'))}${row('link', t('devices.thisOne'), esc(s.me.name), '', '')}`;
+    return `${eyebrow(t('devices.heading'))}${row('link', t('devices.thisOne'), esc(s.me.name), '', '')}${tabletSelf(c)}`;
   }
   const f = s.pairForm || { code: '', name: '' };
   const form = row('link', t('onboard.pair.title'), t('devices.help'),
     `<span class="pair-fields">${textInput(t('devices.code'), 'pair-code', '', f.code).replace('autocapitalize="sentences"', 'autocapitalize="characters" placeholder="ABCD EFGH"')}
       ${textInput(t('devices.name'), 'pair-name', '', f.name).replace('autocomplete="off"', `autocomplete="off" placeholder="${t('devices.namePlaceholder')}"`)}</span>
       <button type="button" class="btn" ${act('device-approve')}><span>${t('devices.approve')}</span></button>`, ' ed-wrap');
+  // Each tablet's lock and rights (step 10), opened one at a time.
+  const panel = (id) => (s.tabletOpen === id ? tabletPanel(c, id) : '');
   const list = (s.devices || []).map((d) => row('link', esc(d.name),
     t('devices.lastUsed', { date: new Date(d.lastSeen).toLocaleDateString() }),
-    `<button type="button" class="btn" ${act('device-revoke', d.id)}><span>${t('devices.remove')}</span></button>`, ''));
+    `<span class="btn-row">${s.tablet && s.tablet.tablets && s.tablet.tablets[d.id] ? `<button type="button" class="btn${s.tabletOpen === d.id ? ' is-on' : ''}" aria-pressed="${s.tabletOpen === d.id}" ${act('tablet-open', d.id)}><span>${t('tablet.settings')}</span></button>` : ''}
+      <button type="button" class="btn" ${act('device-revoke', d.id)}><span>${t('devices.remove')}</span></button></span>`, ' ed-wrap') + panel(d.id));
   const none = s.devices && !s.devices.length ? `<p class="muted ed-gap">${t('devices.none')}</p>` : '';
   const arming = s.confirm === 'devices-all';
   const all = s.devices && s.devices.length ? `<div class="btn-row"><button type="button" class="btn btn-danger${arming ? ' is-armed' : ''}" ${act('devices-revoke-all')}><span>${t(arming ? 'devices.removeAllConfirm' : 'devices.removeAll')}</span></button></div>
     <p class="muted ed-gap">${t('devices.removeAllHelp')}</p>` : '';
-  return `${eyebrow(t('devices.heading'))}${form}${list.join('')}${none}${all}`;
+  return `${eyebrow(t('devices.heading'))}${form}${list.join('')}${none}${all}${commandsSettings(c)}`;
 }
 
 function signin(c) {

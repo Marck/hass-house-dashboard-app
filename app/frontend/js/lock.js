@@ -22,7 +22,8 @@ const KINDS = {
   light: ['light', 'lights-all', 'power-on'],
   control: ['climate', 'ac-mode', 'ac-fan', 'ac-preset', 'switch', 'zone', 'music', 'scene', 'climate-target', 'volume', 'music-group', 'music-pick', 'music-pick-room', 'music-group-start', 'music-dissolve'],
   // The way out of the lock.
-  unlock: ['unlock', 'pin-digit', 'pin-back', 'pin-cancel'],
+  // The household PIN (step 10) is a way in as well; closing the household view only ever gives less.
+  unlock: ['unlock', 'pin-digit', 'pin-back', 'pin-cancel', 'household-pin', 'household-close', 'pin6-digit', 'pin6-back', 'pin6-cancel'],
 };
 
 export function kindOf(name) {

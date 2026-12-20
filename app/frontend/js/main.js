@@ -20,6 +20,7 @@ import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, removeStates, sunFrom, ageMotion } from './live.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
+import { PIN6, TABLET_RIGHTS } from './views/tablet.js';
 import { morphChildren } from './morph.js';
 import { isField, pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
 
@@ -107,6 +108,9 @@ const s = {
   devices: null, // paired devices, for a signed-in person
   ha: null, // the backend's Home Assistant connection, in live mode only
   pairForm: { code: '', name: '' },
+  tablet: null, // GET /api/tablet: a tablet its own lock, a person every tablet's settings (step 10)
+  pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry }
+  tabletOpen: null, // the tablet whose lock and rights a person has open in the settings
 };
 s.locked = s.lock.enabled;
 const d = createFixture();
@@ -373,6 +377,7 @@ const go = (hash) => {
 /** Lock the device and go back to the home screen, with sheets and edit modes closed. */
 function lockNow() {
   window.clearTimeout(idleTimer);
+  if (paired()) api('POST', '/api/lock', { action: 'lock' }).then(loadTablet);
   s.locked = true;
   s.edit = false;
   s.planEdit = false;
@@ -388,6 +393,97 @@ function lockNow() {
 function resetIdle() {
   window.clearTimeout(idleTimer);
   if (s.lock.enabled && !s.locked) idleTimer = window.setTimeout(lockNow, s.lock.idle * 60000);
+}
+
+const paired = () => Boolean(s.me && s.me.kind === 'device');
+const privateWaits = () => paired() && !(s.tablet && s.tablet.level === 'household');
+
+/** One JSON request to the backend: { status, body }; status 0 when it could not be reached. */
+function api(method, path, body) {
+  const init = { method, credentials: 'same-origin', cache: 'no-store' };
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+  return window.fetch(path, init)
+    .then((res) => res.json().catch(() => null).then((json) => ({ status: res.status, body: json })))
+    .catch(() => ({ status: 0, body: null }));
+}
+
+/** Calendar events and the network are loaded when the household window opens and dropped when it closes. */
+function privateChanged(open) {
+  if (!liveState.on) return;
+  if (open) {
+    loadCalendars();
+    loadWeek();
+    loadNetwork();
+    return;
+  }
+  d.week = null;
+  d.calendars = [];
+  liveState.network = null;
+  d.network = buildNetworkLive(null);
+}
+
+/** The lock as the backend keeps it (step 10). A backend without commands answers 404: nothing changes. */
+function loadTablet() {
+  return api('GET', '/api/tablet').then(({ status, body }) => {
+    if (status !== 200 || !body) return;
+    const was = s.tablet && s.tablet.level;
+    s.tablet = body;
+    if (paired() && (was === 'household') !== (body.level === 'household')) privateChanged(body.level === 'household');
+    renderSoon();
+  });
+}
+
+/** A person's change to a tablet or to commands; the answer as a toast, then the settings again. */
+function tabletSave(method, path, body) {
+  return api(method, path, body).then(({ status, body: answer }) => {
+    const error = String((answer && answer.error) || '');
+    if (status === 200) toast('tablet.saved');
+    else if (/same/.test(error)) toast('tablet.samePin');
+    else if (/recent sign-in/.test(error)) toast('tablet.recent');
+    else toast('household.failed');
+    return loadTablet();
+  });
+}
+
+/** Six digits typed: the household or unlock PIN goes to the backend; a person's new PIN is saved. */
+function submitPin6() {
+  const p = s.pin6;
+  const pin = p.entry;
+  p.entry = '';
+  if (p.mode === 'set') {
+    s.pin6 = null;
+    tabletSave('PUT', '/api/tablet/pin', { device: p.device, which: p.which, pin });
+    return;
+  }
+  api('POST', '/api/lock', { action: p.mode === 'household' ? 'household' : 'unlock', pin }).then(({ status, body }) => {
+    const error = String((body && body.error) || '');
+    if (status === 200) {
+      s.pin6 = null;
+      if (p.mode === 'unlock' && s.locked) unlock();
+      loadTablet();
+      render();
+      return;
+    }
+    if (/PIN off/.test(error)) s.pin6 = null;
+    if (status === 429) toast('household.wait');
+    else if (/PIN off/.test(error)) toast('household.off');
+    else if (status === 403) toast('household.wrong');
+    else toast('household.failed');
+    render();
+  });
+}
+
+// The backend ends an unlocked window after the idle time without use; touches say it is in use.
+let activeAt = 0;
+function activePing() {
+  if (!paired() || !s.tablet || s.tablet.level === 'locked' || Date.now() - activeAt < 60_000) return;
+  activeAt = Date.now();
+  api('POST', '/api/lock', { action: 'active' }).then(({ status, body }) => {
+    if (status === 200 && body && body.level && body.level !== s.tablet.level) loadTablet();
+  });
 }
 
 function unlock() {
@@ -416,6 +512,8 @@ function startHold(button) {
   holdTimer = window.setTimeout(() => {
     endHold();
     unlock();
+    // A paired tablet unlocks on the backend too (the everyday commands it was given, when commands are on).
+    if (paired()) api('POST', '/api/lock', { action: 'unlock', method: 'hold' }).then(loadTablet);
   }, HOLD_MS);
 }
 
@@ -673,6 +771,12 @@ const actions = {
     if (on && !confirmed(`ro:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'readOnly', !on)) commit();
   },
+  // Enabling a switch for commands needs a second tap; disabling is one.
+  'entity-commands'(entityId) {
+    const on = entityOption(cfg, entityId, 'commands');
+    if (!on && !confirmed(`cmd:${entityId}`)) return;
+    if (edit.setEntityOption(cfg, entityId, 'commands', !on)) commit();
+  },
   'cal-week'(dir) {
     s.calWeek = dir === 'today' ? 0 : Math.max(-1, Math.min(4, (s.calWeek || 0) + (dir === 'next' ? 1 : -1)));
     loadWeek();
@@ -697,6 +801,11 @@ const actions = {
   // ----- Child lock (this device only) -----
   unlock() {
     if (!s.locked) return false;
+    // A paired tablet set to unlock with its PIN: the backend's 6-digit unlock PIN.
+    if (paired() && s.tablet && s.tablet.method === 'pin' && s.tablet.pins && s.tablet.pins.unlock) {
+      s.pin6 = { mode: 'unlock', entry: '' };
+      return true;
+    }
     if (unlockMethod(s.lock) !== 'pin') {
       lockedHint();
       return false;
@@ -736,6 +845,72 @@ const actions = {
   'pin-cancel'() {
     s.pinPad = false;
     s.pinEntry = '';
+  },
+
+  // ----- Step 10: the household PIN on a tablet, a tablet's lock and rights, commands -----
+  'household-pin'() {
+    s.pin6 = { mode: 'household', entry: '' };
+  },
+  'household-close'() {
+    api('POST', '/api/lock', { action: 'lock' }).then(loadTablet);
+    return false;
+  },
+  'pin6-digit'(digit) {
+    if (!s.pin6 || !/^\d$/.test(digit) || s.pin6.entry.length >= PIN6) return false;
+    s.pin6.entry += digit;
+    if (s.pin6.entry.length === PIN6) submitPin6();
+    return true;
+  },
+  'pin6-back'() {
+    if (s.pin6) s.pin6.entry = s.pin6.entry.slice(0, -1);
+  },
+  'pin6-cancel'() {
+    s.pin6 = null;
+  },
+  'tablet-open'(id) {
+    s.tabletOpen = s.tabletOpen === id ? null : id;
+    loadTablet();
+  },
+  'tablet-right'(id, key) {
+    const tab = s.tablet && s.tablet.tablets && s.tablet.tablets[id];
+    if (!tab || !TABLET_RIGHTS.includes(key)) return false;
+    tabletSave('PUT', '/api/tablet/rights', { device: id, rights: { ...tab.rights, [key]: !tab.rights[key] } });
+    return false;
+  },
+  'tablet-method'(id, method) {
+    tabletSave('PUT', '/api/tablet/lock', { device: id, lock: { method } });
+    return false;
+  },
+  'tablet-idle'(id, minutes) {
+    tabletSave('PUT', '/api/tablet/lock', { device: id, lock: { idle: Number(minutes) } });
+    return false;
+  },
+  'tablet-pin'(id, which) {
+    s.pin6 = { mode: 'set', device: id, which, entry: '' };
+  },
+  'tablet-pin-remove'(id, which) {
+    tabletSave('PUT', '/api/tablet/pin', { device: id, which, pin: null });
+    return false;
+  },
+  'tablet-lock'(id) {
+    tabletSave('POST', '/api/lock', { action: 'lock', device: id });
+    return false;
+  },
+  'commands-stop'() {
+    tabletSave('POST', '/api/commands/stop', {});
+    return false;
+  },
+  'commands-resume'() {
+    tabletSave('POST', '/api/commands/resume', {});
+    return false;
+  },
+  'sign-out-everywhere'() {
+    api('POST', '/auth/logout-everywhere').then(() => window.location.assign('/auth/signed-out'));
+    return false;
+  },
+  'sign-in-again'() {
+    window.location.assign('/auth/login');
+    return false;
   },
   'lock-toggle'() {
     s.lock.enabled = !s.lock.enabled;
@@ -1020,6 +1195,7 @@ root.addEventListener('change', (event) => {
 
 // Hold to unlock, by touch, mouse or keyboard. Letting go early cancels it.
 const holdButton = (event) => (event.target.closest ? event.target.closest('[data-hold="unlock"]') : null);
+root.addEventListener('pointerdown', activePing, { passive: true });
 root.addEventListener('pointerdown', (event) => {
   const button = holdButton(event);
   if (button) startHold(button);
@@ -1229,6 +1405,7 @@ function loadEnergy() {
 
 /** The calendars Home Assistant has, for the settings (live only; the demo has its own). */
 function loadCalendars() {
+  if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
   window.fetch('/api/ha/calendars', { credentials: 'same-origin', cache: 'no-store' })
     .then((res) => (res.ok ? res.json() : null))
     .then((body) => {
@@ -1248,6 +1425,7 @@ function loadWeek() {
     d.week = demoWeek(weekStart(new Date(), s.calWeek || 0));
     return;
   }
+  if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
   const week = ymd(weekStart(new Date(), s.calWeek || 0));
   const ids = ((cfg.calendar && cfg.calendar.ids) || []).map((id) => `&id=${encodeURIComponent(id)}`).join('');
   window.fetch(`/api/ha/calendar?week=${week}${ids}`, { credentials: 'same-origin', cache: 'no-store' })
@@ -1262,6 +1440,7 @@ function loadWeek() {
 
 /** The network map (network-live.js), every minute: devices come and go slowly. */
 function loadNetwork() {
+  if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
   window.fetch('/api/ha/network', { credentials: 'same-origin', cache: 'no-store' })
     .then((res) => (res.ok ? res.json() : null))
     .then((net) => {
@@ -1344,6 +1523,8 @@ function liveConnect(start) {
 
   source.addEventListener('states', (event) => {
     latest = JSON.parse(event.data);
+    // Every state again: a tablet's household window may have opened or closed (step 10).
+    if (paired()) loadTablet();
     s.sun = sunFrom(latest['sun.sun']);
     settle();
   });
@@ -1465,6 +1646,7 @@ function loadMe() {
       if (!me || !me.signedIn) return;
       s.me = { signedIn: true, kind: me.kind === 'device' ? 'device' : 'person', name: String(me.name || '') };
       renderSoon();
+      loadTablet();
       if (s.me.kind === 'person') loadDevices();
       syncConfig();
       setInterval(syncConfig, 60_000);

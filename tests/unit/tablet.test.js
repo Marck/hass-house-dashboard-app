@@ -1,0 +1,142 @@
+// Step 10 in the interface: what a paired tablet shows before and after its
+// household PIN, and what a person sees for each tablet. The backend decides
+// (tests/backend); these check that the screens follow its answer.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup } from './helpers.js';
+import { appView } from '../../app/frontend/js/views/app.js';
+import { kindOf, isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
+import { TABLET_RIGHTS } from '../../app/frontend/js/views/tablet.js';
+
+const PAIRED = { signedIn: true, kind: 'device', name: 'Hall' };
+const PERSON = { signedIn: true, kind: 'person', name: 'A' };
+const pins = (unlock, household) => ({ unlock, household });
+const self = (level, household = true) => ({ commands: 'off', level, method: 'hold', idle: 2, rights: { lights: true, music: true }, pins: pins(false, household), pinsOff: false, wait: 0 });
+
+/** A live home screen with people and a chosen calendar, as a paired tablet or a person sees it. */
+function live(me, tablet, state = {}) {
+  const ctx = setup({ state: { me, tablet, calWeek: 0, ...state }, tweak: (cfg, d) => { cfg.calendar = { ...(cfg.calendar || {}), ids: ['calendar.family'] }; d.live = true; } });
+  ctx.d.live = true;
+  ctx.d.week = { week: 'x', events: [], unavailable: [] };
+  return ctx;
+}
+
+test('a paired tablet without its household window shows no people, calendar or network', () => {
+  for (const tablet of [null, self('locked'), self('unlocked')]) {
+    const { c, d } = live(PAIRED, tablet);
+    const html = appView(c);
+    assert.ok(!html.includes('class="people"'), 'no people list');
+    assert.ok(html.includes('household-gate') && html.includes('id="card-week"'), 'the calendar card waits for the PIN');
+    assert.ok(!html.includes('class="cal-week'), 'no week');
+    d.people.forEach((p) => assert.ok(!html.includes(c.t(p.nameKey)), 'no person name'));
+    c.s.view = 'network';
+    const net = appView(c);
+    assert.ok(net.includes('household-gate'), 'the network waits for the PIN');
+    assert.ok(!net.includes('net-rows'), 'no network devices');
+  }
+});
+
+test('with its household window open, a tablet shows them, and a way to close it', () => {
+  const { c } = live(PAIRED, self('household'));
+  const html = appView(c);
+  assert.ok(html.includes('class="people"'));
+  assert.ok(!html.includes('household-gate'));
+  assert.ok(html.includes('data-action="household-close"'));
+});
+
+test('a person and the demo never see the household gate', () => {
+  const person = live(PERSON, { commands: 'off', recent: false, tablets: {} });
+  assert.ok(!appView(person.c).includes('household-gate'));
+  const demo = setup({ state: { me: PAIRED, tablet: self('locked') } });
+  assert.ok(!appView(demo.c).includes('household-gate'), 'demo data is not private');
+});
+
+test('the gate offers the PIN only when the tablet has one', () => {
+  const withPin = appView(live(PAIRED, self('locked', true)).c);
+  assert.ok(withPin.includes('data-action="household-pin"'));
+  const without = appView(live(PAIRED, self('locked', false)).c);
+  assert.ok(!without.includes('data-action="household-pin"'));
+  assert.ok(without.includes(live(PAIRED, null).c.t('household.noPin')));
+});
+
+test('the household PIN is a way in, so a locked tablet allows it; closing only gives less', () => {
+  const lock = { ...defaultLock(), enabled: true, scope: 'all' };
+  ['household-pin', 'household-close', 'pin6-digit', 'pin6-back', 'pin6-cancel'].forEach((name) => {
+    assert.equal(kindOf(name), 'unlock', name);
+    assert.equal(isBlocked(lock, true, name), false, name);
+  });
+  // Every tablet setting stays a setting: locked away on a locked device.
+  ['tablet-right', 'tablet-pin', 'tablet-pin-remove', 'tablet-method', 'tablet-idle', 'tablet-lock', 'tablet-open', 'commands-stop', 'commands-resume', 'sign-out-everywhere'].forEach((name) => {
+    assert.equal(kindOf(name), 'settings', name);
+    assert.equal(isBlocked(lock, true, name), true, name);
+  });
+});
+
+test('the 6-digit pad shows six dots and no digits typed', () => {
+  const { c } = live(PAIRED, self('locked'), { pin6: { mode: 'household', entry: '123' } });
+  const html = appView(c);
+  assert.equal((html.match(/<i class="is-on"><\/i>/g) || []).length, 3);
+  assert.equal((html.match(/<p class="pin-dots"[^>]*>(<i[^>]*><\/i>){6}<\/p>/g) || []).length, 1, 'six dots');
+  assert.ok(!html.includes('123'), 'what was typed never shows');
+});
+
+/** A person in the settings with one paired tablet, its panel open. */
+function personSettings(tab, recent = true, commands = 'off') {
+  const devices = [{ id: 'd1', name: 'Hall', created: 0, lastSeen: 0 }];
+  const tablet = { commands, recent, tablets: { d1: tab } };
+  return setup({ state: { settings: true, me: PERSON, devices, tablet, tabletOpen: 'd1', pairForm: { code: '', name: '' } } });
+}
+const TAB = { level: 'locked', method: 'hold', idle: 2, rights: { lights: true, music: true, climate: false, switches: false, scenes: false, watering: false }, pins: pins(false, false), pinsOff: false };
+
+test('a person sees a tablet\'s rights, unlock method and both PINs, but never a PIN', () => {
+  const { c } = personSettings({ ...TAB, pins: pins(true, true) });
+  const html = appView(c);
+  TABLET_RIGHTS.forEach((key) => assert.ok(html.includes(`data-action="tablet-right" data-arg="d1" data-val="${key}"`), key));
+  assert.ok(html.includes('data-action="tablet-pin" data-arg="d1" data-val="unlock"'));
+  assert.ok(html.includes('data-action="tablet-pin" data-arg="d1" data-val="household"'));
+  assert.ok(html.includes('data-action="tablet-pin-remove"'));
+  assert.ok(!/salt|hash|scrypt/i.test(html), 'no PIN material');
+});
+
+test('without a recent sign-in every tablet control is disabled and a sign-in is offered', () => {
+  const { c } = personSettings(TAB, false);
+  const html = appView(c);
+  const controls = html.match(/<button[^>]*data-action="tablet-(right|pin|method|idle)"[^>]*>/g) || [];
+  assert.ok(controls.length >= TABLET_RIGHTS.length + 2);
+  controls.forEach((b) => assert.ok(b.includes(' disabled'), b));
+  assert.ok(html.includes('data-action="sign-in-again"'));
+});
+
+test('the unlock PIN method needs an unlock PIN first', () => {
+  const pick = (tab) => (appView(personSettings(tab).c).match(/<button[^>]*data-action="tablet-method"[^>]*data-val="pin"[^>]*>/) || [''])[0];
+  assert.ok(pick(TAB).includes(' disabled'));
+  assert.ok(!pick({ ...TAB, pins: pins(true, false) }).includes(' disabled'));
+});
+
+test('commands: off shows no switch, on offers stop, stopped offers resume only after a recent sign-in', () => {
+  const html = (commands, recent = true) => appView(personSettings(TAB, recent, commands).c);
+  assert.ok(!html('off').includes('commands-stop') && !html('off').includes('commands-resume'));
+  assert.ok(html('on').includes('data-action="commands-stop"'));
+  assert.match(html('stopped'), /data-action="commands-resume"(?![^>]*disabled)/);
+  assert.match(html('stopped', false), /data-action="commands-resume"[^>]*disabled/);
+  assert.ok(html('off').includes('data-action="sign-out-everywhere"'));
+});
+
+test('a paired tablet sees no tablet settings or commands switch, only its own household line', () => {
+  const { c } = setup({ state: { settings: true, me: PAIRED, tablet: self('locked'), devices: null, pairForm: { code: '', name: '' } } });
+  const html = appView(c);
+  assert.ok(!html.includes('tablet-right') && !html.includes('commands-stop') && !html.includes('sign-out-everywhere'));
+  assert.ok(html.includes('data-action="household-pin"'));
+});
+
+test('"enabled for commands" is offered for switches only, and enabling asks a second tap', () => {
+  const { d } = setup();
+  const room = Object.keys(d.rooms).find((id) => d.rooms[id].switches.length && d.rooms[id].lights.length) || Object.keys(d.rooms).find((id) => d.rooms[id].switches.length);
+  const sw = d.rooms[room].switches[0];
+  const html = appView(setup({ state: { room, roomCfg: true } }).c);
+  assert.ok(html.includes(`data-action="entity-commands" data-arg="${sw}"`));
+  d.rooms[room].lights.forEach((id) => assert.ok(!html.includes(`data-action="entity-commands" data-arg="${id}"`), 'not for a light'));
+  const asking = appView(setup({ state: { room, roomCfg: true, confirm: `cmd:${sw}` } }).c);
+  assert.ok(asking.includes('Tap again to allow switching it from the dashboard'));
+  assert.equal(kindOf('entity-commands'), 'settings', 'a setting: locked away on a locked device');
+});
