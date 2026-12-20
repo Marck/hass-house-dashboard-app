@@ -162,7 +162,10 @@ const COMMAND_ROUTES = {
 };
 const BODY_READ_MAX = 8192; // the command module itself refuses more than 2 KB, with its own answer
 
-export function createHandler({ mode, root, auth = null, ha = null, energy = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
+// Browsers keep to https for a year once they saw this over https (sign-in needs https, see auth.js).
+const HSTS = 'max-age=31536000';
+
+export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
   // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
   if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
@@ -171,6 +174,7 @@ export function createHandler({ mode, root, auth = null, ha = null, energy = nul
     const url = new URL(req.url, 'http://localhost');
     const { pathname } = url;
     const read = req.method === 'GET' || req.method === 'HEAD';
+    if (hsts) res.setHeader('Strict-Transport-Security', HSTS); // kept by every writeHead below, sign-in pages included
     if (pathname === '/healthz' && read) return send(res, 200, 'text/plain; charset=utf-8', 'ok\n');
     if (auth && await auth.handle(req, res, url)) return;
     const who = auth ? auth.session(req, res) : null;

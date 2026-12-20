@@ -110,3 +110,18 @@ test('settings: demo by default, and a demo holds no Home Assistant credential',
   assert.throws(() => settings({ HOME_ASSISTANT_URL: 'x' }), /Home Assistant/);
   for (const port of ['0', '70000', 'abc']) assert.throws(() => settings({ PORT: port }), /PORT/, port);
 });
+
+test('behind sign-in (https), every answer carries Strict-Transport-Security; the local demo does not', async () => {
+  const fakeAuth = { handle: async (req, res, url) => (url.pathname === '/auth/x' ? (res.writeHead(204), res.end(), true) : false), session: () => null, handleApi: async () => false, foreign: () => false };
+  const secure = createServer(createHandler({ mode: 'demo', root, auth: fakeAuth, hsts: true }));
+  await new Promise((done) => secure.listen(0, '127.0.0.1', done));
+  const at = (path) => new Promise((done) => request({ host: '127.0.0.1', port: secure.address().port, path }, (res) => { res.resume(); done(res); }).end());
+  try {
+    for (const path of ['/healthz', '/', '/welcome.html', '/api/info', '/auth/x']) {
+      assert.equal((await at(path)).headers['strict-transport-security'], 'max-age=31536000', path);
+    }
+  } finally {
+    secure.close();
+  }
+  assert.equal((await get('/')).headers['strict-transport-security'], undefined);
+});
