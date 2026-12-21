@@ -599,7 +599,7 @@ Authentication, sessions and authorization
 - [x] An authorization matrix test: every route for no session, an expired or revoked session, a paired device and a person, including commands. Done 2026-12-01 (`tests/backend/authorization.test.js`, with a check that no API route escapes it; expired, forged and removed sessions in `tests/backend/auth.test.js`).
 - [x] Cross-site requests (CSRF): every state-changing route refuses a foreign origin; cookies stay `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`. Done 2026-12-20: Origin checked on every state-changing route; cookies checked live.
 - [x] OIDC: state, nonce, PKCE and the fixed redirect URI cannot be bypassed; session fixation is not possible. Done 2026-12-20: tested (`auth.test.js`) and seen on the live sign-in redirect; a new session id at every sign-in.
-- [ ] Pairing: guessing is rate limited, codes expire, an anonymous flood cannot push out a real pairing, a device cannot approve or remove devices. Rate limit, expiry and device rights: tested. The flood item waits for the owner (accept or fix).
+- [x] Pairing: guessing is rate limited, codes expire, a device cannot approve or remove devices. Tested. The anonymous-flood item was accepted by the owner on 2026-12-21 (report private).
 - [x] Revocation and expiry end every open stream at once. Done 2026-12-20: `auth.test.js`, `streams.test.js`.
 
 Denial of service
@@ -616,9 +616,9 @@ Supply chain and platform
 Result
 
 - [x] The full report (method, findings, severity, how each was found and fixed) is kept outside the repository, with the owner. It never goes into git, an issue, a pull request or a CI log. Done 2026-12-20.
-- [ ] Each finding fixed in its own pull request with a test that fails before the fix, or accepted in writing by the owner. A fix's pull request describes the change, not the weakness: no reproduction steps, payloads or affected versions. Fixes: done, #101 to #110. Four low or info items wait for the owner to accept or ask for a fix.
+- [x] Each finding fixed in its own pull request with a test that fails before the fix, or accepted in writing by the owner. A fix's pull request describes the change, not the weakness: no reproduction steps, payloads or affected versions. Fixes: done, #101 to #110. The remaining low and info items were accepted in writing by the owner on 2026-12-21.
 - [x] No open critical or high finding. Done 2026-12-20, on `main` and in release v0.16.0.
-- [ ] The owner approves the report. Only then may 7.5 end in a production rollout. Waiting.
+- [x] The owner approves the report. Only then may 7.5 end in a production rollout. Approved 2026-12-21.
 - [ ] Optional: a short public summary in `docs/security-and-privacy.md`, only after every finding is fixed, and only if it holds nothing an attacker can use and nothing that identifies the household. Not allowed in it: open or accepted findings, how a weakness worked, payloads, internal host or service names, addresses, ports beyond the documented defaults, network layout, cluster or ingress configuration, data schemas (configuration, API or storage formats), entity or area ids, software versions tied to a finding. Allowed: that the review was done, its date, the categories checked and that no finding is open. The owner reads it before it is merged.
 
 ### 7.5 Verification and rollback
