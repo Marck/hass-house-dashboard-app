@@ -2,7 +2,7 @@
 
 A custom dashboard for Home Assistant: a whole-home overview with an interactive floor plan, a room detail sheet, an energy screen and a network screen. English and Dutch, light and dark.
 
-**Status: Phase 2 in progress.** A small Node backend serves the UI with OIDC sign-in and device pairing for a wall tablet. In demo mode it shows synthetic data; in live mode it reads Home Assistant, read-only. No device commands yet. Step status: [PROJECT_PLAN.md](PROJECT_PLAN.md), section 11.
+**Status: in production (Phase 3).** A small Node backend serves the UI with OIDC sign-in and device pairing for a wall tablet. In demo mode it shows synthetic data; in live mode it reads Home Assistant. Device commands (allowlisted service calls, step 10) are built but off by default: only `COMMANDS_ENABLED=true` turns them on ([deployment](docs/deployment.md)), and production runs with them off. Step status: [PROJECT_PLAN.md](PROJECT_PLAN.md), section 11.
 
 ## Features
 
@@ -20,8 +20,8 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Mocked UI on synthetic data | Approved |
-| 2 | Live Home Assistant through a small backend, run locally | In progress, read-only |
-| 3 | Deployment on Kubernetes | Early preview only (live, read-only); the rest needs its own approval |
+| 2 | Live Home Assistant through a small backend, run locally | Built; commands off, device tests open |
+| 3 | Deployment on Kubernetes | In production since 2026-12-21, commands off |
 
 Requirements, decisions and the approval log are in [PROJECT_PLAN.md](PROJECT_PLAN.md).
 

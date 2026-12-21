@@ -59,6 +59,18 @@ export function statIds(shape) {
   return [...new Set(ids.filter(Boolean))];
 }
 
+/** Every entity the energy screen reads a live state of, or a unit from: the Energy settings name them all. */
+export function entityIds(shape) {
+  const out = new Set();
+  const walk = (v) => {
+    if (typeof v === 'string' && STAT_ID.test(v)) out.add(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(shape);
+  return out;
+}
+
 /** The forecast's hours (ISO time -> Wh), all forecast entries added together. */
 export function shapeForecast(result) {
   const hours = {};
@@ -71,7 +83,8 @@ export function shapeForecast(result) {
 }
 
 /** `ha` is from createHa(). snapshot() is what /api/ha/energy serves, or null before the first load. */
-export function createEnergy({ ha, timers = globalThis, now = Date.now, log = console }) {
+/** `onIds()` runs when the set of entities the Energy settings name changes. */
+export function createEnergy({ ha, timers = globalThis, now = Date.now, log = console, onIds = () => {} }) {
   let snap = null;
   let timer = null;
   let stopped = false;
@@ -96,7 +109,9 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
         forecast = null;
       }
     }
+    const before = snap ? [...entityIds(snap)].sort().join() : '';
     snap = { ...shape, today, forecast, at: now() };
+    if ([...entityIds(shape)].sort().join() !== before) onIds();
   }
 
   function tick() {
@@ -121,5 +136,6 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
       timer = null;
     },
     snapshot: () => snap,
+    ids: () => (snap ? entityIds(snap) : new Set()), // today's totals and the forecast hold numbers only
   };
 }

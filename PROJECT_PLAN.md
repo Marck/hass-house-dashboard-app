@@ -1053,6 +1053,7 @@ Append an entry whenever meaningful work is completed:
 - Completed: the 7.5 checks (evidence there). The data moved to network storage so the pod is no longer tied to one worker; a one-time copy kept every tablet paired.
 - Open: the device tests (7.6); commands, only after their own approval.
 - Later that day: 7.3 and the Phase 3 acceptance criteria checked against the live deployment; a test now covers the diagnostics and the exported configuration (7.4). Phase 3 is accepted except what needs commands or the devices.
+- Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs
 

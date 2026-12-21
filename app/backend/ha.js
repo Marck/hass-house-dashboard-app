@@ -78,22 +78,44 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/;
 const IPV6 = /^(?=[0-9a-f:]*::|([0-9a-f]{1,4}:){7})[0-9a-f:]{2,39}(%\w+)?(\/\d{1,3})?$/i;
 /** True for a string that is a MAC, IPv4 or IPv6 address. */
 export const isAddress = (v) => typeof v === 'string' && (MAC.test(v.trim()) || IPV4.test(v.trim()) || IPV6.test(v.trim()));
+// Free text (a text sensor, a name) can carry what isAddress misses: an address
+// inside a sentence or a URL, a coordinate pair, a token.
+const PARTS = /[\s,;()[\]{}<>"'|=/@]+/;
+const COORDS = /-?\d{1,2}\.\d{4,}\s*[,;]\s*-?\d{1,3}\.\d{4,}/;
+const JWT = /eyJ[\w-]{6,}\.[\w-]{6,}/;
+const RUN = /[A-Za-z0-9_+-]{32,}/g; // a token, key or hash: long, letters and digits mixed, no spaces
+const tokenLike = (v) => (v.match(RUN) || []).some((run) => /[A-Za-z]/.test(run) && /\d/.test(run));
+/**
+ * True for text that is or contains an address (also with a port, in a URL or
+ * after a word), a latitude/longitude pair, or something shaped like a token.
+ * Street addresses are not recognisable as such; the entities that carry one
+ * (geocoded location) are withheld by id instead (PRIVATE_ID).
+ */
+export function isSensitive(v) {
+  if (typeof v !== 'string' || !v) return false;
+  if (isAddress(v) || COORDS.test(v) || JWT.test(v) || tokenLike(v)) return true;
+  return v.split(PARTS).some((part) => {
+    const bare = part.replace(/^[.:]+|[.:]+$/g, '');
+    return isAddress(bare) || isAddress(bare.replace(/:\d{1,5}$/, '')) || isAddress(part);
+  });
+}
 const BATCH_MS = 500;
 // A rename touches several entries; one reload after the burst is enough.
 const REGISTRY_SETTLE_MS = 2000;
 
 /**
  * One state as the browser gets it: the state, the allowed attributes of its
- * domain (ALLOWED_ATTR) whose value is not an address, and when it last
- * changed. Home Assistant's context (which user did it) is dropped. An entity
- * that is an address or a location (see PRIVATE_ID) is not sent at all: null.
+ * domain (ALLOWED_ATTR) whose value is not sensitive (isSensitive), and when it
+ * last changed. Home Assistant's context (which user did it) is dropped. An
+ * entity whose state is sensitive, or that is a location (see PRIVATE_ID), is
+ * not sent at all: null.
  */
 export function cleanState(compressed, id = '') {
   const raw = (compressed && compressed.a) || {};
-  if (isAddress(compressed && compressed.s) || PRIVATE_ID.test(id) || GEOCODED_ATTR.some((k) => k in raw)) return null;
+  if (isSensitive(compressed && compressed.s) || PRIVATE_ID.test(id) || GEOCODED_ATTR.some((k) => k in raw)) return null;
   const attributes = {};
   for (const key of allowedAttributes(id.split('.')[0])) {
-    if (Object.hasOwn(raw, key) && !isAddress(raw[key])) attributes[key] = raw[key];
+    if (Object.hasOwn(raw, key) && !isSensitive(raw[key])) attributes[key] = raw[key];
   }
   // A person's picture is served by the backend (avatar.js); the browser only learns that there is one.
   if (id.startsWith('person.') && avatarPath(raw.entity_picture)) attributes.picture = true;
@@ -120,8 +142,23 @@ const REFRESH_MS = 15 * 60_000;
 const RETRY_MAX_MS = 60_000;
 const AUTH_RETRY_MS = 5 * 60_000; // a refused token is tried again, the Secret may have changed
 
+// Plain http carries the token unencrypted, so only to a host on a trusted
+// network: inside the cluster (a Service name), this machine, the local network
+// (a private or link-local address, an mDNS .local name). Anything else needs https.
+const TRUSTED_NAME = /^(localhost|[a-z0-9-]+|.+\.svc(\.cluster\.local)?|.+\.cluster\.local|.+\.local)$/i;
+const PRIVATE_V4 = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/;
+const PRIVATE_V6 = /^\[(::1|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)\]$/i;
+/** True when HASS_URL may be plain http: the host is on a trusted network (see above). */
+export function httpAllowed(hostname) {
+  const host = String(hostname || '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return PRIVATE_V4.test(host);
+  if (host.startsWith('[')) return PRIVATE_V6.test(host);
+  return TRUSTED_NAME.test(host);
+}
+
 /**
- * Settings for live mode: HASS_URL (http or https, the base of Home Assistant)
+ * Settings for live mode: HASS_URL (http or https, the base of Home Assistant;
+ * http only to a host on a trusted network, httpAllowed)
  * and the token from HASS_TOKEN_FILE (preferred, a mounted Secret) or HASS_TOKEN.
  * Throws with a message that names the setting, never its value.
  */
@@ -134,6 +171,9 @@ export function haSettings(env) {
   }
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
     throw new Error('HASS_URL must be a plain http or https address of Home Assistant');
+  }
+  if (base.protocol === 'http:' && !httpAllowed(base.hostname)) {
+    throw new Error('HASS_URL over plain http is only allowed inside the cluster or on a private address; use https');
   }
   if (Boolean(env.HASS_TOKEN) === Boolean(env.HASS_TOKEN_FILE)) throw new Error('set exactly one of HASS_TOKEN_FILE and HASS_TOKEN');
   const url = new URL('api/websocket', base.href.endsWith('/') ? base.href : `${base.href}/`);
@@ -208,9 +248,12 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
  */
 /**
  * `withhold()` returns the entity ids the household does not want in browsers
- * (hidden people); they stay in the backend. Call `resend()` after it changes.
+ * (hidden people); they stay in the backend. Entities hidden in Home Assistant
+ * stay there too, except people (their own setting) and the ids `keep()` returns:
+ * the ones the dashboard reads although hidden (the Energy settings' sensors).
+ * Call `resend()` after either changes.
  */
-export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log = console, now = Date.now, timers = globalThis, withhold = () => new Set() }) {
+export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log = console, now = Date.now, timers = globalThis, withhold = () => new Set(), keep = () => new Set() }) {
   let ws = null;
   let state = 'stopped'; // connecting, connected, auth_failed, unreachable, stopped
   let version = null;
@@ -218,6 +261,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let registry = null;
   let netRegistry = null; // UniFi and ZHA entries for the network map, never sent as they are
   let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
+  let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
   let guest = null; // the registry without private entities, made when first asked
   let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
   const contextListeners = new Set();
@@ -277,6 +321,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       registry = shapeRegistry({ floors, areas, devices, entities });
       netRegistry = keepNetworkRegistry({ devices, entities });
       privateIds = privateEntities(entities);
+      hiddenIds = new Set(entities.filter((e) => e.hidden_by && !String(e.entity_id).startsWith('person.')).map((e) => e.entity_id));
       guest = null;
       commandEntities = new Map(entities.filter((e) => COMMAND_DOMAINS.includes(String(e.entity_id).split('.')[0])).map((e) => [e.entity_id, {
         hidden: Boolean(e.hidden_by), disabled: Boolean(e.disabled_by),
@@ -284,7 +329,10 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       }]));
       calendarList = entities.filter((e) => e.entity_id.startsWith('calendar.') && !e.disabled_by)
         .map((e) => ({ id: e.entity_id, name: String(e.name || e.original_name || e.entity_id.slice('calendar.'.length)).slice(0, 80) }));
+      const first = !loadedAt;
       loadedAt = now();
+      // States wait for the first registry: until then nothing says which are hidden or private.
+      if (first) queue({ reset: true });
       return true;
     } catch (error) {
       log.warn(`home assistant: registry not loaded (${error.message.startsWith('refused') ? 'refused' : error.message})`);
@@ -322,11 +370,11 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
 
   function flush() {
     batchTimer = null;
-    if (!pending) return;
+    if (!pending || !loadedAt) return; // kept until the first registry (load() queues a reset)
     let out;
     if (pending.reset) out = { reset: true, set: snapshot() };
     else {
-      const withheld = withhold();
+      const withheld = withheldNow();
       const set = cleanAll([...pending.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld);
       // A state that turned into an address is removed, so its last value does not linger.
       // A removed entity that was never streamed, or is withheld, is not named either.
@@ -343,7 +391,15 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     }
   }
 
-  const snapshot = () => cleanAll(states, withhold());
+  /** What stays in the backend: the household's withheld ids, and hidden entities the dashboard does not need. */
+  function withheldNow() {
+    const out = new Set(withhold());
+    const needed = keep();
+    hiddenIds.forEach((id) => { if (!needed.has(id)) out.add(id); });
+    return out;
+  }
+
+  const snapshot = () => cleanAll(states, withheldNow());
 
   /** The context id of a compressed state or diff (a string, or { id }), for commands.js to match its calls. */
   function tellContext(compressed) {
@@ -549,7 +605,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       }, { dropOnTimeout: false });
     },
     /** Every state, without credentials or context. */
-    states: () => (state === 'connected' && !fresh ? snapshot() : null),
+    states: () => (state === 'connected' && !fresh && loadedAt ? snapshot() : null),
     /** The calendars Home Assistant has: id and name only, or null before the registry loaded. */
     calendars: () => (calendarList ? calendarList.map((c) => ({ ...c })) : null),
     /** The path of a person's picture (avatar.js), or null. */

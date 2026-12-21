@@ -17,3 +17,32 @@ export function mustWipe(paired, contact, now = Date.now()) {
   const at = Number(contact);
   return !Number.isFinite(at) || at > now || now - at >= WIPE_AFTER_MS;
 }
+
+/**
+ * What a 401 from /api/me means for this browser: a paired device wipes what
+ * it kept and reloads (to the pairing screen), a person who was signed in
+ * reloads (to sign in again); either way nothing received stays in memory or
+ * on screen. A browser that was never signed in stays as it is.
+ */
+export function afterUnauthorized({ paired, signedIn }) {
+  if (paired === true) return 'wipe';
+  return signedIn ? 'reload' : 'stay';
+}
+
+/**
+ * The live stream is the first to notice a removed tablet or an ended session:
+ * the backend closes it, and the browser's reconnect is refused. EventSource
+ * reports no status; a refusal closes it for good (CLOSED), while a network
+ * drop only reconnects. On CLOSED the session is checked at once (`gone`,
+ * which wipes on a 401 and does nothing on a network error or a 5xx), and the
+ * stream is opened again later (`retry`).
+ */
+export function guardStream(source, closedState, { gone, retry, always = () => {} }) {
+  source.addEventListener('error', () => {
+    if (source.readyState === closedState) {
+      gone();
+      retry();
+    }
+    always();
+  });
+}

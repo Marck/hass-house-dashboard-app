@@ -25,7 +25,7 @@ Use synthetic labels and generated ids such as `room_01`, `area_01` and `dev_01`
 
 ## Checks
 
-`npm run privacy` (part of `scripts/verify.sh` and of CI) scans every file for IPv4 and MAC addresses, email addresses, access tokens, private keys, credential assignments, private host names and em dashes. It reports the file and line only, never the matched text.
+`npm run privacy` (part of `scripts/verify.sh` and of CI) scans every file for IPv4, IPv6 and MAC addresses, coordinate pairs, phone numbers, email addresses, access tokens, private keys, credential assignments, private host names and em dashes; `package-lock.json` for credentials only (it is generated). Documentation ranges, Kubernetes' own suffix and a coordinate pair near 0,0 are allowed, for tests. `node scripts/privacy-check.mjs --history` checks every line ever added on every branch the same way; run it before a release and after a history rewrite. It reports the file (or commit) and line only, never the matched text. It cannot recognise names, street addresses, network names, calendar titles or real entity ids: those stay out because test data is synthetic, and by review. A pass is not proof that nothing identifying is in the repository.
 
 Before every push:
 
@@ -39,7 +39,7 @@ CI does not print environment variables and has read-only repository permissions
 
 - The Home Assistant token is held by the backend only. The browser never receives it.
 - The backend sends the browser normalized data, not raw payloads.
-- Commands are allowlisted service calls.
+- Commands are allowlisted service calls, off unless `COMMANDS_ENABLED=true`.
 - Logs contain no entity ids, names, tokens or identity headers.
 
 ## Audit 2026-11-23
@@ -54,7 +54,7 @@ Checked without reproducing any value. This summary follows the rule of plan sec
 | Read-only entities | The lock is a household setting a signed-in person changes; today no command can be sent at all. Step 10 must enforce it in the backend, not only in the browser |
 | Calendars (`/api/ha/calendars`, `/api/ha/calendar`) | Built 2026-12-06: behind sign-in; only calendar ids Home Assistant has and the household chose are read, with a GET to Home Assistant's own address (redirects refused), one week from one week back to four ahead, at most 10 calendars. The browser gets calendar, times and title only; a title starting with 🔒 never leaves the backend. Tested with a fake Home Assistant; not yet checked against the real calendar |
 | Network map (`/api/ha/network`) | Verified 2026-11-25: built in the backend with opaque ids; a test asserts that no MAC, IP, host or Wi-Fi name reaches it, and the builder run against the real instance gave none |
-| Network identifiers and locations in API responses and the live stream | Fixed on 2026-11-25: MAC and IP addresses, host names, vendor prefixes, access point and Wi-Fi names, calendar event locations, and all coordinates are filtered. People, trackers and zones send their name only, so a person is shown by zone (home, away or the zone's name). Not sent at all: an entity whose state is an address, a phone's geocoded location and its Wi-Fi name sensors. Tested with documentation addresses. A four-part version number looks like an IPv4 address and is dropped too; the dashboard shows none |
+| Network identifiers and locations in API responses and the live stream | Fixed on 2026-11-25: MAC and IP addresses, host names, vendor prefixes, access point and Wi-Fi names, calendar event locations, and all coordinates are filtered. People, trackers and zones send their name only, so a person is shown by zone (home, away or the zone's name). Not sent at all: an entity whose state is or contains an address (also inside a sentence or a URL), a coordinate pair or something shaped like a token (since 2026-12-21), a phone's geocoded location and its Wi-Fi name sensors; an allowed attribute with such a value is dropped. Tested with documentation addresses. A four-part version number looks like an IPv4 address and is dropped too; the dashboard shows none |
 | Logs | Verified: the code logs error names and codes only; the running pod's log holds connection events only |
 | Sessions and pairing | Verified: random ids stored hashed, `__Host-` cookies with `HttpOnly`, `Secure`, `SameSite=Lax`, short-lived pairing codes with a guess limit. A removed device's open stream ends at once since #35 |
 | Public images | Verified: all 19 published versions scanned for credential files and token patterns (with a planted control); none found. Their environment sets demo mode only |
@@ -72,12 +72,14 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 | Area | Control | Implemented | Automated-tested | Verified in preview | Verified on physical device |
 |---|---|---|---|---|---|
 | Data minimisation | Only the shown domains reach a browser (states and registry); hidden people stay in the backend; nothing of them in changes, removals or logs | Yes | Yes | Yes | n/a |
+|  | Entities hidden in Home Assistant stay in the backend too (since 2026-12-21), except people and the sensors the Energy settings or the household's mappings name | Yes | Yes | Not yet verified | n/a |
 |  | Attribute allowlist per domain; no coordinates, addresses, account ids, Wi-Fi names or picture addresses in browser responses | Yes | Yes | Yes | n/a |
 | Credential | Token only in the backend's mounted Secret; never in a page, browser storage, an API response, a log or an error; no raw Home Assistant response | Yes | Yes | Not yet verified | n/a |
 |  | Missing or empty settings stop the backend with the setting's name, not its value; a refused token is retried every 5 minutes | Yes | Yes | Not yet verified | n/a |
 |  | The dashboard's own non-admin user and token; the old one unused | Yes | n/a | Yes | n/a |
 |  | Rotation procedure (new token, resealed); revocation check optional by the owner's decision | Yes | n/a | Not yet verified | n/a |
-|  | Read commands only; no service call path exists (the backend is the authorization boundary) | Yes | Yes | Not yet verified | n/a |
+|  | Read commands only, except the one service caller that commands.js holds, used only with commands on (the backend is the authorization boundary) | Yes | Yes | Not yet verified | n/a |
+|  | Plain http (and so an unencrypted token) only to a host inside the cluster or on a private address; anything else needs https | Yes | Yes | n/a | n/a |
 | Sign-in and sessions | OIDC code flow with PKCE, state, nonce, fixed redirect address | Yes | Yes | Not yet verified | n/a |
 |  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Not yet verified | Not yet verified |
 |  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
@@ -103,9 +105,9 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 | Supply chain | Privacy check on every verify; history, CI logs and pull requests scanned (2026-11-23) | Yes | Yes | n/a | n/a |
 |  | Every published image scanned for credentials (2026-11-23; v0.2.0 to v0.6.0 on 2026-11-29) | Yes | n/a | n/a | n/a |
 |  | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Yes | Yes | n/a | n/a |
-|  | Every published image: an SBOM (attached to the release) and a scan failing on a critical finding | Yes | Yes | n/a | n/a |
+|  | Every published image: an SBOM (attached to the release) and a scan failing on a critical finding, plus the dependency audit; since 2026-12-21 both run on an unpublished candidate, and only the scanned archive is pushed (commit tag, then channel tag) | Yes | Yes | n/a | n/a |
 |  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Not yet verified | n/a |
-| Commands | No service call can be sent; step 10 not approved | Yes | Yes | n/a | n/a |
+| Commands | Built (step 10): allowlisted, confirmed, per tablet rights; off unless `COMMANDS_ENABLED=true`, off in production | Yes | Yes | n/a | n/a |
 
 ### Residual image findings, 2026-12-01
 
