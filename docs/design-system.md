@@ -54,4 +54,4 @@ Known gap: white icons on accent fills (for example the mode icon on a climate c
 
 ## Browser support
 
-Safari 15 is the floor, because the iPad Air 2 ends at iPadOS 15.8. No CSS nesting, `:has()`, container queries or range media syntax, and ES2021 syntax at most. Lint enforces this against `.browserslistrc`.
+Safari 15 is the floor, because the wall tablet ends at iPadOS 15.8. No CSS nesting, `:has()`, container queries or range media syntax, and ES2021 syntax at most. Lint enforces this against `.browserslistrc`.

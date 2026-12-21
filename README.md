@@ -13,7 +13,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Energy:** property overview, battery, daily balance, consumption, and an optional EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
 - **Yours to arrange:** floors, rooms, the areas and entities behind each room, and the cards on every screen, all from the UI.
-- **Built for a wall tablet:** works on an iPad Air 2 (Safari 15), a phone layout without the large artwork, and a desktop layout.
+- **Built for a wall tablet:** works on a tablet on Safari 15, a phone layout without the large artwork, and a desktop layout.
 
 ## Roadmap
 

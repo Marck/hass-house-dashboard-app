@@ -1,6 +1,6 @@
 # Testing on a real tablet or phone
 
-The targets are an iPad Air 2 (Safari 15, the oldest browser supported) and an iPhone 13. An emulated viewport on a desktop is not a substitute: it uses a different browser engine and has no touch.
+The targets are a tablet (Safari 15, the oldest browser supported) and a phone. An emulated viewport on a desktop is not a substitute: it uses a different browser engine and has no touch.
 
 ## Get the dashboard on the device
 
@@ -28,7 +28,7 @@ An iPad has no console, so the dashboard reports on itself:
 
 ## Checklist
 
-Do this in portrait and landscape, in the light and the dark theme, in English and Dutch. Do it on the iPad Air 2 and the iPhone 13 themselves: a desktop browser or an emulator never counts as a pass.
+Do this in portrait and landscape, in the light and the dark theme, in English and Dutch. Do it on the tablet and the phone themselves: a desktop browser or an emulator never counts as a pass.
 
 | Screen | Check |
 |---|---|
@@ -53,7 +53,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Theme readability | In both themes: charts, the network map, person pictures, overlays, dialogs, warnings and disabled controls stay readable. |
 | Live screens | Energy and the network show the house's real values; parts Home Assistant does not have are left out, never shown as 0, NaN or a dash where a value belongs. |
 | People | Each person shows their zone and, where Home Assistant has one, their picture; no coordinates or addresses anywhere. |
-| iPhone 13 | Compact layout, navigation, room sheets, settings and configuration editing, theme and language switching, live updates and touch response. |
+| Phone | Compact layout, navigation, room sheets, settings and configuration editing, theme and language switching, live updates and touch response. |
 
 A failure is anything that needs a second tap, anything cut off or overlapping, text below roughly 13 px, a red bar, or a failed diagnostic.
 
@@ -61,7 +61,7 @@ A failure is anything that needs a second tap, anything cut off or overlapping, 
 
 Measured on the devices themselves, live mode, signed in, over the LAN. A budget missed is a failure to report, not to round away.
 
-| Measure | iPad Air 2 (Safari 15) | iPhone 13 |
+| Measure | Tablet (Safari 15) | Phone |
 |---|---|---|
 | First screen usable after opening (warm cache) | 3 s | 2 s |
 | First screen usable after a Safari restart (cold cache) | 6 s | 4 s |

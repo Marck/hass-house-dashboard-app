@@ -103,6 +103,6 @@ For production. To be reviewed and approved before any cluster change:
 ## To verify before rollout
 
 - That the cluster enforces NetworkPolicy (reported 2026-11-01, not re-verified).
-- That a session cookie survives closing Safari and restarting the iPad Air 2, and lasts past 7 days.
+- That a session cookie survives closing Safari and restarting the tablet, and lasts past 7 days.
 - An IP allow-list for the LAN and VPN on the dashboard's route (recommended).
 - Rollback: the previous image tag and the previous configuration volume snapshot.
