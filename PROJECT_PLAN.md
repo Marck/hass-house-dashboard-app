@@ -541,8 +541,8 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 - [x] Confirm namespace, service names, ports, ingress exposure, NetworkPolicy support and storage needs. Decision A8 and the network section of `docs/phase-2-architecture.md`.
 - [x] Review architecture diagram and verify traffic paths. `docs/phase-2-architecture.md`.
 - [x] Choose separate Deployment/Service versus sidecar only after documenting the decision. A separate Deployment (2026-11-15).
-- [ ] Prepare change plan covering resources, rollback, downtime risk and verification.
-- [ ] Obtain explicit approval before cluster/Helm changes.
+- [x] Prepare change plan covering resources, rollback, downtime risk and verification. Covered by 7.5 (2026-12-21).
+- [x] Obtain explicit approval before cluster/Helm changes. The owner's go for production, 2026-12-21.
 
 ### 7.2 Container and CI
 
@@ -569,7 +569,7 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 - [ ] Verify there is no public Ingress, NodePort or LoadBalancer path to HA API.
 - [ ] Restrict dashboard access to LAN and VPN paths only.
 - [ ] Add resource requests/limits, probes, security context and graceful shutdown.
-- [x] Avoid persistent storage unless a documented requirement justifies it. One volume for the household configuration and paired devices (steps 3 and 5).
+- [x] Avoid persistent storage unless a documented requirement justifies it. One volume for the household configuration, paired devices and sessions (steps 3 and 5); on network storage since 2026-12-21, so the pod can run on any worker (owner's choice; sign-in now also needs that storage).
 - [x] Do not add a second container to the HA pod or edit the HA Helm chart until architecture review explicitly approves it. Kept: the dashboard is its own Deployment and changes nothing in Home Assistant's chart.
 
 ### 7.4 Security review and fixes (gate before production, added 2026-11-23)
@@ -623,18 +623,18 @@ Result
 
 ### 7.5 Verification and rollback
 
-- [ ] Deploy to test context first if available.
-- [ ] Verify dashboard availability from LAN.
-- [ ] Verify remote access works only while connected to VPN.
-- [ ] Verify access from outside LAN/VPN is blocked.
-- [ ] Verify browser cannot reach HA API directly.
-- [ ] Verify HA API traffic stays inside the cluster and only between the two namespaces, using NetworkPolicy and observed traffic.
-- [ ] Verify WebSocket updates and REST commands in-cluster.
-- [ ] Verify secrets absent from Git, image layers, logs, browser assets and CI artifacts.
-- [ ] Test pod restart, HA restart, node rescheduling and reconnect behavior.
-- [ ] Document rollback and test it where practical.
-- [ ] Security review (7.4) done and approved by the owner.
-- [ ] Obtain explicit approval before production rollout.
+- [x] Deploy to test context first if available. The preview was the test context (2026-11-15 to 2026-12-21); production is the same deployment.
+- [x] Verify dashboard availability from LAN. 2026-12-21: the health check and the sign-in redirect answer.
+- [x] Verify remote access works only while connected to VPN. Tested from the owner's phone on 2026-12-03 (7.4); the route and its LAN and VPN restriction are unchanged since (checked in git and live, 2026-12-21).
+- [x] Verify access from outside LAN/VPN is blocked. As above.
+- [x] Verify browser cannot reach HA API directly. Every page sets `connect-src 'self'` (checked live, 2026-12-21).
+- [x] Verify HA API traffic stays inside the cluster and only between the two namespaces, using NetworkPolicy and observed traffic. Enforcement proven 2026-12-03 (7.4), policies unchanged since; observed 2026-12-21: the backend's only outbound connection is Home Assistant's API, its only inbound one the ingress controller.
+- [ ] Verify WebSocket updates and REST commands in-cluster. Live updates: working, and reconnect after both restarts below (2026-12-21). Commands: off in production; verified when they are turned on.
+- [x] Verify secrets absent from Git, image layers, logs, browser assets and CI artifacts. Scans of the git history, every published image and the CI logs, 2026-12-20 (7.4).
+- [x] Test pod restart, HA restart, node rescheduling and reconnect behavior. 2026-12-21: a pod restart gives about 15 seconds of unavailability, then it is back with its data; after a Home Assistant restart the backend reconnected by itself within a minute, its health check up throughout; with the data on network storage the pod restarted on another worker, with its data.
+- [x] Document rollback and test it where practical. In the chart's README: revert the release's image pin. Dry run: consecutive releases differ only in the image digest and share one data format. Not run for real (owner's choice: it would bring a fixed finding back for a few minutes).
+- [x] Security review (7.4) done and approved by the owner. 2026-12-21.
+- [x] Obtain explicit approval before production rollout. The owner's go, 2026-12-21; commands stay off.
 
 ### 7.6 Feature verification in the cluster
 
@@ -661,7 +661,7 @@ Result
 - [ ] Remote dashboard access is possible only over VPN.
 - [ ] No credentials or household-identifying data in public repo, image, logs or CI.
 - [ ] CI tests and security checks pass.
-- [ ] Security review (7.4) approved, no open critical or high finding.
+- [x] Security review (7.4) approved, no open critical or high finding.
 - [ ] Rollback procedure is documented and verified.
 - [ ] User explicitly approves production deployment.
 
@@ -1045,6 +1045,13 @@ Append an entry whenever meaningful work is completed:
 - Completed: the security review (7.4) of the code and the running preview; its fixes in #101 to #110, the report kept outside the repository with the owner.
 - Released v0.16.0 to the preview (B5 and the review's fixes).
 - Next: the owner approves the review's report; then the device tests; then turning commands on, only after the owner's approval.
+
+## Progress update: 2026-12-21
+
+- Phase: 3. Production rollout (owner's go), commands off.
+- Completed: the owner approved the security review and accepted its remaining low and info items.
+- Completed: the 7.5 checks (evidence there). The data moved to network storage so the pod is no longer tied to one worker; a one-time copy kept every tablet paired.
+- Open: the device tests (7.6); commands, only after their own approval.
 
 ## 12. Open questions / required inputs
 
