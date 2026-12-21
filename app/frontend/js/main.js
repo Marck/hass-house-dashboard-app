@@ -1,7 +1,7 @@
 // Phase 1 entry point: mocked data only. This file makes no network requests;
 // the page's Content-Security-Policy (connect-src 'none') enforces that.
 import { weekStart, ymd } from './views/calendar.js';
-import { mustWipe } from './guard.js';
+import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, MODES, SUN_STATES } from './theme.js';
@@ -1605,10 +1605,11 @@ function liveConnect(start) {
     removeStates(d, change.remove || []);
     liveSchedule();
   });
-  source.addEventListener('error', () => {
-    // The browser retries by itself; a closed stream (signed out, server gone) is opened again.
-    if (source.readyState === window.EventSource.CLOSED) window.setTimeout(() => liveConnect(start), 10_000);
-    if (!liveState.ready) liveMessage('live.waiting');
+  // The browser retries by itself; a closed stream (refused, or the server gone) checks the session now, then opens again.
+  guardStream(source, window.EventSource.CLOSED, {
+    gone: checkMe,
+    retry: () => window.setTimeout(() => liveConnect(start), 10_000),
+    always: () => { if (!liveState.ready) liveMessage('live.waiting'); },
   });
 }
 
@@ -1675,15 +1676,19 @@ function loadHa() {
 }
 /**
  * Who is signed in. A paired device notes each answer, keeps no household
- * data, and wipes itself once its session was removed or has expired.
+ * data, and wipes itself once its session was removed or has expired: every
+ * 15 minutes, and at once when the live stream is refused (guardStream).
  */
 function checkMe() {
   return window.fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
     .then((res) => {
-      if (res.status === 401 && loadJson(PAIRED_KEY) === true) {
-        wipeLocal();
-        window.location.reload();
-        return null;
+      if (res.status === 401) {
+        const next = afterUnauthorized({ paired: loadJson(PAIRED_KEY), signedIn: Boolean(s.me && s.me.signedIn) });
+        if (next === 'wipe') wipeLocal();
+        if (next !== 'stay') {
+          window.location.reload();
+          return null;
+        }
       }
       return res.ok ? res.json() : null;
     })

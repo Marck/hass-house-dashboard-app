@@ -43,8 +43,14 @@ try {
       const people = configStore && configStore.get().config && configStore.get().config.people;
       return new Set(people && Array.isArray(people.hidden) ? people.hidden.filter((id) => typeof id === 'string' && id.startsWith('person.')) : []);
     };
-    ha = createHa({ ...haConfig, withhold: hiddenPeople });
-    energy = createEnergy({ ha });
+    // Hidden in Home Assistant yet read by the dashboard: the Energy settings' sensors and the ones the household mapped.
+    const needed = () => {
+      const cfg = (configStore && configStore.get().config) || {};
+      const mapped = [cfg.energy && cfg.energy.map, cfg.ev && cfg.ev.map].flatMap((map) => (map && typeof map === 'object' ? Object.values(map) : []));
+      return new Set([...(energy ? energy.ids() : []), ...mapped.filter((id) => typeof id === 'string')]);
+    };
+    ha = createHa({ ...haConfig, withhold: hiddenPeople, keep: needed });
+    energy = createEnergy({ ha, onIds: () => ha.resend() });
     avatars = createAvatars(haConfig);
     cameras = createCameras(haConfig);
     calendars = createCalendars(haConfig);

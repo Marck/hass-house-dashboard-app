@@ -37,7 +37,7 @@ Settings, About in the running dashboard shows the commit the image was built fr
 | `PORT` | `8080` | Listening port |
 | `HOST` | all interfaces | Listening address; `127.0.0.1` for local development |
 | `DASHBOARD_MODE` | `demo` | `demo`, or `live` to read Home Assistant. `live` needs `AUTH_MODE=oidc`, or `HOST=127.0.0.1` |
-| `HASS_URL` | | Live: the http(s) address of Home Assistant, for example its Service inside the cluster. Never sent to the browser |
+| `HASS_URL` | | Live: the http(s) address of Home Assistant, for example its Service inside the cluster. Never sent to the browser. Plain http sends the token unencrypted, so it is accepted only for a host inside the cluster (a Service name), this machine, or a private, link-local or `.local` address; anything else needs https. Inside the cluster this trusts the pod network: traffic between nodes is unencrypted unless the cluster encrypts it (k3s: `--flannel-backend=wireguard-native`) |
 | `HASS_TOKEN_FILE` | | Live: file holding the long-lived token (a mounted Secret). Preferred over `HASS_TOKEN`; set exactly one. Re-read on every reconnect |
 | `AUTH_MODE` | `none` | `oidc` turns on the backend's own sign-in; everything but `/healthz` then needs a session |
 | `OIDC_ISSUER` | | Issuer URL of the identity provider, https only. For example, with authentik: `https://<host>/application/o/<slug>/` |

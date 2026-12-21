@@ -97,13 +97,16 @@ function stream(req, res, ha, allowed, view = null, caller = null) {
     stop();
     clearInterval(keepalive);
   };
+  /** False, and the stream ended, once the caller may no longer receive (asked on every change, also one it would not get). */
+  const stillAllowed = () => {
+    if (!open) return false;
+    if (allowed()) return true;
+    close();
+    res.end();
+    return false;
+  };
   const out = (text) => {
-    if (!open) return;
-    if (!allowed()) {
-      close();
-      return res.end();
-    }
-    res.write(text);
+    if (stillAllowed()) res.write(text);
   };
   const write = (event, data) => out(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   // A tablet without its household window gets no private states (view.filter);
@@ -116,6 +119,7 @@ function stream(req, res, ha, allowed, view = null, caller = null) {
   };
   sendAll();
   const stopHa = ha.onChange((change) => {
+    if (!stillAllowed()) return;
     if (change.reset) return write('states', filter(change.set));
     const set = filter(change.set || {});
     const remove = (change.remove || []).filter(keepId);

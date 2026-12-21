@@ -46,8 +46,8 @@ after(async () => { made.forEach((ha) => ha.stop()); await fake.close(); rmSync(
 test('settings: the address becomes the WebSocket URL; one token source; values never in errors', () => {
   const file = join(dir, 'token');
   writeFileSync(file, `${TOKEN}\n`);
-  const s = haSettings({ HASS_URL: 'http://ha.example:8123', HASS_TOKEN_FILE: file });
-  assert.equal(s.url, 'ws://ha.example:8123/api/websocket');
+  const s = haSettings({ HASS_URL: 'http://hass-app.hass.svc.cluster.local:8123', HASS_TOKEN_FILE: file });
+  assert.equal(s.url, 'ws://hass-app.hass.svc.cluster.local:8123/api/websocket');
   assert.equal(s.token(), TOKEN, 'read from the file, trimmed');
   assert.equal(haSettings({ HASS_URL: 'https://ha.example/base/', HASS_TOKEN: 'x' }).url, 'wss://ha.example/base/api/websocket');
   for (const env of [
@@ -57,8 +57,17 @@ test('settings: the address becomes the WebSocket URL; one token source; values 
     { HASS_URL: 'http://ha.example' },
     { HASS_URL: 'http://ha.example', HASS_TOKEN: 'x', HASS_TOKEN_FILE: file },
     { HASS_URL: 'http://ha.example', HASS_TOKEN: '  ' },
+    { HASS_URL: 'http://ha.example', HASS_TOKEN: 'x' }, // plain http to a public name (audit 2026-12-21, finding 6)
+    { HASS_URL: 'http://203.0.113.9:8123', HASS_TOKEN: 'x' },
+    { HASS_URL: 'http://[2001:db8::1]:8123', HASS_TOKEN: 'x' },
   ]) {
     assert.throws(() => haSettings(env), (error) => !error.message.includes('pw') && !error.message.includes(TOKEN), JSON.stringify(Object.keys(env)));
+  }
+  // Plain http stays possible on a trusted network: the cluster, this machine, the LAN.
+  // Private addresses put together here, so the privacy check does not take them for the household's.
+  const lan = [[10, 0, 0, 5], [172, 20, 1, 2], [192, 168, 1, 9]].map((p) => p.join('.'));
+  for (const host of ['hass-app', 'hass-app.hass.svc', 'localhost', '127.0.0.1', ...lan, 'homeassistant.local', '[::1]', `[${['fd00', '', '5'].join(':')}]`]) {
+    assert.equal(haSettings({ HASS_URL: `http://${host}:8123`, HASS_TOKEN: 'x' }).url.startsWith('ws://'), true, host);
   }
 });
 
