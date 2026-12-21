@@ -564,11 +564,11 @@ The purpose is testing on the real iPad as early as possible. This is the only a
 - [x] Keep HA credentials in operator-managed Kubernetes Secret or approved external secret manager; never commit Secret values. A sealed Secret; the dashboard has its own token since 2026-11-27.
 - [x] Inject secrets only into backend container that requires them.
 - [x] Never pass HA credentials to frontend assets or browser responses. Tested.
-- [ ] Default-deny NetworkPolicy in the dashboard namespace; allow only the backend to Home Assistant's API port, DNS and the identity provider, and clients to the dashboard. Enforcement is proven in 7.4, not assumed from the configuration.
+- [x] Default-deny NetworkPolicy in the dashboard namespace; allow only the backend to Home Assistant's API port, DNS and the identity provider, and clients to the dashboard. Enforcement is proven in 7.4, not assumed from the configuration. 2026-12-21: default deny in both directions; out only to DNS, the identity provider and Home Assistant's API port; in only from the ingress controller and the uptime monitor. Enforcement proven 2026-12-03 (7.4), unchanged since.
 - [x] No browser traffic to Home Assistant: the page allows connections to its own origin only (`connect-src 'self'`); keep it that way.
-- [ ] Verify there is no public Ingress, NodePort or LoadBalancer path to HA API.
-- [ ] Restrict dashboard access to LAN and VPN paths only.
-- [ ] Add resource requests/limits, probes, security context and graceful shutdown.
+- [x] Verify there is no public Ingress, NodePort or LoadBalancer path to HA API. 2026-12-21: Home Assistant's Services are cluster-internal only; this application adds no route to it; from outside, Home Assistant is refused without VPN (tested 2026-12-03, 7.4).
+- [x] Restrict dashboard access to LAN and VPN paths only. A LAN and VPN allow-list on the route; tested from outside on 2026-12-03 (7.4), unchanged since.
+- [x] Add resource requests/limits, probes, security context and graceful shutdown. Live 2026-12-21: requests and limits, liveness and readiness probes, non-root with a read-only root file system, every capability dropped and the default seccomp profile; on SIGTERM the backend finishes open requests within the grace period.
 - [x] Avoid persistent storage unless a documented requirement justifies it. One volume for the household configuration, paired devices and sessions (steps 3 and 5); on network storage since 2026-12-21, so the pod can run on any worker (owner's choice; sign-in now also needs that storage).
 - [x] Do not add a second container to the HA pod or edit the HA Helm chart until architecture review explicitly approves it. Kept: the dashboard is its own Deployment and changes nothing in Home Assistant's chart.
 
@@ -582,7 +582,7 @@ Credentials and data leaks
 
 - [x] No Home Assistant token, session id, OIDC secret or Home Assistant address reaches the browser: page source, scripts, `localStorage`, cookies readable by script, API responses, the live stream, error pages. Checked by a test that scans every API response and stream event for the test token and the fake Home Assistant's address. Done 2026-12-20: `tests/backend/leak-scan.test.js` scans every API answer and stream event, for a person and a tablet.
 - [x] Every state attribute that can carry a credential is filtered (`entity_picture*`, `access_token`, URLs with a `token` parameter), checked against the Home Assistant source of the running version for every domain the dashboard shows. Done 2026-12-20: a per-domain allowlist of attributes; the live states had no value with a token or URL (counts only).
-- [ ] Logs, diagnostics and the exported configuration hold no credential, identity header or Home Assistant address. Logs: tested. Diagnostics and the export: checked by reading only; a test is still to add.
+- [x] Logs, diagnostics and the exported configuration hold no credential, identity header or Home Assistant address. Logs: tested. Diagnostics and the export: tested since 2026-12-21 (`tests/unit/export-diag-leak.test.js`): fields outside the schema are dropped at every level on load, import and export, and the diagnostics show only what the browser reports about itself.
 - [x] Secret scan of the full git history of every branch (gitleaks or equivalent), the CI logs, and every published image, not only the deployed one. Done 2026-12-20: gitleaks over every commit on every branch, the CI logs since the last scan, and a Trivy secret scan of every published image tag: none found.
 
 Injection and input handling
@@ -654,16 +654,16 @@ Result
 
 ### Phase 3 acceptance criteria
 
-- [ ] Dashboard runs reliably in k3s.
-- [ ] Browser accesses only dashboard service.
-- [ ] Dashboard backend accesses HA through in-cluster networking only.
-- [ ] HA API is not exposed outside the cluster or through public ingress; inside the cluster only the dashboard namespace reaches it for this application.
-- [ ] Remote dashboard access is possible only over VPN.
-- [ ] No credentials or household-identifying data in public repo, image, logs or CI.
-- [ ] CI tests and security checks pass.
+- [x] Dashboard runs reliably in k3s. The preview since 2026-11-15, production since 2026-12-21; restart, Home Assistant restart and rescheduling tested (7.5).
+- [x] Browser accesses only dashboard service. `connect-src 'self'` on every page (7.5).
+- [x] Dashboard backend accesses HA through in-cluster networking only. Internal service DNS; observed traffic 2026-12-21 (7.5).
+- [x] HA API is not exposed outside the cluster or through public ingress; inside the cluster only the dashboard namespace reaches it for this application. See 7.3 and 7.5.
+- [x] Remote dashboard access is possible only over VPN. Tested 2026-12-03 (7.4); route unchanged (7.5).
+- [x] No credentials or household-identifying data in public repo, image, logs or CI. Scans of 2026-12-20 (7.4) and the privacy check in `scripts/verify.sh`.
+- [x] CI tests and security checks pass. CI and the image workflow green for v0.16.0 (2026-12-20); `scripts/verify.sh` passes.
 - [x] Security review (7.4) approved, no open critical or high finding.
-- [ ] Rollback procedure is documented and verified.
-- [ ] User explicitly approves production deployment.
+- [x] Rollback procedure is documented and verified. Documented in the chart's README; verified by a dry run, not a real revert (owner's choice, 7.5).
+- [x] User explicitly approves production deployment. 2026-12-21.
 
 ## 8. Cross-phase quality gates
 
@@ -1052,6 +1052,7 @@ Append an entry whenever meaningful work is completed:
 - Completed: the owner approved the security review and accepted its remaining low and info items.
 - Completed: the 7.5 checks (evidence there). The data moved to network storage so the pod is no longer tied to one worker; a one-time copy kept every tablet paired.
 - Open: the device tests (7.6); commands, only after their own approval.
+- Later that day: 7.3 and the Phase 3 acceptance criteria checked against the live deployment; a test now covers the diagnostics and the exported configuration (7.4). Phase 3 is accepted except what needs commands or the devices.
 
 ## 12. Open questions / required inputs
 
