@@ -13,7 +13,7 @@ Build a lightweight, responsive Home Assistant dashboard that reproduces the fou
 3. Energy/property overview: solar production, battery, energy balance and consumption.
 4. Whole-home overview: interactive isometric floor plan, room states and quick controls.
 
-Target hardware is an Apple iPad Air 2, iPhone 13, and current desktop browsers. The dashboard must be local-first; remote access is permitted only through VPN.
+Target hardware is a wall tablet on Safari 15, a phone and current desktop browsers. The dashboard must be local-first; remote access is permitted only through VPN.
 
 ### Delivery phases
 
@@ -51,7 +51,7 @@ These apply across every phase, branch, tool, artifact, test, screenshot, CI job
 
 ### 2.3 Device compatibility and responsive behavior
 
-- Target: Apple iPad Air 2, iPhone 13 and desktop.
+- Target: a wall tablet on Safari 15, a phone and desktop.
 - On iPhone/narrow layouts, **hide the large 3D/isometric artwork and interactive floor plan entirely**. Do not scale it down to a tiny, unreadable or untappable size. Replace it with a purpose-built compact room/status interface.
 - On iPad and desktop, display the artwork at a useful size with legible labels and practical touch targets.
 - Use responsive breakpoints based on available layout width, not device-name detection alone.
@@ -209,7 +209,7 @@ Checked against the Home Assistant source (`cast/media_player.py` and `media_pla
 - Sign-in is enforced by the backend, never by the browser alone. A login screen in the frontend only would protect nothing. Two modes, no password store of our own:
   - Behind a sign-in proxy: the backend trusts the identity the proxy passes on, and only from that proxy.
   - Home Assistant account: people sign in at Home Assistant with the account they have.
-- Device pairing for a wall tablet: the tablet shows a short-lived code, a signed-in person approves it on another device, and the tablet gets its own long-lived session that can be revoked. Reason: on 2026-11-16 the identity provider's login page did not render on the iPad Air 2 (Safari 15) and its session ends when the browser closes.
+- Device pairing for a wall tablet: the tablet shows a short-lived code, a signed-in person approves it on another device, and the tablet gets its own long-lived session that can be revoked. Reason: on 2026-11-16 the identity provider's login page did not render on the Tablet (Safari 15) and its session ends when the browser closes.
 - No access token is typed into the dashboard during setup. The connection uses the token from a Secret, set up on the server (a sign-in at Home Assistant from the setup is parked, 2026-11-18). This keeps the rule that the browser never handles a Home Assistant credential.
 - Not verified: whether Home Assistant's own sign-in page renders on Safari 15. If it does not, pairing is the only way in for that tablet.
 
@@ -223,7 +223,7 @@ Checked against the Home Assistant source (`cast/media_player.py` and `media_pla
 
 - Every sheet (room, settings, music, setup and the other panels that slide up) shows the iOS-style handle at the top, which suggests that pulling down closes it. That must be true: dragging the sheet down by its handle or header follows the finger, and letting go past a threshold, or with a quick flick, closes it. Otherwise it springs back.
 - A pull that starts inside scrolled content scrolls that content; only at its top does a further pull move the sheet, as on iOS.
-- Works with touch on Safari 15 (iPad Air 2) and current iPhone Safari, and with a mouse drag on desktop. The close button and Escape stay.
+- Works with touch on Safari 15 and current iPhone Safari, and with a mouse drag on desktop. The close button and Escape stay.
 - Respects reduced motion (no spring animation, it simply closes). A sheet that must not be dismissed by accident (an unsaved form, a confirmation, the child lock PIN) asks or ignores the pull instead.
 
 ## 3. Proposed technical approach
@@ -272,7 +272,7 @@ Planning/discovery only. This phase does not authorize implementation or live-sy
 - [x] Confirm `dashboard-architecture.png` is available and review it. Replaced by an equivalent diagram, redrawn in `docs/architecture.md`.
 - [x] Review repository contents and Git history for accidental secrets before use. Audit 2026-11-23 (`docs/security-and-privacy.md`).
 - [x] Define public-repository safety baseline: `.gitignore`, secret scanning, dependency scanning, safe logging and sanitized fixtures. `scripts/privacy-check.mjs` in every verify; Renovate for dependencies.
-- [x] Select a lightweight stack after checking iPad Air 2 browser compatibility. Dependency-free frontend, small Node backend (section 3).
+- [x] Select a lightweight stack after checking Safari 15 compatibility. Dependency-free frontend, small Node backend (section 3).
 - [x] Review current HA Helm chart and namespace layout read-only; do not modify. Read-only, for the preview.
 - [x] Prepare a sanitized `ha-mcp` discovery checklist; do not export raw inventory. Every discovery recorded as counts and key names only.
 - [x] Define measurable performance budgets and repeatable test procedures. Done 2026-11-30 (`docs/device-testing.md`, performance budgets and the per-check results record).
@@ -331,7 +331,7 @@ Closed: the owner moved on to Phase 2 on 2026-11-15. Open items below need the o
 ### 5.5 Responsive and performance
 
 - [x] Define tablet/desktop and narrow-phone layouts.
-- [ ] Test iPad Air 2 logical viewport sizes and iPhone 13 viewport sizes.
+- [ ] Test the tablet's and the phone's logical viewport sizes.
 - [ ] Test iPad portrait/landscape and iPhone portrait.
 - [x] Avoid unnecessary animation and respect reduced-motion preferences.
 - [x] Keep charts/artwork lightweight and avoid large runtime bundles.
@@ -457,7 +457,7 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 - [x] Initial loading, live updates and reconnection, against the fake Home Assistant.
 - [x] Browser traffic goes to the dashboard backend only (`connect-src 'self'` in the page's policy).
 - [ ] Each control and its failure path: step 10.
-- [ ] English, Dutch and every theme with live data on the preview, and the iPad Air 2 and iPhone 13: `docs/device-testing.md`.
+- [ ] English, Dutch and every theme with live data on the preview, and the tablet and phone: `docs/device-testing.md`.
 - [ ] Load time, memory, latency and long-session stability on the devices: `docs/device-testing.md`.
 
 ### 6.6 Configurable layout and controls
@@ -514,7 +514,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 - [x] Live state changes arrive through WebSocket without page reload. Tested; running in the preview.
 - [x] No HA credentials are exposed to browser code, storage or network responses. Tests, the allowlist filter and the image scans.
 - [x] Required integration categories work or have documented limitations. Steps 4 to 9, limits in `docs/phase-2-architecture.md`.
-- [ ] iPad Air 2 and iPhone 13 usability/performance tests pass.
+- [ ] Tablet and phone usability/performance tests pass.
 - [ ] Language and theme behavior pass with live state.
 - [x] Local setup is repeatable without committing secrets. `README.md`, `docs/deployment.md`.
 - [x] Public-repository privacy review passes. Audit 2026-11-23, images rescanned 2026-11-29.
@@ -639,8 +639,8 @@ Result
 ### 7.6 Feature verification in the cluster
 
 - [ ] Room-to-area discovery and live updates work through the in-cluster backend.
-- [ ] EV charging and the network views are tested against the deployment on the iPad Air 2 and iPhone 13.
-- [ ] Music: several speakers and groups on the iPad Air 2 and iPhone 13, including speakers that disconnect, become unavailable or stop, and proof that stopping or grouping one target leaves the others playing.
+- [ ] EV charging and the network views are tested against the deployment on the tablet and phone.
+- [ ] Music: several speakers and groups on the tablet and phone, including speakers that disconnect, become unavailable or stop, and proof that stopping or grouping one target leaves the others playing.
 
 ### Phase 3 deliverables
 
@@ -687,8 +687,8 @@ Result
 
 ### Compatibility and performance
 
-- [ ] iPad Air 2 tested on-device where possible.
-- [ ] iPhone 13 tested on-device.
+- [ ] Tablet tested on-device where possible.
+- [ ] Phone tested on-device.
 - [x] Desktop tested.
 - [x] Core functionality does not depend on unsupported browser APIs. `eslint-plugin-compat` against the supported browsers.
 - [x] No avoidable heavy animation or excessive resource usage. Only the energy flow, off with reduced motion.
@@ -770,7 +770,7 @@ Milestones are tracked in four separate columns, so implemented, tested and inde
 | Implemented | Merged on `main` |
 | Tested | Automated tests pass, against fakes (identity provider, Home Assistant), never the real ones |
 | Verified in the preview | Seen working in the cluster preview against the real Home Assistant, checked by someone other than the code's author or with recorded evidence. "Reported" means claimed earlier and not re-checked |
-| Verified on a device | Checked on the real iPad Air 2 or iPhone 13, following `docs/device-testing.md` |
+| Verified on a device | Checked on the real tablet or phone, following `docs/device-testing.md` |
 
 This tracker is the only place that holds milestone status; other documents link here.
 
@@ -785,7 +785,7 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
 | Phase 3: Cluster deployment | Early preview only | The preview runs in the cluster in live, read-only mode since 2026-11-18, now release v0.16.0 (releases to the preview under a standing permission since 2026-11-29). Everything else in Phase 3 is not started and needs its own approval |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
-| Target-device testing | Not started | Only "the preview opens on the iPad Air 2 after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
+| Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
@@ -795,7 +795,7 @@ The preview runs release v0.16.0 (2026-12-20). Work merged after that is not in 
 |---|---|---|---|---|
 | 1. Backend skeleton | Yes | Yes | Yes: health and sign-in redirect answer (2026-11-23) | n/a |
 | 2. OIDC sign-in | Yes | Yes | Partly: the redirect to sign-in answers; a full sign-in is reported by the owner | **Not tested:** Safari 15 cookie persistence after closing Safari and after a restart |
-| 3. Pairing | Yes | Yes, including that removing a device ends its live stream | No | **Not tested:** pairing on the iPad Air 2 after a Safari restart and after 7 days in use, and the wipe after 3 days switched off |
+| 3. Pairing | Yes | Yes, including that removing a device ends its live stream | No | **Not tested:** pairing on the tablet after a Safari restart and after 7 days in use, and the wipe after 3 days switched off |
 | 4. Home Assistant, read-only | Yes | Yes | Yes: connected to the real instance, one reconnect seen in the log | n/a |
 | 5. Configuration in the backend | Yes | Yes, including the sync between devices | Reported: browser checks against the real backend | Not tested |
 | 6. Live states, backend | Yes | Yes, including the allowlist filter (every domain since 2026-11-29) and the address and location drops | Yes: every state it served was scanned on 2026-11-25 (v0.2.0) and with the allowlist on 2026-11-29 (v0.5.0): no address, coordinate, account or tracker id, geocoded address, Wi-Fi name or picture address | n/a |
@@ -812,7 +812,7 @@ The preview runs release v0.16.0 (2026-12-20). Work merged after that is not in 
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
 | Security review (7.4) | Review done 2026-12-20 (code and the running preview, no test pod); its fixes are merged (#101 to #110) and in v0.16.0; the report waits for the owner's approval | | | |
 
-Explicitly outstanding until tested on the hardware: **Safari 15 cookie persistence on the iPad Air 2**, and **all iPhone 13 acceptance** (`docs/device-testing.md`). Neither may be marked done from an emulator or a desktop browser.
+Explicitly outstanding until tested on the hardware: **Safari 15 cookie persistence on the tablet**, and **all phone acceptance** (`docs/device-testing.md`). Neither may be marked done from an emulator or a desktop browser.
 
 ### Approval log
 
@@ -902,7 +902,7 @@ Append an entry whenever meaningful work is completed:
 - Completed: the four mocked screens in English and Dutch with three theme modes; requirements 2.7 to 2.10 as working mocks (heating target control, floors and rooms editor, card layout editing, rooms linked to areas with entity inclusion and exclusion, optional EV charging, network views All, UniFi and Zigbee, export and import of the configuration); tooling, tests, CI and documentation.
 - Tests/evidence: `scripts/verify.sh` passes (ESLint, Stylelint, 46 unit tests, privacy check). Browser checks at desktop, tablet landscape and portrait, and phone size in both themes and languages; details in `docs/testing.md`.
 - Privacy/security review: passed. Synthetic labels and ids only, no addresses, no credentials, no network calls (`connect-src 'none'`). The reference screenshots and the supplied architecture image are not in the repository.
-- Blockers: none for Phase 1. Not tested on a real iPad Air 2 or iPhone 13.
+- Blockers: none for Phase 1. Not tested on a real tablet or phone.
 - Approval needed: review of Phase 1, then explicit approval before any Phase 2 work (live Home Assistant, `ha-mcp` discovery).
 
 ## Progress update: 2026-11-17
@@ -1067,7 +1067,7 @@ Resolve these at the appropriate gate; do not block the planning document on det
 - [x] Owner: confirm the namespace decision A8 (own namespace, as deployed) as authoritative (section 2.6). Confirmed 2026-11-23.
 - [x] Confirm desired LAN/VPN access enforcement point during Phase 3 review. Direction 2026-11-15: forward auth at the ingress. Replaced 2026-11-17: OIDC by the backend (or a Home Assistant account), live in the preview since 2026-11-18.
 - [ ] Owner: which other screens should wait for the household PIN on a paired tablet? Already behind it: calendar events, who is home, the Network tab. Candidates, each visible to a guest today: (1) camera events and, once shown, images; (2) alarm and lock states, once shown (whether the house is armed or empty); (3) the motion timeline and "motion now" on the plan (where people are); (4) energy history (daily routine, absence); (5) what is playing; (6) the paired-devices list under Settings (names, last seen); (7) room and device names on the plan (the house layout). Recommendation: 1, 2 and 6 behind the PIN; 3, 4, 5 and 7 stay, a guest uses them and they say little without the calendar and presence. Asked 2026-12-20; nothing changes without an answer.
-- [ ] Confirm minimum browser versions after checking iPad Air 2 installed iOS/Safari version. Assumed Safari 15 (iPadOS 15.8 is the last release for that model); the installed version is not confirmed.
+- [ ] Confirm minimum browser versions after checking the tablet's installed iOS/Safari version. Assumed Safari 15 (iPadOS 15.8 is the tablet's last release); the installed version is not confirmed.
 - [x] Follow-up, approved 2026-11-27 (review of 2026-11-26): the live-state filter as an allowlist for every domain, not only people, trackers and zones. Built 2026-11-29.
 - [x] Follow-up, approved 2026-11-27: picture responses `private, no-cache` (revalidated, so a removed device stops showing a picture at once), with a test that a removed device's next picture request is refused. Built 2026-11-29.
 - [x] Follow-up, approved 2026-11-27: choose which people the dashboard shows. Built 2026-11-29 (Settings, People).
@@ -1078,4 +1078,4 @@ Resolve these at the appropriate gate; do not block the planning document on det
 
 ## 13. Definition of done
 
-The project is complete when all three phases pass acceptance criteria and approvals; the dashboard reproduces the four approved views; English/Dutch switching is immediate; theme modes behave correctly and remain readable; the iPhone layout hides large artwork in favor of a usable compact interface; iPad Air 2 and iPhone 13 have been tested; required integrations work through REST and WebSocket; local-first and VPN-only access rules are verified; HA API traffic stays inside the cluster, between the dashboard and Home Assistant namespaces only; and public repository, CI, images, logs and documentation contain no secrets or household-identifying information.
+The project is complete when all three phases pass acceptance criteria and approvals; the dashboard reproduces the four approved views; English/Dutch switching is immediate; theme modes behave correctly and remain readable; the iPhone layout hides large artwork in favor of a usable compact interface; Tablet and phone have been tested; required integrations work through REST and WebSocket; local-first and VPN-only access rules are verified; HA API traffic stays inside the cluster, between the dashboard and Home Assistant namespaces only; and public repository, CI, images, logs and documentation contain no secrets or household-identifying information.

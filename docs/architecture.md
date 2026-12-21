@@ -38,7 +38,7 @@ Data flows one way: fixture and configuration go through `applyConfig()`, the vi
 
 | Decision | Reason |
 |---|---|
-| Plain ES modules, no framework, no build | The oldest target is Safari 15 on an iPad Air 2; nothing to transpile, nothing to load |
+| Plain ES modules, no framework, no build | The oldest target is Safari 15 on the wall tablet; nothing to transpile, nothing to load |
 | Views return strings | The whole UI renders in Node, so every screen is covered by unit tests without a browser |
 | Strict Content-Security-Policy, no inline styles | The page may only connect to its own backend (`connect-src 'self'`; Phase 1 had `'none'`); positions go through the CSSOM |
 | Generated floor plan | It stays correct when rooms are added or moved, and no real floor plan is ever published |

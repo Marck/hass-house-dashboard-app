@@ -1,4 +1,4 @@
-/* Targets Safari 15 (iPad Air 2) and current browsers: no nesting, :has(), container queries or range media syntax. */
+/* Targets Safari 15 and current browsers: no nesting, :has(), container queries or range media syntax. */
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }

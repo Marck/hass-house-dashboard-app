@@ -39,7 +39,7 @@ Mock only, on synthetic speakers. Covered by unit tests: a playing group stands 
 
 Checked in a browser at 1440x1000, 1024x768 dark and 390x844, in English and Dutch: switching tabs, stopping a speaker and a group, the card falling back to one speaker, making and dissolving a temporary group, group volume, the room status on the floor plan, and the settings (rename, unmanage, group members, preferred speaker, hidden artist). No horizontal overflow, no control under 40 px.
 
-Not tested: real speakers, Home Assistant, the iPad Air 2 and iPhone 13. Three facts about Home Assistant that shape the feature were read in its source and are recorded in plan section 2.12; none was tried against a running instance.
+Not tested: real speakers, Home Assistant, the tablet and phone. Three facts about Home Assistant that shape the feature were read in its source and are recorded in plan section 2.12; none was tried against a running instance.
 
 ## Wall tablet readiness, 2026-11-16
 
@@ -77,7 +77,7 @@ No console or Content-Security-Policy errors in any of these.
 
 ## Not tested
 
-- A real iPad Air 2 or iPhone 13. Everything above is an emulated viewport on a desktop.
+- A real tablet or phone. Everything above is an emulated viewport on a desktop.
 - Safari 15 itself. Compatibility is enforced by lint rules, not by running that browser.
 - Touch input, and a screen reader.
 - Performance on old hardware.
@@ -117,7 +117,7 @@ Commands exist in the code but are off unless `COMMANDS_ENABLED` is exactly `tru
 
 Status 2026-11-23. Nothing below has been run on a real device. Emulated viewports and lint rules do not count as device evidence.
 
-| Area | iPad Air 2, Safari 15 | iPhone 13 | Desktop |
+| Area | Tablet, Safari 15 | Phone | Desktop |
 |---|---|---|---|
 | OIDC sign-in and cookie after a Safari restart | Opened after login once (2026-11-16, reported); persistence not tested | Not tested | Reported working in the browser |
 | Pairing after a Safari restart and after 7 days in use; a wipe after 3 days switched off | Not tested | n/a | n/a |
