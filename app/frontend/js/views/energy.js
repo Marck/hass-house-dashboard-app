@@ -6,12 +6,19 @@ import { esc } from '../util.js';
 import { act, live, cardGrid, demoNote } from './parts.js';
 import { evCard } from './ev.js';
 
-/** Live: only what Home Assistant provides; irrigation and the generator are not live, so they are left out. */
+/**
+ * Live: only what Home Assistant provides; irrigation and the generator are not live, so they are left out.
+ * Without a power sensor (W) for the house or the sun, today's total (kWh) stands in, labelled as today's.
+ */
 function liveFlowItems({ d, t, f }) {
   const e = d.energy;
   const items = [];
-  if (e.house !== null) items.push({ key: 'house', icon: 'home', tone: 'blue', value: f.unit(e.house, 'W'), label: t('energy.house') });
-  if (e.solar !== null) items.push({ key: 'solar', icon: 'sun', tone: 'amber', value: f.unit(e.solar, 'W'), label: t('energy.solar') });
+  const now = (key, ic, tone, watts, kwh) => {
+    if (watts !== null) items.push({ key, icon: ic, tone, value: f.unit(watts, 'W'), label: t(`energy.${key}`) });
+    else if (kwh !== null && kwh !== undefined) items.push({ key, icon: ic, tone, value: f.unit(kwh, 'kWh', 1), label: t(`energy.${key}Today`) });
+  };
+  now('house', 'home', 'blue', e.house, e.today.consumed);
+  now('solar', 'sun', 'amber', e.solar, e.today.solar);
   if (e.battery && e.battery.soc !== null) {
     items.push({ key: 'battery', icon: 'battery', tone: 'teal', value: f.pct(e.battery.soc), label: e.battery.power === null ? t('battery.title') : t(e.battery.power < 0 ? 'energy.charging' : 'energy.discharging', { watts: f.unit(Math.abs(e.battery.power), 'W') }) });
   }
@@ -83,6 +90,7 @@ function liveStatus({ d, t, f }) {
       <header><span class="ic-box">${icon('star')}</span><h2>${t('energy.status')}</h2><time>${f.time(d.now.h, d.now.m)}</time></header>
       <h3>${t('energy.today.title')}</h3>
       ${tiles ? `<div class="pair">${tiles}</div>` : `<p class="muted">${t('energy.today.none')}</p>`}
+      ${d.energy.house === null && d.energy.solar === null ? `<p class="muted">${t('energy.noPower')}</p>` : ''}
     </aside>`;
 }
 

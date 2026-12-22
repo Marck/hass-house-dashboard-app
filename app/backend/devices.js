@@ -78,6 +78,14 @@ export function createDevices({ store, ttlMs = DEVICE_IDLE_DAYS * DAY, now = Dat
       }
       return { device: view(device), touched };
     },
+    /** A new name for a device; its session and tokens stay as they are. */
+    rename(id, name) {
+      const device = devices.find((d) => d.id === id && d.expires > now());
+      if (!device) return null;
+      device.name = name;
+      save();
+      return view(device);
+    },
     revoke(id) {
       const before = devices.length;
       devices = devices.filter((d) => d.id !== id);

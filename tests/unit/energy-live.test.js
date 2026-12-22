@@ -125,3 +125,25 @@ test('every odd state Home Assistant can send is no reading', () => {
   assert.equal(reading({ x: { s: '12', a: null } }, 'x'), null, 'no unit, no reading');
   assert.equal(reading({ x: st(' 1.5e3 ', 'W') }, 'x'), 1500);
 });
+
+test('without a power sensor the artwork shows today\'s totals, labelled as today\'s, and says where to pick sensors', () => {
+  const noPower = buildEnergy(SNAP, {}, AUTO, {}, NOW);
+  assert.equal(noPower.energy.house, null);
+  assert.equal(noPower.energy.solar, null);
+  const withPower = buildEnergy(SNAP, STATES, { ...AUTO, solar: 'sensor.pv_power', grid: 'sensor.grid_power' }, {}, NOW);
+  for (const lang of ['en', 'nl']) {
+    const view = (data) => {
+      const { c, d } = setup({ lang, state: { view: 'energy', layout: 'tablet' } });
+      Object.assign(d, data);
+      return { html: appView(c), t: c.t };
+    };
+    const { html, t } = view(noPower);
+    const callouts = html.match(/<button[^>]*class="callout[\s\S]*?<\/button>/g) || [];
+    assert.equal(callouts.length, 2, `${lang}: house and sun`);
+    assert.ok(callouts.every((b) => /kWh/.test(b)), 'in kWh');
+    assert.ok(html.includes(t('energy.houseToday')) && html.includes(t('energy.solarToday')), 'labelled as today');
+    assert.ok(html.includes(t('energy.noPower')), 'and where to pick a power sensor');
+    const live = view(withPower);
+    assert.ok(!live.html.includes(live.t('energy.solarToday')) && !live.html.includes(live.t('energy.noPower')), 'with power sensors, watts and no hint');
+  }
+});

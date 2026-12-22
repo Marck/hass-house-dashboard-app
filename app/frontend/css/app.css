@@ -43,8 +43,10 @@ main:focus { outline: none; }
 .ic-box { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--raised); color: var(--teal); box-shadow: var(--shadow-sm); }
 
 /* ---------- Layout ---------- */
-.page { max-width: 1680px; margin: 0 auto; padding: 18px 40px 56px; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+:root { --page-y: 18px; --page-x: 40px; --top-h: 54px; }
+.page { max-width: 1680px; margin: 0 auto; padding: var(--page-y) var(--page-x) 56px; }
+/* --top-h is also the height of the floating child-lock control, so the lock lines up with the top bar's buttons. */
+.top { min-height: var(--top-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; margin-bottom: 18px; }
 h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
@@ -352,7 +354,8 @@ h2 { font-size: 19px; font-weight: 600; }
 .sheet.is-leaving, .sheet.is-returning { transition: transform 0.2s ease-out; }
 .sheet section { margin-top: 22px; }
 .sheet-handle { position: absolute; left: 50%; top: 14px; width: 60px; height: 5px; margin-left: -30px; border-radius: 3px; background: var(--line-strong); }
-.sheet-close { position: absolute; right: 22px; top: 22px; }
+/* Sticky, so the way out stays in view while the sheet scrolls; the negative margins keep it out of the flow. */
+.sheet-close { position: sticky; top: -12px; z-index: 3; display: flex; margin: -12px -8px -36px auto; }
 .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 30px 70px 18px 0; }
 .sheet-head h2 { font-size: 36px; letter-spacing: -0.02em; }
 .sheet-tile { width: 190px; flex: none; margin-top: 10px; }
@@ -654,10 +657,11 @@ h2 { font-size: 19px; font-weight: 600; }
 /* ---------- Child lock ---------- */
 .lock-btn { position: relative; overflow: hidden; min-width: 150px; background: var(--amber-soft); color: var(--amber); box-shadow: 0 0 0 1.5px var(--amber-fill); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .lock-btn > * { pointer-events: none; }
-.lock-float { position: fixed; top: calc(env(safe-area-inset-top) + 12px + var(--fatal-h, 0px)); right: calc(env(safe-area-inset-right) + 12px); z-index: 60; }
+/* On the top bar's row: same top, height and side margin as the page, so it lines up with the settings button. */
+.lock-float { position: fixed; top: calc(env(safe-area-inset-top) + var(--page-y) + var(--fatal-h, 0px)); right: calc(env(safe-area-inset-right) + max(var(--page-x), (100vw - 1680px) / 2 + var(--page-x))); z-index: 60; display: flex; align-items: center; height: var(--top-h); }
 .lock-float .lock-btn { box-shadow: var(--shadow-pop), 0 0 0 1.5px var(--amber-fill); }
 .lock-now { box-shadow: var(--shadow-pop); }
-.has-lock .top { padding-right: 64px; }
+.has-lock .top { padding-right: 58px; }
 .is-locked .top { padding-right: 172px; }
 .has-lock .sheet { top: calc(76px + var(--fatal-h, 0px)); }
 .hold-fill { position: absolute; left: 0; bottom: 0; width: 0; height: 5px; background: var(--amber); }
@@ -688,7 +692,8 @@ h2 { font-size: 19px; font-weight: 600; }
   .grid-home { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 1099px) {
-  .page { padding: 16px 20px 48px; }
+  :root { --page-y: 16px; --page-x: 20px; }
+  .page { padding-bottom: 48px; }
   .hero { grid-template-columns: 1fr; }
   .grid-net { grid-template-columns: 1fr; }
   .wan-top { grid-template-columns: 1fr; }
@@ -703,7 +708,8 @@ h2 { font-size: 19px; font-weight: 600; }
 
 /* ---------- Phone: narrow or short viewports. The large artwork is not rendered at all. ---------- */
 @media (max-width: 699px), (max-height: 499px) {
-  .page { padding: 12px 14px 110px; }
+  :root { --page-y: 12px; --page-x: 14px; }
+  .page { padding-bottom: 110px; }
   h1 { font-size: 28px; }
   .top { margin-bottom: 16px; }
   .top-actions { margin-left: auto; gap: 8px; }
@@ -720,7 +726,7 @@ h2 { font-size: 19px; font-weight: 600; }
   .sheet-head { margin-right: 56px; }
   .sheet-head h2 { font-size: 28px; }
   .sheet-tile { display: none; }
-  .sheet-close { right: 14px; top: 16px; }
+  .sheet-close { top: -14px; margin: -14px -2px -34px auto; }
   .light-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .light { min-height: 130px; padding: 14px; }
   .batt-art { width: 96px; }
