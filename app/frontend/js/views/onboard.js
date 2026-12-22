@@ -67,8 +67,9 @@ function devicesLive(c) {
   // Each tablet's lock and rights (step 10), opened one at a time.
   const panel = (id) => (s.tabletOpen === id ? tabletPanel(c, id) : '');
   const list = (s.devices || []).map((d) => row('link', esc(d.name),
-    t('devices.lastUsed', { date: new Date(d.lastSeen).toLocaleDateString() }),
+    t('devices.lastUsed', { date: new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) }),
     `<span class="btn-row">${s.tablet && s.tablet.tablets && s.tablet.tablets[d.id] ? `<button type="button" class="btn${s.tabletOpen === d.id ? ' is-on' : ''}" aria-pressed="${s.tabletOpen === d.id}" ${act('tablet-open', d.id)}><span>${t('tablet.settings')}</span></button>` : ''}
+      <button type="button" class="btn" ${act('device-rename', d.id)}><span>${t('devices.rename')}</span></button>
       <button type="button" class="btn" ${act('device-revoke', d.id)}><span>${t('devices.remove')}</span></button></span>`, ' ed-wrap') + panel(d.id));
   const none = s.devices && !s.devices.length ? `<p class="muted ed-gap">${t('devices.none')}</p>` : '';
   const arming = s.confirm === 'devices-all';

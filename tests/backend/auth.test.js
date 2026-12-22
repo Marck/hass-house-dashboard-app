@@ -629,3 +629,21 @@ test('OIDC_ACCESS_GROUP is optional and must be a name', () => {
   assert.equal(authSettings({ ...env, OIDC_ACCESS_GROUP: 'dashboard-users' }).accessGroup, 'dashboard-users');
   assert.throws(() => authSettings({ ...env, OIDC_ACCESS_GROUP: 'a\nb' }), /group name/);
 });
+
+test('a person renames a paired device; a device, another site or an empty name cannot', async () => {
+  const person = await signIn();
+  const { device } = await pairDevice(person, 'Rename me');
+  const listed = async () => JSON.parse((await call('/api/devices', { cookie: person })).body).devices;
+  const { id } = (await listed()).find((d) => d.name === 'Rename me');
+  const rename = (cookie, name, headers = ORIGIN, target = id) => call(`/api/devices/${target}`, { method: 'PATCH', cookie, headers, body: { name } });
+  assert.equal((await rename(device, 'Mine')).status, 403, 'a device cannot rename');
+  assert.equal((await rename(person, 'Elsewhere', { origin: 'https://evil.example' })).status, 403, 'another site cannot');
+  assert.equal((await rename(person, '   ')).status, 400, 'a name is needed');
+  assert.equal((await rename(person, 'x', ORIGIN, 'nope')).status, 404);
+  const res = await rename(person, `  Kitchen ${'x'.repeat(60)}  `);
+  assert.equal(res.status, 200);
+  const name = JSON.parse(res.body).device.name;
+  assert.ok(name.startsWith('Kitchen') && name.length === 40, 'trimmed, at most 40 characters');
+  assert.equal((await listed()).find((d) => d.id === id).name, name);
+  assert.equal(JSON.parse((await call('/api/me', { cookie: device })).body).name, name, 'the device keeps its session under the new name');
+});

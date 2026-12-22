@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
 import { appView } from '../../app/frontend/js/views/app.js';
 import { kindOf, isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
-import { TABLET_RIGHTS } from '../../app/frontend/js/views/tablet.js';
+import { TABLET_RIGHTS, withTabletChange } from '../../app/frontend/js/views/tablet.js';
 
 const PAIRED = { signedIn: true, kind: 'device', name: 'Hall' };
 const PERSON = { signedIn: true, kind: 'person', name: 'A' };
@@ -139,4 +139,33 @@ test('"enabled for commands" is offered for switches only, and enabling asks a s
   const asking = appView(setup({ state: { room, roomCfg: true, confirm: `cmd:${sw}` } }).c);
   assert.ok(asking.includes('Tap again to allow switching it from the dashboard'));
   assert.equal(kindOf('entity-commands'), 'settings', 'a setting: locked away on a locked device');
+});
+
+test('a paired tablet without a household PIN says where a person sets it', () => {
+  const { c } = setup({ state: { settings: true, me: PAIRED, tablet: self('locked', false), devices: null, pairForm: { code: '', name: '' } } });
+  const html = appView(c);
+  assert.ok(html.includes(c.t('household.noPin')), 'it points to Settings, Devices');
+  assert.ok(!html.includes('data-action="household-pin"'), 'and offers no PIN pad without a PIN');
+});
+
+test('each paired device can be renamed and shows the time it was last used', () => {
+  const { c } = personSettings(TAB);
+  c.s.devices = [{ id: 'd1', name: 'Hall', created: 0, lastSeen: Date.UTC(2026, 11, 22, 9, 41) }];
+  const html = appView(c);
+  assert.ok(html.includes('data-action="device-rename" data-arg="d1"'));
+  const used = html.match(/<small>[^<]*2026[^<]*<\/small>|<small>[^<]*26[^<]*<\/small>/);
+  assert.ok(used && /\d{1,2}[:.]\d{2}/.test(used[0]), `a time, not only a date: ${used && used[0]}`);
+});
+
+test('a person\'s change shows at once: the switch moves on the tap, before the answer and its "Saved"', () => {
+  const { c } = personSettings(TAB);
+  const before = c.s.tablet;
+  const switchOn = (html, key) => /aria-checked="true"/.test((html.match(new RegExp(`<button[^>]*data-action="tablet-right"[^>]*data-val="${key}"[^>]*>`)) || [''])[0]);
+  assert.equal(switchOn(appView(c), 'climate'), false);
+  c.s.tablet = withTabletChange(before, 'd1', { rights: { ...TAB.rights, climate: true } });
+  assert.equal(switchOn(appView(c), 'climate'), true, 'on as soon as it is tapped');
+  assert.equal(before.tablets.d1.rights.climate, false, 'the state it came from is not changed');
+  assert.equal(c.s.tablet.tablets.d1.rights.lights, true, 'the other rights stay');
+  assert.equal(withTabletChange(before, 'nope', { idle: 5 }), before, 'no such tablet, nothing changes');
+  assert.equal(withTabletChange(before, 'd1', { idle: 5 }).tablets.d1.idle, 5);
 });

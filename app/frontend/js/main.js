@@ -21,7 +21,7 @@ import { buildLive, applyStates, removeStates, sunFrom, ageMotion } from './live
 import { toCommand, answerOf } from './command.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
-import { PIN6, TABLET_RIGHTS } from './views/tablet.js';
+import { PIN6, TABLET_RIGHTS, withTabletChange } from './views/tablet.js';
 import { morphChildren } from './morph.js';
 import { isField, pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
 
@@ -439,15 +439,21 @@ function loadTablet() {
   });
 }
 
-/** A person's change to a tablet or to commands; the answer as a toast, then the settings again. */
-function tabletSave(method, path, body) {
+/**
+ * A person's change to a tablet or to commands. With `shown` (one tablet's
+ * change) it shows at once; the settings are read back from the backend, and
+ * only then the answer as a toast, so "Saved" never comes before the switch moves.
+ */
+function tabletSave(method, path, body, shown = null) {
+  if (shown) {
+    s.tablet = withTabletChange(s.tablet, body.device, shown);
+    render();
+  }
   return api(method, path, body).then(({ status, body: answer }) => {
     const error = String((answer && answer.error) || '');
-    if (status === 200) toast('tablet.saved');
-    else if (/same/.test(error)) toast('tablet.samePin');
-    else if (/recent sign-in/.test(error)) toast('tablet.recent');
-    else toast('household.failed');
-    return loadTablet();
+    const message = status === 200 ? 'tablet.saved'
+      : (/same/.test(error) ? 'tablet.samePin' : (/recent sign-in/.test(error) ? 'tablet.recent' : 'household.failed'));
+    return loadTablet().then(() => toast(message));
   });
 }
 
@@ -883,15 +889,16 @@ const actions = {
   'tablet-right'(id, key) {
     const tab = s.tablet && s.tablet.tablets && s.tablet.tablets[id];
     if (!tab || !TABLET_RIGHTS.includes(key)) return false;
-    tabletSave('PUT', '/api/tablet/rights', { device: id, rights: { ...tab.rights, [key]: !tab.rights[key] } });
+    const rights = { ...tab.rights, [key]: !tab.rights[key] };
+    tabletSave('PUT', '/api/tablet/rights', { device: id, rights }, { rights });
     return false;
   },
   'tablet-method'(id, method) {
-    tabletSave('PUT', '/api/tablet/lock', { device: id, lock: { method } });
+    tabletSave('PUT', '/api/tablet/lock', { device: id, lock: { method } }, { method });
     return false;
   },
   'tablet-idle'(id, minutes) {
-    tabletSave('PUT', '/api/tablet/lock', { device: id, lock: { idle: Number(minutes) } });
+    tabletSave('PUT', '/api/tablet/lock', { device: id, lock: { idle: Number(minutes) } }, { idle: Number(minutes) });
     return false;
   },
   'tablet-pin'(id, which) {
@@ -1023,6 +1030,20 @@ const actions = {
         toast(oks.every(Boolean) ? 'toast.devicesRemoved' : 'toast.pairFailed', { n: oks.filter(Boolean).length });
         loadDevices();
       });
+  },
+  'device-rename'(id) {
+    const device = (s.devices || []).find((d) => d.id === id);
+    if (!device) return false;
+    const typed = window.prompt(i18n.tx('devices.renamePrompt'), device.name);
+    const name = typed === null ? '' : typed.trim().slice(0, 40);
+    if (!name || name === device.name) return false;
+    window.fetch(`/api/devices/${encodeURIComponent(id)}`, {
+      method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+    }).then((res) => {
+      toast(res.ok ? 'toast.deviceRenamed' : 'toast.pairFailed', { name });
+      loadDevices();
+    }).catch(() => toast('toast.pairFailed'));
+    return false;
   },
   'device-revoke'(id) {
     const device = (s.devices || []).find((d) => d.id === id);
@@ -1655,6 +1676,8 @@ function loadDevices() {
       if (!body) return;
       s.devices = Array.isArray(body.devices) ? body.devices : [];
       renderSoon();
+      // Each tablet's lock, rights and PINs: without them a device row has no Tablet settings button.
+      loadTablet();
     })
     .catch(() => {});
 }

@@ -333,12 +333,22 @@ export function createAuth({
     });
   }
 
+  /** A device's name as a person typed it: trimmed, at most 40 characters, never empty. */
+  const deviceName = (body) => String((body && body.name) || '').trim().slice(0, 40);
+
+  async function rename(req, res, id) {
+    const label = deviceName(await readJson(req));
+    if (!label) return json(res, 400, { error: 'name' });
+    const device = devices.rename(id, label);
+    return device ? json(res, 200, { device }) : json(res, 404, { error: 'not found' });
+  }
+
   async function approve(req, res, who) {
     const miss = misses.get(who.key);
     if (miss && miss.count >= MAX_MISSES && miss.until > now()) return json(res, 429, { error: 'too many tries' });
     const body = await readJson(req);
     const code = normalizeCode(body && body.code);
-    const label = String((body && body.name) || '').trim().slice(0, 40);
+    const label = deviceName(body);
     if (!label) return json(res, 400, { error: 'name' });
     prune();
     const entry = [...pairing.values()].find((p) => p.code === code && !p.approved);
@@ -380,6 +390,7 @@ export function createAuth({
     if (req.method === 'POST' && url.pathname === '/api/devices/approve') return approve(req, res, who).then(() => true);
     const m = /^\/api\/devices\/([\w-]{1,32})$/.exec(url.pathname);
     if (req.method === 'DELETE' && m) return json(res, devices.revoke(m[1]) ? 200 : 404, {}), true;
+    if (req.method === 'PATCH' && m) return rename(req, res, m[1]).then(() => true);
     return json(res, 404, { error: 'not found' }), true;
   }
 

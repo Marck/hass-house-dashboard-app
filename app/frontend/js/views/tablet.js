@@ -49,6 +49,19 @@ export function pin6Pad({ s, t }) {
 const row = (ic, title, help, control, cls = '') => `<div class="tile ed-row${cls}"><span class="ic-box">${icon(ic)}</span>
   <span class="ed-name"><b>${title}</b><small>${help}</small></span>${control}</div>`;
 
+/**
+ * A person's change to one tablet, shown at once while it is saved: the switch
+ * moves on the tap, not after the answer. Returns the tablet state with the
+ * change, or the same state when there is no such tablet. The backend's answer
+ * replaces it afterwards, so a refused change springs back.
+ */
+export function withTabletChange(tablet, id, change) {
+  const tab = tablet && tablet.tablets && tablet.tablets[id];
+  if (!tab) return tablet;
+  const next = { ...tab, ...change, rights: { ...tab.rights, ...(change.rights || {}) } };
+  return { ...tablet, tablets: { ...tablet.tablets, [id]: next } };
+}
+
 /** What a person sets for one tablet: rights, how it unlocks, both PINs, lock now. */
 export function tabletPanel(c, id) {
   const { s, t } = c;
@@ -92,8 +105,9 @@ export function tabletSelf(c) {
   const { s, t } = c;
   if (!(s.me && s.me.kind === 'device') || !s.tablet) return '';
   const open = s.tablet.level === 'household';
+  const hasPin = Boolean(s.tablet.pins && s.tablet.pins.household);
   const control = open
     ? `<button type="button" class="btn" ${act('household-close')}><span>${t('household.close')}</span></button>`
-    : (s.tablet.pins && s.tablet.pins.household ? `<button type="button" class="btn" ${act('household-pin')}><span>${t('household.enter')}</span></button>` : '');
-  return row('lock', t(`tablet.level.${s.tablet.level}`), esc(t(open ? 'household.openHelp' : 'household.help')), control, ' ed-wrap');
+    : (hasPin ? `<button type="button" class="btn" ${act('household-pin')}><span>${t('household.enter')}</span></button>` : '');
+  return row('lock', t(`tablet.level.${s.tablet.level}`), esc(t(open ? 'household.openHelp' : (hasPin ? 'household.help' : 'household.noPin'))), control, ' ed-wrap');
 }
