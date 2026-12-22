@@ -6,7 +6,7 @@
 
 # Stage 1 records which commit this is. It runs on the build machine's own
 # architecture; its output is plain files, so nothing has to be emulated.
-FROM --platform=$BUILDPLATFORM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS info
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS info
 WORKDIR /src
 COPY package.json package-lock.json ./
 # The runtime dependencies are plain JavaScript, so installing them here (on the
@@ -29,7 +29,7 @@ RUN GIT_SHA="$GIT_SHA" GIT_TAG="$GIT_TAG" GIT_MODIFIED="$GIT_MODIFIED" BUILD_CHA
 # the only two programs that used it (apk and busybox's ssl_client): Node
 # bundles its own OpenSSL, zlib and CA certificates. It writes nothing at run time, so the root filesystem can be
 # read-only. User 101 matches the chart's securityContext; it only reads files.
-FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && apk del --no-cache apk-tools libapk ssl_client libssl3 libcrypto3

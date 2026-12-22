@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.18.0, commands off. Open: commands (their own approval) and the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.18.1, commands off. Open: commands (their own approval) and the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.18.0 (2026-12-22). Work merged after that is not in production yet.
+Production runs release v0.18.1 (2026-12-22). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1054,7 +1054,8 @@ Append an entry whenever meaningful work is completed:
 - Open: the device tests (7.6); commands, only after their own approval.
 - Later that day: 7.3 and the Phase 3 acceptance criteria checked against the live deployment; a test now covers the diagnostics and the exported configuration (7.4). Phase 3 is accepted except what needs commands or the devices.
 - Released v0.17.0 to production: the outside review's fixes (#115) and docs without device models (#116).
-- Released v0.18.0 (2026-12-22), the owner's remarks from the wall tablet: the child lock lines up with the top bar, a sheet's close button stays in view while it scrolls, a person's Settings shows each tablet's settings (where the household PIN is set; they never loaded), the tablet says where its household PIN is set, paired devices can be renamed and show the time they were last used, a tablet setting moves on the tap and "Saved" follows it (it came first), and the energy artwork shows today's totals when Home Assistant's Energy settings name no power sensor.
+- Released v0.18.1 (2026-12-22), the owner's remarks from the wall tablet: the child lock lines up with the top bar, a sheet's close button stays in view while it scrolls, a person's Settings shows each tablet's settings (where the household PIN is set; they never loaded), the tablet says where its household PIN is set, paired devices can be renamed and show the time they were last used, a tablet setting moves on the tap and "Saved" follows it (it came first), and the energy artwork shows today's totals when Home Assistant's Energy settings name no power sensor.
+- v0.18.0 was tagged but never published: the image scan stopped it on a critical CVE in Node 26.13.1 (fixed in 26.15.1). v0.18.1 is the same code on the new base image, which also replaces the Node that v0.17.0 ran on.
 - Next (owner, 2026-12-22): a design and layout review of every screen by a reviewer expert in layout and interaction design, for what is not logical.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
