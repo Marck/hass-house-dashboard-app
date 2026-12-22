@@ -1,6 +1,7 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { LABEL_MAX } from '../config.js';
+import { unlockMethod } from '../lock.js';
 
 /**
  * Attributes for an interactive element. data-fid is a stable id used to put
@@ -34,11 +35,37 @@ export function select({ label, input, arg = '', options }) {
 /** A committed text field of the editors. */
 export const textInput = (label, input, arg, value) => `<input type="text" class="input" maxlength="${LABEL_MAX}" value="${esc(value)}" aria-label="${label}" data-input="${input}" data-arg="${esc(arg)}" data-fid="${input}:${esc(arg)}" autocomplete="off" autocapitalize="sentences" spellcheck="false">`;
 
+/** The way to unlock while locked: a hold or a tap that opens the PIN pad. */
+export function lockButton({ s, t }) {
+  const hold = unlockMethod(s.lock) === 'hold';
+  return `<button type="button" class="btn lock-btn" aria-label="${t(hold ? 'lock.unlockHold' : 'lock.unlockPin')}"${hold ? ' data-hold="unlock"' : ''} ${act('unlock')}>
+    ${icon('lock')}<span>${t('lock.locked')}</span><i class="hold-fill" aria-hidden="true"></i></button>`;
+}
+
+/**
+ * The child lock control while the lock is on: unlock while locked, "lock now"
+ * while unlocked. It is the top bar's last item, and every sheet repeats it in
+ * its own bar, so a sheet never covers it and it never covers content.
+ */
+export function lockControl(c) {
+  const { s, t } = c;
+  if (!s.lock.enabled) return '';
+  return s.locked ? lockButton(c)
+    : `<button type="button" class="icon-btn lock-now" aria-label="${t('lock.now')}" ${act('lock-now')}>${icon('lock')}</button>`;
+}
+
+/**
+ * A sheet's top row, sticky while it scrolls: the child lock and close. It is a
+ * row of its own, so no control of the sheet ever scrolls beside or under them.
+ */
+export const sheetBar = (c, close, { lock = true, handle = true } = {}) => `<div class="sheet-bar">
+    ${handle ? '<span class="sheet-handle" aria-hidden="true"></span>' : ''}${lock ? lockControl(c) : ''}
+    <button type="button" class="icon-btn sheet-close" aria-label="${c.t('common.close')}" ${act(close)}>${icon('close')}</button></div>`;
+
 /** A sheet over the page: the room, a settings screen or a picker. */
 export const sheet = (c, head, body) => `<div class="sheet-backdrop" data-action="close-sheet"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">
-    <span class="sheet-handle" aria-hidden="true"></span>
-    <button type="button" class="icon-btn sheet-close" aria-label="${c.t('common.close')}" ${act('close-sheet')}>${icon('close')}</button>
+    ${sheetBar(c, 'close-sheet')}
     <header class="sheet-head">${head}</header>${body}</div>`;
 
 export const eyebrow = (left, right = '', ic = '') => `<div class="eyebrow"><h3>${ic ? icon(ic) : ''}${left}</h3>${right ? `<span>${right}</span>` : ''}</div>`;

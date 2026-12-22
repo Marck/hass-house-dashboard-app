@@ -3,7 +3,7 @@
 // backend decides (commands.js); this only shows its answers (GET /api/tablet).
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { act, toggle, seg, eyebrow } from './parts.js';
+import { act, toggle, seg, eyebrow, sheetBar } from './parts.js';
 
 export const PIN6 = 6;
 export const TABLET_RIGHTS = ['lights', 'music', 'climate', 'switches', 'scenes', 'watering'];
@@ -30,14 +30,15 @@ export function householdOpen({ s, t }) {
 }
 
 /** The 6-digit pad: the household or unlock PIN on a tablet, or a person setting one. */
-export function pin6Pad({ s, t }) {
+export function pin6Pad(c) {
+  const { s, t } = c;
   const p = s.pin6;
   const title = p.mode === 'set' ? t(p.which === 'household' ? 'household.setHousehold' : 'household.setUnlock') : t(p.mode === 'household' ? 'household.enter' : 'lock.enterPin');
   const dots = Array.from({ length: PIN6 }, (_, i) => `<i class="${i < p.entry.length ? 'is-on' : ''}"></i>`).join('');
   const key = (digit) => `<button type="button" class="pin-key" ${act('pin6-digit', String(digit))}>${digit}</button>`;
   return `<div class="sheet-backdrop" data-action="pin6-cancel"></div>
     <div class="sheet pinpad" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <button type="button" class="icon-btn sheet-close" aria-label="${t('common.close')}" ${act('pin6-cancel')}>${icon('close')}</button>
+      ${sheetBar(c, 'pin6-cancel', { lock: false, handle: false })}
       <h2 id="sheet-title">${title}</h2>
       ${p.mode === 'set' ? `<p class="muted">${t('household.pinRule')}</p>` : ''}
       <p class="pin-dots" role="status" aria-label="${t('lock.pinProgress', { n: p.entry.length, total: PIN6 })}">${dots}</p>
