@@ -105,7 +105,7 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 | Supply chain | Privacy check on every verify; history, CI logs and pull requests scanned (2026-11-23) | Yes | Yes | n/a | n/a |
 |  | Every published image scanned for credentials (2026-11-23; v0.2.0 to v0.6.0 on 2026-11-29) | Yes | n/a | n/a | n/a |
 |  | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Yes | Yes | n/a | n/a |
-|  | Every published image: an SBOM (attached to the release) and a scan failing on a critical finding, plus the dependency audit; since 2026-12-21 both run on an unpublished candidate, and only the scanned archive is pushed (commit tag, then channel tag) | Yes | Yes | n/a | n/a |
+|  | Every published image: an SBOM (attached to the release) and a scan of both architectures (the shared `Marck/actions/scan-image`; amd64 only before it) failing on a critical finding that has a fix, plus the dependency audit; since 2026-12-21 both run on an unpublished candidate, and only the scanned archive is pushed (commit tag, then channel tag) | Yes | Yes | n/a | n/a |
 |  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Not yet verified | n/a |
 | Commands | Built (step 10): allowlisted, confirmed, per tablet rights; off unless `COMMANDS_ENABLED=true`, off in production | Yes | Yes | n/a | n/a |
 
@@ -121,7 +121,7 @@ The release image is not free of known vulnerabilities. What is left, with the e
 | | CVE-2026-84786 | High | with a Node release | DANE-enabled TLS clients; Node does not support DANE |
 | | CVE-2026-107493 | High | with a Node release | reading a failing PEM certificate list into a stack; the backend loads no external certificate files and sets no extra CAs |
 
-How this was established: the system OpenSSL packages (where the scanner reported the five identifiers ten times, once per library) are removed from the image together with the only two programs that linked them (`apk` and busybox's `ssl_client`, found by checking every executable and library in the image); Node links neither (checked with `ldd`) and uses its bundled CA certificates (no setting tells it otherwise; the identity provider's discovery loads over them). The exposure column for Node's bundled copy is an assessment from the published descriptions, not a test. The owner accepted these as monitored residual risk on 2026-12-03. They are reassessed on every Node and Alpine release (a new Node base image arrives through Renovate), and the image scan on every release fails on a critical finding.
+How this was established: the system OpenSSL packages (where the scanner reported the five identifiers ten times, once per library) are removed from the image together with the only two programs that linked them (`apk` and busybox's `ssl_client`, found by checking every executable and library in the image); Node links neither (checked with `ldd`) and uses its bundled CA certificates (no setting tells it otherwise; the identity provider's discovery loads over them). The exposure column for Node's bundled copy is an assessment from the published descriptions, not a test. The owner accepted these as monitored residual risk on 2026-12-03. They are reassessed on every Node and Alpine release (a new Node base image arrives through Renovate), and the image scan on every release fails on a critical finding that has a fix; one without a fix is only listed in the run's summary.
 
 ## People and pictures
 

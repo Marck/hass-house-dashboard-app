@@ -53,27 +53,13 @@ jobs:
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --output type=oci,dest=candidate.tar .
-      # A software bill of materials for the candidate, kept as a workflow artifact.
-      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      # Both architectures. Fails on a critical vulnerability that has a fix, before
+      # anything is pushed; the summary lists every finding. Keeps the SBOMs as an artifact.
+      - uses: Marck/actions/scan-image@d8853df8ee7f69ed2c3556102c1f72b70856b5b1 # v1.0.0
         with:
           image: oci-archive:candidate.tar
-          format: spdx-json
-          output-file: sbom.spdx.json
-          artifact-name: sbom.spdx.json
-          upload-release-assets: false
-      # Fails on a critical vulnerability, before anything is pushed; every finding is listed in the summary.
-      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        id: scan
-        with:
-          sbom: sbom.spdx.json
-          fail-build: true
-          severity-cutoff: critical
-          output-format: table
-          output-file: vulnerabilities.txt
-      - name: Vulnerability summary
-        if: always() && steps.scan.outcome != 'skipped'
-        run: |
-          { echo '## Vulnerabilities'; echo '```'; cat vulnerabilities.txt 2>/dev/null || echo 'no report'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          platforms: linux/amd64,linux/arm64
+          sbom-artifact: sbom
       # Only now: the scanned archive itself, digests unchanged, first under its
       # commit (immutable), then the channel tag that moves to it.
       - name: Publish
