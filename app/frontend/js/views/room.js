@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from '../model.js';
 import { thermoScale } from '../charts.js';
-import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig } from './parts.js';
+import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar } from './parts.js';
 
 const MODE_ICONS = { auto: 'auto', cool: 'snow', dry: 'drop', heat: 'flame', fan: 'fan' };
 const FANS = ['auto', 'low', 'medium', 'high'];
@@ -212,8 +212,7 @@ export function roomSheet(c, id) {
 
   return `<div class="sheet-backdrop" data-action="close-sheet"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">
-      <span class="sheet-handle" aria-hidden="true"></span>
-      <button type="button" class="icon-btn sheet-close" aria-label="${t('common.close')}" ${act('close-sheet')}>${icon('close')}</button>
+      ${sheetBar(c, 'close-sheet')}
       <header class="sheet-head">
         <div><h2 id="sheet-title">${roomName(c, id)}</h2><p class="lead">${sub.join(', ')}</p></div>
         <svg class="sheet-tile" viewBox="0 0 200 120" aria-hidden="true" focusable="false">

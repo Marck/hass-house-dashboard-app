@@ -2,9 +2,8 @@ import { icon, FLAGS } from '../icons.js';
 import { LANGS } from '../i18n/index.js';
 import { MODES, SUN_STATES } from '../theme.js';
 import { netViews } from '../config.js';
-import { act, seg, canEditConfig } from './parts.js';
+import { act, seg, canEditConfig, lockControl } from './parts.js';
 import { editBar } from './editor.js';
-import { lockFloat } from './lock.js';
 
 const NAV = [['home', 'home'], ['energy', 'bolt'], ['network', 'network']];
 
@@ -43,7 +42,7 @@ export function shell(c, body, overlay) {
   const nav = NAV.filter(([id]) => id !== 'network' || netViews(cfg).length)
     .map(([id, ic]) => `<a class="seg-item${s.view === id ? ' is-on' : ''}" href="#/${id}"${s.view === id ? ' aria-current="page"' : ''} data-fid="nav:${id}">${icon(ic)}<span>${t(`nav.${id}`)}</span></a>`).join('');
   const hidden = overlay ? ' aria-hidden="true"' : '';
-  // While the child lock is on the bar is empty: the lock itself floats (lockFloat).
+  // While the device is locked only the lock control stays (lockControl).
   const editLayout = canEditConfig(s) ? `<button type="button" class="btn btn-compact${s.edit ? ' is-on' : ''}" aria-pressed="${s.edit}" aria-label="${t('layout.edit')}" ${act('edit-layout')}>${icon('edit')}<span>${t('layout.edit')}</span></button>` : '';
   const actions = s.locked ? '' : `${editLayout}
         <div class="menu-root" data-menu-root>
@@ -61,11 +60,11 @@ export function shell(c, body, overlay) {
     <header class="top">
       <nav class="seg nav" aria-label="${t('nav.label')}">${nav}</nav>
       <div class="top-actions">
-        <span class="chip chip-demo">${t('mock.badge')}</span>
-        ${actions}
+        ${c.d.live ? '' : `<span class="chip chip-demo">${t('mock.badge')}</span>`}
+        ${actions}${lockControl(c)}
       </div>
     </header>
     ${s.edit && !s.locked ? editBar(c) : ''}
     <main id="main" tabindex="-1">${body}</main>
-  </div>${overlay}${lockFloat(c)}`;
+  </div>${overlay}`;
 }

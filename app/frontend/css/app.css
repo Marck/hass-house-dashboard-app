@@ -348,15 +348,21 @@ h2 { font-size: 19px; font-weight: 600; }
 
 /* ---------- Room sheet ---------- */
 .sheet-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: var(--scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity 0.2s ease-out; }
-.sheet { position: fixed; top: 24px; bottom: 0; left: 50%; z-index: 41; width: calc(100% - 32px); max-width: 1000px; padding: 34px 30px 36px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 34px 34px 0 0; background: var(--surface); background-image: linear-gradient(165deg, var(--glow) 0, var(--surface) 260px); box-shadow: var(--shadow-pop); transform: translateX(-50%) translateY(var(--pull, 0px)); }
+.sheet { --sheet-top: 24px; --sheet-pt: 34px; --sheet-px: 30px; position: fixed; top: var(--sheet-top); bottom: 0; left: 50%; z-index: 41; width: calc(100% - 32px); max-width: 1000px; padding: var(--sheet-pt) var(--sheet-px) 36px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 34px 34px 0 0; background: var(--surface); background-image: linear-gradient(165deg, var(--glow) 0, var(--surface) 260px); box-shadow: var(--shadow-pop); transform: translateX(-50%) translateY(var(--pull, 0px)); }
 /* Pulled down by the handle (plan 2.15): follows the finger, then closes or springs back. */
 .sheet.is-pulling { -webkit-user-select: none; user-select: none; }
 .sheet.is-leaving, .sheet.is-returning { transition: transform 0.2s ease-out; }
 .sheet section { margin-top: 22px; }
-.sheet-handle { position: absolute; left: 50%; top: 14px; width: 60px; height: 5px; margin-left: -30px; border-radius: 3px; background: var(--line-strong); }
+.sheet-handle { position: absolute; left: 50%; top: 6px; width: 60px; height: 5px; margin-left: -30px; border-radius: 3px; background: var(--line-strong); }
 /* Sticky, so the way out stays in view while the sheet scrolls; the negative margins keep it out of the flow. */
-.sheet-close { position: sticky; top: -12px; z-index: 3; display: flex; margin: -12px -8px -36px auto; }
-.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 30px 70px 18px 0; }
+/*
+ * The sheet's own top row (child lock, close), sticky at the sheet's top edge.
+ * Its background is the sheet's gradient at the sheet's size, so at rest it is
+ * seamless, and content scrolls under the row, never beside its buttons.
+ */
+.sheet-bar { position: -webkit-sticky; position: sticky; top: calc(-1 * var(--sheet-pt)); z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: calc(-1 * var(--sheet-pt)) calc(-1 * var(--sheet-px)) 0; padding: 14px calc(var(--sheet-px) - 8px) 8px; background: var(--surface) linear-gradient(165deg, var(--glow) 0, var(--surface) 260px) no-repeat top / 100% calc(100vh - var(--sheet-top)); }
+.sheet-close { display: flex; }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0 0 18px; }
 .sheet-head h2 { font-size: 36px; letter-spacing: -0.02em; }
 .sheet-tile { width: 190px; flex: none; margin-top: 10px; }
 .tile-top { fill: var(--plan-room); stroke: var(--plan-edge); stroke-width: 2; }
@@ -657,17 +663,12 @@ h2 { font-size: 19px; font-weight: 600; }
 /* ---------- Child lock ---------- */
 .lock-btn { position: relative; overflow: hidden; min-width: 150px; background: var(--amber-soft); color: var(--amber); box-shadow: 0 0 0 1.5px var(--amber-fill); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .lock-btn > * { pointer-events: none; }
-/* On the top bar's row: same top, height and side margin as the page, so it lines up with the settings button. */
-.lock-float { position: fixed; top: calc(env(safe-area-inset-top) + var(--page-y) + var(--fatal-h, 0px)); right: calc(env(safe-area-inset-right) + max(var(--page-x), (100vw - 1680px) / 2 + var(--page-x))); z-index: 60; display: flex; align-items: center; height: var(--top-h); }
-.lock-float .lock-btn { box-shadow: var(--shadow-pop), 0 0 0 1.5px var(--amber-fill); }
-.lock-now { box-shadow: var(--shadow-pop); }
-.has-lock .top { padding-right: 58px; }
-.is-locked .top { padding-right: 172px; }
-.has-lock .sheet { top: calc(76px + var(--fatal-h, 0px)); }
 .hold-fill { position: absolute; left: 0; bottom: 0; width: 0; height: 5px; background: var(--amber); }
 .lock-btn.is-holding .hold-fill { width: 100%; transition: width 3s linear; }
-.pinpad { top: auto; bottom: 0; max-width: 420px; padding: 30px 26px 34px; text-align: center; }
-.pinpad h2 { margin: 6px 56px 0; font-size: 22px; }
+.pinpad { --sheet-pt: 30px; --sheet-px: 26px; top: auto; bottom: 0; max-width: 420px; padding-bottom: 34px; text-align: center; }
+/* The pad does not scroll: its bar is a plain row. */
+.pinpad .sheet-bar { position: static; background: none; }
+.pinpad h2 { margin: 0; font-size: 22px; }
 .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 22px 0; }
 .pin-dots i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px var(--line-strong) inset; }
 .pin-dots i.is-on { background: var(--text); box-shadow: none; }
@@ -698,6 +699,11 @@ h2 { font-size: 19px; font-weight: 600; }
   .grid-net { grid-template-columns: 1fr; }
   .wan-top { grid-template-columns: 1fr; }
 }
+/* Landscape tablets with the child lock on: one more button, so the secondary labels go. */
+@media (max-width: 1099px) {
+  .has-lock .btn-compact { padding: 8px 12px; }
+  .has-lock .btn-compact span { display: none; }
+}
 /* Portrait tablets: the top bar keeps its icons and drops the secondary labels. */
 @media (max-width: 899px) {
   .cal-week:not(.is-list) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -722,11 +728,9 @@ h2 { font-size: 19px; font-weight: 600; }
   .grid-home, .grid-energy, .grid-wan, .climate-grid { grid-template-columns: 1fr; }
   .grid-stats { grid-template-columns: 1fr 1fr; }
   .big { font-size: 48px; }
-  .sheet { top: 10px; width: 100%; padding: 30px 16px 28px; border-radius: 26px 26px 0 0; }
-  .sheet-head { margin-right: 56px; }
+  .sheet { --sheet-top: 10px; --sheet-pt: 30px; --sheet-px: 16px; width: 100%; padding-bottom: 28px; border-radius: 26px 26px 0 0; }
   .sheet-head h2 { font-size: 28px; }
   .sheet-tile { display: none; }
-  .sheet-close { top: -14px; margin: -14px -2px -34px auto; }
   .light-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .light { min-height: 130px; padding: 14px; }
   .batt-art { width: 96px; }
