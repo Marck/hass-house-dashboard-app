@@ -5,7 +5,7 @@ import { netModel, netPresent, netStats } from '../model.js';
 import { netSources, netViews } from '../config.js';
 import { layoutNetwork } from '../art/netlayout.js';
 import { pingChart, outageBars, meter } from '../charts.js';
-import { act, seg, cardGrid, showId, demoNote } from './parts.js';
+import { act, seg, cardGrid, showId, demoNote, pageTitle } from './parts.js';
 import { householdGate, needsHousehold } from './tablet.js';
 
 const BANDS = { unifi: ['wired', 'g5', 'g24', 'unknown'], zigbee: ['zb'] };
@@ -205,7 +205,7 @@ function mapCard(c, m) {
 export function networkView(c) {
   const { s, d, cfg, t, tn, f } = c;
   // The network layout is for the household: a paired tablet needs its household window (step 10).
-  if (d.live && needsHousehold(s)) return `<div class="page-head"><div><h1>${t('nav.network')}</h1></div></div>${householdGate(c, t('nav.network'), 'network')}`;
+  if (d.live && needsHousehold(s)) return `<div class="page-head"><div>${pageTitle(c, 'net.title')}</div></div>${householdGate(c, t('nav.network'), 'network')}`;
   const present = netPresent(d, cfg);
   const views = netViews(cfg).filter((v) => v === 'all' || present.includes(v));
   const view = views.includes(s.netView) ? s.netView : 'all';
@@ -219,7 +219,7 @@ export function networkView(c) {
     { label: t('avail.title'), on: s.netTab === 'availability', attrs: act('net-tab', 'availability'), badge: open ? '<i class="dot is-warn"></i>' : '' },
   ]) : '';
   const lead = m.sources.length ? t(`net.lead.${mixed(m) ? 'all' : m.sources[0]}`, { nodes: f.num(st.nodes), online: f.num(st.online), offline: f.num(st.offline) }) : t('net.lead.none');
-  const head = `<div class="page-head"><div><h1>${t('net.title')}</h1><p class="lead">${lead}</p></div>
+  const head = `<div class="page-head"><div>${pageTitle(c, 'net.title')}<p class="lead">${lead}</p></div>
     ${tabs}<span class="chip"><i class="dot is-ok"></i>${t('common.live', { time: f.time(d.now.h, d.now.m) })}</span></div>${demoNote(c)}`;
   if (s.netTab === 'availability' && avail.items.length) return head + availability(c);
   if (!m.sources.length) {

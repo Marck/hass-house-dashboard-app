@@ -4,7 +4,7 @@ import { weekStart, ymd } from './views/calendar.js';
 import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
-import { resolveTheme, MODES, SUN_STATES } from './theme.js';
+import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './theme.js';
 import { commands, applyConfig, readOnlyEntity } from './model.js';
 import { musicCommands, groupable, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
@@ -76,7 +76,7 @@ const browserLang = (navigator.language || 'en').toLowerCase().startsWith('nl') 
 
 const s = {
   lang: LANGS.includes(prefs.lang) ? prefs.lang : browserLang,
-  theme: { mode: MODES.includes(prefs.mode) ? prefs.mode : 'auto', manual: prefs.manual === 'dark' ? 'dark' : 'light' },
+  theme: themePref(themeChoice(prefs)),
   sun: 'above', // Phase 1 mock. Phase 2 takes this from the Home Assistant sun state.
   layout: 'desktop',
   netWidth: 0,
@@ -162,7 +162,8 @@ function toast(key, params) {
 
 function currentLayout() {
   if (window.matchMedia('(max-width: 699px), (max-height: 499px)').matches) return 'phone';
-  return window.matchMedia('(min-width: 1100px)').matches ? 'desktop' : 'tablet';
+  if (window.matchMedia('(min-width: 1100px)').matches) return 'desktop';
+  return window.matchMedia('(min-width: 900px)').matches ? 'landscape' : 'tablet';
 }
 
 /** Positions come from data-style and are applied through the CSSOM, which a strict style-src allows. */
@@ -577,13 +578,9 @@ const actions = {
     i18n = createI18n(arg);
     savePrefs();
   },
-  'theme-mode'(arg) {
-    if (!MODES.includes(arg)) return;
-    s.theme.mode = arg;
-    savePrefs();
-  },
-  'theme-manual'(arg) {
-    s.theme.manual = arg === 'dark' ? 'dark' : 'light';
+  theme(arg) {
+    if (!THEMES.includes(arg)) return;
+    s.theme = themePref(arg);
     savePrefs();
   },
   sun(arg) {
@@ -708,9 +705,11 @@ const actions = {
   // ----- Card layout -----
   'edit-layout'() {
     s.edit = !s.edit;
+    // On a phone this is the only way into editing the floors, so it is the way out as well.
+    if (!s.edit && s.layout === 'phone') s.planEdit = false;
   },
   'card-move'(id, dir) {
-    if (edit.moveCard(cfg, s.view, id, dir)) commit();
+    if (edit.moveCard(cfg, s.view, id, dir, s.view === 'home' && s.layout === 'landscape')) commit();
   },
   'card-hide'(id) {
     if (edit.hideCard(cfg, s.view, id)) commit();

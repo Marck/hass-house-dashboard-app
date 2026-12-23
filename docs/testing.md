@@ -21,11 +21,12 @@ The views are string renderers, so the tests render the whole UI in Node.
 
 | File | Covers |
 |---|---|
-| `i18n.test.js` | English and Dutch have the same keys and placeholders; no German left; every screen, sheet, menu and edit mode renders in both languages and all three layouts with no missing key, no broken value and no inline style |
+| `i18n.test.js` | English and Dutch have the same keys and placeholders; no German left; every screen, sheet, menu and edit mode renders in both languages and all four layouts with no missing key, no broken value and no inline style |
 | `config.test.js` | Defaults; malformed or hostile input always becomes a valid configuration; every edit operation; a floor is removed only when empty; export and import round trip; the "Attic" acceptance scenario |
 | `model.test.js` | Theme resolver; entities through areas and devices; inclusion, exclusion and missing references; heating target control; network views and the shared coordinator; EV statistics and unit conversion |
 | `layout.test.js` | The generated floor plan and the network map never overlap, including 200 random floors |
 | `render.test.js` | No artwork on phones; button positions; "not configured is hidden, missing is an error"; card editing; network sources; typed names are escaped; every action the views emit has a handler |
+| `home-layout.test.js` | The home screen per layout: which cards sit beside the floor plan, moving cards within a column, chips that can be tapped first, the phone's title and one line of facts, one theme choice everywhere |
 | `contrast.test.js` | WCAG AA contrast of text pairs in both themes |
 | `lock.test.js` | Child lock: what each level blocks, unknown actions are blocked, every action the app emits is classified, PIN handling, the locked top bar, the lock is not in the exported configuration; diagnostics; build information |
 
@@ -72,6 +73,8 @@ Checked by hand in the desktop app's built-in browser (Chromium), with emulated 
 | 1024 x 768 | Dark, Dutch | Home, floor plan, editor | Pass |
 | 768 x 1024 | Light, Dutch and English | Home, top bar, add a floor named "Attic" with a room linked to an area, reload, move a room between floors, card reorder, remove, restore and reset, network with one source and with none, export and import, keyboard focus trap and Escape | Pass, after fixing a top bar overflow found here |
 | 390 x 844 | Light, Dutch | Home, network, room settings; no artwork rendered, no sideways scroll | Pass |
+
+The home layouts of v0.19.0 were measured with a script in Chrome, in 82 cases: 360, 375, 430, 768, 812 x 375, 900, 1024 and 1440 px, Dutch and English, unlocked, locked and in edit mode. No sideways scroll, no text cut off, no target under 44 px in the areas that changed, no room pin over another room's text.
 
 No console or Content-Security-Policy errors in any of these.
 

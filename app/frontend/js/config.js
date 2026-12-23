@@ -254,6 +254,20 @@ function shift(list, item, dir) {
   return true;
 }
 
+/** Home cards that sit beside the floor plan on a landscape tablet; the others need the width. */
+export const HOME_SIDE = ['lights', 'music'];
+
+/** Swap a card with its neighbour in the same column, so every move is one you see. */
+function shiftBeside(list, item, dir) {
+  const peers = list.filter((id) => HOME_SIDE.includes(id) === HOME_SIDE.includes(item));
+  const other = peers[peers.indexOf(item) + (dir === 'up' ? -1 : 1)];
+  if (!list.includes(item) || !other) return false;
+  const from = list.indexOf(item);
+  list[list.indexOf(other)] = item;
+  list[from] = other;
+  return true;
+}
+
 function toggleIn(list, item) {
   const at = list.indexOf(item);
   if (at < 0) list.push(item);
@@ -386,7 +400,8 @@ export const edit = {
     toggleIn(cfg.rooms[roomId].exclude, entityId);
     return true;
   },
-  moveCard: (cfg, view, id, dir) => Boolean(cfg.cards[view]) && shift(cfg.cards[view], id, dir),
+  /** beside: the home cards are in two groups (HOME_SIDE), a card moves within its own. */
+  moveCard: (cfg, view, id, dir, beside = false) => Boolean(cfg.cards[view]) && (beside ? shiftBeside : shift)(cfg.cards[view], id, dir),
   hideCard(cfg, view, id) {
     const list = cfg.cards[view];
     if (!list || !list.includes(id)) return false;

@@ -33,7 +33,7 @@ test('each level blocks what it says, and looking around always works', () => {
 });
 
 test('settings, editing, language and theme are blocked at every level', () => {
-  const always = ['settings', 'edit-layout', 'plan-edit', 'menu', 'lang', 'theme-mode', 'theme-manual', 'room-config', 'room-remove', 'floor-add',
+  const always = ['settings', 'edit-layout', 'plan-edit', 'menu', 'lang', 'theme', 'room-config', 'room-remove', 'floor-add',
     'card-hide', 'config-export', 'config-reset', 'config-import', 'lock-toggle', 'lock-scope', 'lock-pin', 'net-source', 'ev-map', 'room-label'];
   always.forEach((name) => LOCK_SCOPES.forEach((scope) => assert.equal(isBlocked(on({ scope }), true, name), true, `${scope}: ${name}`)));
 });

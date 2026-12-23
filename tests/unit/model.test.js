@@ -5,22 +5,22 @@ import { defaultConfig, edit } from '../../app/frontend/js/config.js';
 import {
   applyConfig, roomEntities, entityArea, roomSummary, homeSummary, lightState, netModel, netStats, evStats, acPhase, commands,
 } from '../../app/frontend/js/model.js';
-import { resolveTheme, MODES, SUN_STATES } from '../../app/frontend/js/theme.js';
+import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from '../../app/frontend/js/theme.js';
 import { setup, evConfigured } from './helpers.js';
 
-test('theme: dark only by manual choice or when the sun is known to be down', () => {
-  const expected = {
-    'manual/light': 'light', 'manual/dark': 'dark', 'auto/above': 'light', 'auto/below': 'dark', 'auto/unavailable': 'light', off: 'light',
-  };
-  MODES.forEach((mode) => {
-    ['light', 'dark'].forEach((manual) => {
-      SUN_STATES.forEach((sun) => {
-        const key = mode === 'manual' ? `manual/${manual}` : mode === 'auto' ? `auto/${sun}` : 'off';
-        assert.equal(resolveTheme({ mode, manual }, sun), expected[key], `${mode} ${manual} ${sun}`);
-      });
-    });
+test('theme: dark only by choice or when the sun is known to be down', () => {
+  SUN_STATES.forEach((sun) => {
+    assert.equal(resolveTheme(themePref('light'), sun), 'light');
+    assert.equal(resolveTheme(themePref('dark'), sun), 'dark');
+    assert.equal(resolveTheme(themePref('auto'), sun), sun === 'below' ? 'dark' : 'light');
   });
-  assert.equal(resolveTheme({ mode: 'nonsense' }, 'below'), 'light');
+});
+
+test('theme: a preference stored by an older version keeps its meaning', () => {
+  const stored = [[{ mode: 'manual', manual: 'dark' }, 'dark'], [{ mode: 'manual', manual: 'light' }, 'light'], [{ mode: 'off', manual: 'dark' }, 'light'],
+    [{ mode: 'auto', manual: 'dark' }, 'auto'], [{}, 'auto'], [{ mode: 'nonsense' }, 'auto']];
+  stored.forEach(([pref, choice]) => assert.equal(themeChoice(pref), choice, JSON.stringify(pref)));
+  THEMES.forEach((choice) => assert.equal(themeChoice(themePref(choice)), choice, 'what is stored reads back as the same choice'));
 });
 
 test('an entity inherits its area from its device unless it has its own', () => {

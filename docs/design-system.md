@@ -17,17 +17,22 @@ Meaning of the accents: teal is healthy or active, amber is light and warnings, 
 
 ## Themes
 
-Light and dark define the same tokens. The theme has three modes: Manual (your choice), Automatic (dark only while the sun is known to be down, otherwise light) and Off (always light).
+Light and dark define the same tokens. There is one choice, the same in the theme menu, the settings and the setup: Light, Dark or Automatic (dark only while the sun is known to be down, otherwise light).
 
 ## Layouts
 
 | Layout | When | Artwork |
 |---|---|---|
 | Phone | Up to 699 px wide, or up to 499 px high | None. Room list, flow tiles and device list instead |
-| Tablet | 700 to 1099 px | Floor plan, property illustration, network map |
+| Tablet | 700 to 899 px | Floor plan, property illustration, network map |
+| Landscape tablet | 900 to 1099 px | The same. On Home, lights and music sit beside the floor plan and the other cards below it |
 | Desktop | From 1100 px | The same, with wider grids |
 
-Below 900 px the top bar keeps its icons and drops secondary labels.
+Below 1024 px the top bar keeps its icons and drops secondary labels.
+
+On a phone the screen's title is in the top bar and the language and theme menus are in the settings. Home shows only what can be tapped as a chip; the other facts are one line of text. The pencil in the top bar starts editing, and the floors' own edit button follows it.
+
+On a landscape tablet a card moves within its own column. The user's card order is one list for every layout.
 
 ## Components
 

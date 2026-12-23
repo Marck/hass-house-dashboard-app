@@ -67,7 +67,7 @@ export function weekCard(c) {
     <button type="button" class="btn is-small" ${act('cal-week', 'today')}${(s.calWeek || 0) === 0 ? ' disabled' : ''}><span>${t('cal.thisWeek')}</span></button>
     <button type="button" class="icon-btn is-small" aria-label="${t('cal.next')}" ${act('cal-week', 'next')}${(s.calWeek || 0) >= 4 ? ' disabled' : ''}>${icon('chevron')}</button></span>`;
   const head = `<div class="eyebrow"><h2>${icon('calendar')}${t('card.week')}</h2>
-    <span class="eyebrow-ctl"><span>${t('cal.range', { from: dayMonth(s.lang, monday), to: dayMonth(s.lang, sunday) })}</span>${nav}</span></div>`;
+    <span class="eyebrow-ctl"><span${s.layout === 'phone' ? ' class="sr-only"' : ''}>${t('cal.range', { from: dayMonth(s.lang, monday), to: dayMonth(s.lang, sunday) })}</span>${nav}</span></div>`;
   if (!chosen.length) {
     return `<section class="card" id="card-week">${head}<p class="muted">${t('cal.none')}</p>
       <div class="btn-row"><button type="button" class="btn" ${act('settings')}>${icon('gear')}<span>${t('cal.choose')}</span></button></div></section>`;

@@ -8,7 +8,7 @@ import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { appView, context } from '../../app/frontend/js/views/app.js';
 
-export const LAYOUTS = ['desktop', 'tablet', 'phone'];
+export const LAYOUTS = ['desktop', 'landscape', 'tablet', 'phone'];
 
 const STATE = {
   theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', netWidth: 1000, view: 'home', room: null, roomCfg: false,

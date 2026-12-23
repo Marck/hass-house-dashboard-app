@@ -1,11 +1,11 @@
 // Screen D: whole-home overview.
 import { weekCard } from './calendar.js';
-import { personHidden } from '../config.js';
+import { personHidden, HOME_SIDE } from '../config.js';
 import { icon } from '../icons.js';
 import { homeSummary, roomSummary } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, live, cardGrid, roomName, roomNameRaw, floorName, canEditConfig, demoNote } from './parts.js';
+import { act, seg, live, cardGrid, roomName, roomNameRaw, floorName, canEditConfig, demoNote, pageTitle } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { householdOpen, needsHousehold } from './tablet.js';
@@ -106,7 +106,7 @@ export function homeView(c) {
   const face = (p) => (p.picture && /^person\.[a-z0-9_]+$/.test(p.id) ? `<img src="/api/ha/avatar/${p.id}" alt="" width="48" height="48" decoding="async">` : '');
   const people = d.people.filter((p) => !personHidden(c.cfg, p.id)).map((p) => `<li class="person"><span class="avatar">${icon('user')}${face(p)}<i class="dot is-${p.state}"></i></span>
     <span class="person-main"><b>${t(p.nameKey)}</b><small>${p.zoneKey ? t(p.zoneKey) : t(`person.state.${p.state}`)}</small></span>
-    ${Number.isFinite(p.battery) ? `<span class="person-batt" aria-label="${t('person.battery', { pct: f.pct(p.battery) })}">${f.pct(p.battery)}</span>` : ''}</li>`).join('');
+    ${s.layout !== 'phone' && Number.isFinite(p.battery) ? `<span class="person-batt" aria-label="${t('person.battery', { pct: f.pct(p.battery) })}">${f.pct(p.battery)}</span>` : ''}</li>`).join('');
 
   const openId = sum.doorsOpen[0];
   const doorGlyphs = sum.doors.map((id) => `<i class="door-glyph${d.rooms[id].door.open ? ' is-open' : ''}"></i>`).join('');
@@ -116,27 +116,47 @@ export function homeView(c) {
   const cam = d.camera;
   // The camera chip belongs to a room; it goes away when that room is removed.
   const camChip = d.rooms[cam.roomId]
-    ? `<button type="button" class="chip chip-btn" ${act('room', cam.roomId)}>${icon('camera')}${roomName(c, cam.roomId)} <b class="is-purple">${t(cam.eventKey)} ${f.time(cam.at.h, cam.at.m)}</b></button>` : '';
+    ? `<button type="button" class="chip chip-btn" ${act('room', cam.roomId)}>${icon('camera')}<span>${roomName(c, cam.roomId)} <b class="is-purple">${t(cam.eventKey)} ${f.time(cam.at.h, cam.at.m)}</b></span></button>` : '';
   const floorTabs = seg(t('plan.floors'), d.floors.map((fl) => ({ label: floorName(c, fl), on: fl.id === floor.id, attrs: act('floor', fl.id) })), 'seg-wrap');
-  const editBtn = !canEditConfig(s) ? '' : `<button type="button" class="btn${s.planEdit ? ' is-on' : ''}" aria-pressed="${s.planEdit}" ${act('plan-edit')}>${icon('edit')}<span>${t(s.planEdit ? 'common.done' : 'common.edit')}</span></button>`;
+  const phone = s.layout === 'phone';
+  // A phone starts editing in one place, the pencil in the top bar; the floors' own button follows it.
+  const mayEdit = canEditConfig(s) && !s.locked && (!phone || s.edit || s.planEdit);
+  const editLabel = t(s.planEdit ? 'common.done' : 'common.edit');
+  const editBtn = !mayEdit ? '' : `<button type="button" class="btn${s.planEdit ? ' is-on' : ''}" aria-pressed="${s.planEdit}" aria-label="${editLabel}" ${act('plan-edit')}>${icon('edit')}<span>${editLabel}</span></button>`;
 
-  return `<div class="page-head"><div><h1>${t('home.title')}</h1><p class="lead">${lead.join(' ')}</p></div></div>
+  const landscape = s.layout === 'landscape';
+  const household = (d.live && needsHousehold(s) && s.tablet && s.tablet.pins && s.tablet.pins.household
+    ? `<button type="button" class="chip chip-btn" ${act('household-pin')}>${icon('user')}<span>${t('household.peopleChip')}</span></button>` : '') + householdOpen(c);
+  const weather = d.live ? '' : `${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}`;
+  const battery = !d.live && d.energy.battery && d.energy.battery.soc !== null ? `${t('home.battery')} <b>${f.pct(d.energy.battery.soc)}</b>` : '';
+  const guard = d.live ? '' : `${t('guard.label')} <b>${t(d.guardKey)}</b>`;
+  const chip = (body, dot = '') => (body ? `<span class="chip">${dot}${body}</span>` : '');
+  const [climate, guarded] = [chip(weather) + chip(battery), chip(guard, '<i class="dot is-warn"></i>')];
+  let chips = `${household}${live(c)}${climate}${doorChip}${camChip}${guarded}`;
+  let facts = '';
+  if (phone) {
+    // Only what can be tapped looks like a button on a phone; the rest is one line of text (closed doors are in the lead).
+    chips = `${household}${openId ? doorChip : ''}${camChip}`;
+    facts = `<p class="home-facts"><i class="dot is-ok"></i>${[t('common.live', { time: f.time(d.now.h, d.now.m) }), weather, battery, guard].filter(Boolean).join(' · ')}</p>`;
+  } else if (landscape) {
+    // One row that can be swiped: what can be tapped comes first, so it is never out of view.
+    chips = `${household}${openId ? doorChip : ''}${camChip}${live(c)}${openId ? '' : doorChip}${climate}${guarded}`;
+  }
+
+  const main = `<div class="page-head"><div>${pageTitle(c, 'home.title')}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
     ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
-    <div class="chips">
-      ${d.live && needsHousehold(s) && s.tablet && s.tablet.pins && s.tablet.pins.household ? `<button type="button" class="chip chip-btn" ${act('household-pin')}>${icon('user')}${t('household.peopleChip')}</button>` : ''}
-      ${householdOpen(c)}
-      ${live(c)}
-      ${d.live ? '' : `<span class="chip">${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}</span>
-      ${d.energy.battery && d.energy.battery.soc !== null ? `<span class="chip">${t('home.battery')} <b>${f.pct(d.energy.battery.soc)}</b></span>` : ''}`}
-      ${doorChip}
-      ${camChip}
-      ${d.live ? '' : `<span class="chip"><i class="dot is-warn"></i>${t('guard.label')} <b>${t(d.guardKey)}</b></span>`}
-    </div>
+    ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}
     ${demoNote(c)}
     <section class="card plan" aria-label="${t('plan.title')}">
-      <div class="plan-head">${floorTabs}${s.locked ? '' : editBtn}</div>
-      ${s.layout === 'phone' ? roomList(c, floor) : floorplan(c, floor) + legend(c, hasDoors)}
+      <div class="plan-head">${floorTabs}${editBtn}</div>
+      ${phone ? roomList(c, floor) : floorplan(c, floor) + legend(c, hasDoors)}
       ${s.planEdit && !s.locked ? planEditor(c) : ''}
-    </section>
-    ${cardGrid(c, 'home', HOME_CARDS, 'grid-home')}`;
+    </section>`;
+
+  // Landscape tablet: the cards for daily use sit beside the floor plan, on the first screen.
+  const beside = (id) => HOME_SIDE.includes(id);
+  const side = landscape ? cardGrid(c, 'home', HOME_CARDS, 'home-side', beside) : '';
+  if (!side.includes('card-slot')) return `${main}${cardGrid(c, 'home', HOME_CARDS, 'grid-home')}`;
+  return `<div class="home-split"><div class="home-main">${main}</div>${side}</div>
+    ${cardGrid(c, 'home', HOME_CARDS, 'grid-home', (id) => !beside(id))}`;
 }

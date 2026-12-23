@@ -1,11 +1,12 @@
 import { icon, FLAGS } from '../icons.js';
 import { LANGS } from '../i18n/index.js';
-import { MODES, SUN_STATES } from '../theme.js';
+import { THEMES, SUN_STATES, themeChoice } from '../theme.js';
 import { netViews } from '../config.js';
 import { act, seg, canEditConfig, lockControl } from './parts.js';
 import { editBar } from './editor.js';
 
 const NAV = [['home', 'home'], ['energy', 'bolt'], ['network', 'network']];
+const TITLES = { home: 'home.title', energy: 'energy.title', network: 'net.title' };
 
 function langMenu({ s, t }) {
   const items = LANGS.map((lang) => {
@@ -17,17 +18,14 @@ function langMenu({ s, t }) {
 }
 
 function themeMenu({ s, t }) {
-  const { mode, manual } = s.theme;
-  const modes = MODES.map((id) => `<button type="button" class="menu-item mode${mode === id ? ' is-on' : ''}" role="radio" aria-checked="${mode === id}" ${act('theme-mode', id)}>
-    <span class="radio"></span><span class="mode-text"><b>${t(`theme.mode.${id}`)}</b><small>${t(`theme.desc.${id}`)}</small></span></button>`).join('');
+  const choice = themeChoice(s.theme);
+  const modes = THEMES.map((id) => `<button type="button" class="menu-item mode${choice === id ? ' is-on' : ''}" role="radio" aria-checked="${choice === id}" ${act('theme', id)}>
+    <span class="radio"></span><span class="mode-text"><b>${t(`theme.${id}`)}</b><small>${t(`theme.desc.${id}`)}</small></span></button>`).join('');
   let extra = '';
-  if (mode === 'manual') {
-    extra = seg(t('theme.manual.label'), ['light', 'dark'].map((v) => ({ label: t(`theme.${v}`), icon: v === 'light' ? 'sun' : 'moon', on: manual === v, attrs: act('theme-manual', v) })), 'seg-full');
-  }
-  if (mode === 'auto' && s.sunLive) {
+  if (choice === 'auto' && s.sunLive) {
     extra = `<p class="menu-note${s.sun === 'unavailable' ? ' is-warn' : ''}">${t('theme.sun.live', { state: t(`theme.sun.${s.sun}`) })}</p>
       ${s.sun === 'unavailable' ? `<p class="menu-note is-warn">${t('theme.sun.fallback')}</p>` : ''}`;
-  } else if (mode === 'auto') {
+  } else if (choice === 'auto') {
     extra = `<p class="menu-note">${t('theme.sun.title')}</p>
       ${seg(t('theme.sun.title'), SUN_STATES.map((v) => ({ label: t(`theme.sun.${v}`), on: s.sun === v, attrs: act('sun', v) })), 'seg-full')}
       ${s.sun === 'unavailable' ? `<p class="menu-note is-warn">${t('theme.sun.fallback')}</p>` : ''}`;
@@ -44,20 +42,24 @@ export function shell(c, body, overlay) {
   const hidden = overlay ? ' aria-hidden="true"' : '';
   // While the device is locked only the lock control stays (lockControl).
   const editLayout = canEditConfig(s) ? `<button type="button" class="btn btn-compact${s.edit ? ' is-on' : ''}" aria-pressed="${s.edit}" aria-label="${t('layout.edit')}" ${act('edit-layout')}>${icon('edit')}<span>${t('layout.edit')}</span></button>` : '';
-  const actions = s.locked ? '' : `${editLayout}
-        <div class="menu-root" data-menu-root>
+  // A phone has no room for these two; they are the first choices in the settings there.
+  const phone = s.layout === 'phone';
+  const menus = phone ? '' : `<div class="menu-root" data-menu-root>
           <button type="button" class="btn" aria-haspopup="true" aria-expanded="${s.menu === 'lang'}" ${act('menu', 'lang')}>${icon('globe')}<span>${t('lang.button')}</span></button>
           ${s.menu === 'lang' ? langMenu(c) : ''}
         </div>
         <div class="menu-root" data-menu-root>
           <button type="button" class="btn btn-compact" aria-haspopup="true" aria-expanded="${s.menu === 'theme'}" aria-label="${t('theme.button')}" ${act('menu', 'theme')}>${icon('theme')}<span>${t('theme.button')}</span></button>
           ${s.menu === 'theme' ? themeMenu(c) : ''}
-        </div>
+        </div>`;
+  const actions = s.locked ? '' : `${editLayout}
+        ${menus}
         <button type="button" class="icon-btn" aria-label="${t('settings.title')}" ${act('settings')}>${icon('gear')}</button>
 `;
   return `<div class="page"${hidden}>
     <a class="skip" href="#main">${t('a11y.skip')}</a>
     <header class="top">
+      ${phone ? `<h1 class="top-title">${t(TITLES[s.view])}</h1>` : ''}
       <nav class="seg nav" aria-label="${t('nav.label')}">${nav}</nav>
       <div class="top-actions">
         ${c.d.live ? '' : `<span class="chip chip-demo">${t('mock.badge')}</span>`}

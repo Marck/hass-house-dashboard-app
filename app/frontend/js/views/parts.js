@@ -54,6 +54,9 @@ export function lockControl(c) {
     : `<button type="button" class="icon-btn lock-now" aria-label="${t('lock.now')}" ${act('lock-now')}>${icon('lock')}</button>`;
 }
 
+/** A screen's title. On a phone it is in the top bar (shell), beside the buttons. */
+export const pageTitle = ({ s, t }, key) => (s.layout === 'phone' ? '' : `<h1>${t(key)}</h1>`);
+
 /**
  * A sheet's top row, sticky while it scrolls: the child lock and close. It is a
  * row of its own, so no control of the sheet ever scrolls beside or under them.
@@ -90,11 +93,12 @@ export const showId = (id) => esc(String(id).replace(/_/g, '-'));
 
 /**
  * The cards of one screen, in the user's order. In layout edit mode each card
- * gets move and remove buttons; every move works without dragging.
+ * gets move and remove buttons; every move works without dragging. only: draw
+ * just these cards, when a screen shows its cards in more than one place.
  */
-export function cardGrid(c, view, renderers, cls) {
+export function cardGrid(c, view, renderers, cls, only = () => true) {
   const { s, cfg, t, tx } = c;
-  const list = cfg.cards[view].filter((id) => renderers[id]);
+  const list = cfg.cards[view].filter((id) => renderers[id] && only(id));
   const slots = list.map((id, i) => {
     const body = renderers[id](c);
     if (!body) return '';
