@@ -39,7 +39,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Network | The map is readable without zooming. All, UniFi and Zigbee switch at once. |
 | Settings | Opens from the gear. Selects and text fields do not zoom the page. All diagnostics pass. |
 | Editing | Add a floor, move a room, reorder a card. Everything works with taps, nothing needs dragging. |
-| Child lock | Lock now. Controls answer with "Locked" and nothing switches. Hold for 3 seconds unlocks; letting go early does not. With a PIN, a wrong PIN is refused. It locks again by itself after the set time. |
+| Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. With a PIN, a wrong PIN is refused. It locks again by itself after the set time. |
 | Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. |
 | Endurance | Leave it open for an hour. It still responds and has not drifted. |
 | Sign-in | Sign in with OIDC. Close Safari, reopen: still signed in within the session time. |

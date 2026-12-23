@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { propertyArt, chipStyle } from '../art/property.js';
 import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
 import { esc } from '../util.js';
-import { act, live, cardGrid, demoNote, pageTitle } from './parts.js';
+import { act, cardGrid, demoNote, pageTitle } from './parts.js';
 import { evCard } from './ev.js';
 
 /**
@@ -47,6 +47,7 @@ function flowItems(c) {
 const callout = (item, style) => `<button type="button" class="callout${item.slim ? ' is-slim' : ''} tone-${item.tone}"${style ? ` data-style="${style}"` : ''} ${act('flow', item.key)}>
   <span class="ic-box">${icon(item.icon)}</span><span class="callout-text"><b>${item.value}</b><small>${item.label}</small></span></button>`;
 
+/** The status comes first: what to do now reads before the artwork. A desktop has them side by side. */
 function hero(c) {
   const { s, d, t, f } = c;
   const e = d.energy;
@@ -56,25 +57,29 @@ function hero(c) {
     : `<div class="property-art">${propertyArt(t('energy.artLabel'))}${items.map((item) => callout(item, chipStyle(item.key))).join('')}</div>`;
   if (e.live) {
     return `<section class="card hero">
-    <div class="hero-art"><div class="chips">${live(c)}</div>${art}</div>
     ${liveStatus(c)}
+    <div class="hero-art">${art}</div>
   </section>`;
   }
   return `<section class="card hero">
+    <aside class="tile status">
+      <div class="status-main">
+        <header><span class="ic-box">${icon('star')}</span><h2>${t('energy.status')}</h2><time>${f.time(d.now.h, d.now.m)}</time></header>
+        <h3>${t('energy.status.headline')}</h3>
+        <p>${t('energy.status.body', { hz: f.num(e.frequency, 2), watts: f.unit(e.solar, 'W'), potential: f.unit(e.solarPotential, 'kW', 2) })}</p>
+      </div>
+      <div class="status-side">
+        <div class="pair">
+          <div class="tile"><small>${t('energy.free')}</small><b>≈ ${f.unit(e.free, 'kW', 2)}</b></div>
+          <div class="tile"><small>${t('energy.untilSunset')}</small><b>≈ ${f.unit(e.untilSunset, 'kWh', 1)}</b></div>
+        </div>
+        <p class="tip">${icon('bulb')}<span>${t('energy.tip')}</span></p>
+      </div>
+    </aside>
     <div class="hero-art">
-      <div class="chips">${live(c)}<span class="chip">${icon('sun')}${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}</span></div>
+      <div class="chips"><span class="chip">${icon('sun')}${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}</span></div>
       ${art}
     </div>
-    <aside class="tile status">
-      <header><span class="ic-box">${icon('star')}</span><h2>${t('energy.status')}</h2><time>${f.time(d.now.h, d.now.m)}</time></header>
-      <h3>${t('energy.status.headline')}</h3>
-      <p>${t('energy.status.body', { hz: f.num(e.frequency, 2), watts: f.unit(e.solar, 'W'), potential: f.unit(e.solarPotential, 'kW', 2) })}</p>
-      <div class="pair">
-        <div class="tile"><small>${t('energy.free')}</small><b>≈ ${f.unit(e.free, 'kW', 2)}</b></div>
-        <div class="tile"><small>${t('energy.untilSunset')}</small><b>≈ ${f.unit(e.untilSunset, 'kWh', 1)}</b></div>
-      </div>
-      <p class="tip">${icon('bulb')}<span>${t('energy.tip')}</span></p>
-    </aside>
   </section>`;
 }
 
@@ -87,10 +92,13 @@ function liveStatus({ d, t, f }) {
     ['energy.today.forecast', b.forecastTotal],
   ].filter(([, v]) => v !== null).map(([key, v]) => `<div class="tile"><small>${t(key)}</small><b>${f.unit(v, 'kWh', 1)}</b></div>`).join('');
   return `<aside class="tile status">
-      <header><span class="ic-box">${icon('star')}</span><h2>${t('energy.status')}</h2><time>${f.time(d.now.h, d.now.m)}</time></header>
-      <h3>${t('energy.today.title')}</h3>
-      ${tiles ? `<div class="pair">${tiles}</div>` : `<p class="muted">${t('energy.today.none')}</p>`}
-      ${d.energy.house === null && d.energy.solar === null ? `<p class="muted">${t('energy.noPower')}</p>` : ''}
+      <div class="status-main">
+        <header><span class="ic-box">${icon('star')}</span><h2>${t('energy.status')}</h2><time>${f.time(d.now.h, d.now.m)}</time></header>
+        <h3>${t('energy.today.title')}</h3>
+        ${tiles ? '' : `<p class="muted">${t('energy.today.none')}</p>`}
+        ${d.energy.house === null && d.energy.solar === null ? `<p class="muted">${t('energy.noPower')}</p>` : ''}
+      </div>
+      ${tiles ? `<div class="status-side"><div class="pair">${tiles}</div></div>` : ''}
     </aside>`;
 }
 

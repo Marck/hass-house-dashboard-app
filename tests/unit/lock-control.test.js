@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { icon } from '../../app/frontend/js/icons.js';
-import { render, setup } from './helpers.js';
-import { appView } from '../../app/frontend/js/views/app.js';
+import { render } from './helpers.js';
 
 // Design review (2026-12-22): the floating lock overlapped the settings button in Dutch and
 // covered content while scrolling. It is now a top bar item, repeated in each sheet's bar.
@@ -41,13 +40,6 @@ test('the PIN pads keep their close button in a bar of their own, without the lo
   const bars = sheetBars(html.slice(html.indexOf('pinpad')));
   assert.equal(bars.length, 1);
   assert.ok(bars[0].includes('pin-cancel') && !bars[0].includes('data-action="unlock"'));
-});
-
-test('the "Demo data" chip shows in demo mode only', () => {
-  assert.ok(topActions(render()).includes('chip-demo'));
-  const live = setup({});
-  live.c.d.live = true;
-  assert.ok(!topActions(appView(live.c)).includes('chip-demo'), 'live data is not labelled demo');
 });
 
 test('the settings icon is a toothed wheel, not the sun', () => {

@@ -10,6 +10,7 @@ import { musicCommands, groupable, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
 import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption } from './config.js';
 import { appView, context } from './views/app.js';
+import { markBlocked } from './views/lock.js';
 import { climateVisual, climateStatus } from './views/room.js';
 import { EV_PERIODS } from './views/ev.js';
 import {
@@ -108,6 +109,7 @@ const s = {
   me: null, // who is signed in, from the backend; null without one
   devices: null, // paired devices, for a signed-in person
   ha: null, // the backend's Home Assistant connection, in live mode only
+  downAt: null, // live mode: since when the connection is gone, as { h, m }
   pairForm: { code: '', name: '' },
   tablet: null, // GET /api/tablet: a tablet its own lock, a person every tablet's settings (step 10)
   pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry }
@@ -230,13 +232,11 @@ function render({ patch = false } = {}) {
   const c = context(s, d, i18n, cfg);
   const sheet = sheetKey();
 
-  if (patch && root.firstChild) {
-    const fresh = document.createElement('template');
-    fresh.innerHTML = appView(c);
-    morphChildren(root, fresh.content, active);
-  } else {
-    root.innerHTML = appView(c);
-  }
+  const fresh = document.createElement('template');
+  fresh.innerHTML = appView(c);
+  markBlocked(fresh.content, s);
+  if (patch && root.firstChild) morphChildren(root, fresh.content, active);
+  else root.replaceChildren(fresh.content);
   applyStyles(root);
 
   const html = document.documentElement;
@@ -1460,6 +1460,29 @@ function sendCommand(name, arg, val, armed) {
   });
 }
 
+// Why the screen is not live: the stream is gone ("stream"), or the backend lost Home Assistant ("ha").
+// The title then says since when, instead of "live" (dataState). A short break, which the browser mends itself, says nothing.
+const down = new Set();
+let downTimer = 0;
+const DOWN_AFTER_MS = 10_000;
+function setDown(why, on) {
+  if (on) down.add(why);
+  else down.delete(why);
+  if (!down.size) {
+    window.clearTimeout(downTimer);
+    downTimer = 0;
+    if (s.downAt && liveState.ready) renderSoon();
+    s.downAt = null;
+  } else if (!s.downAt && !downTimer) {
+    const at = new Date();
+    downTimer = window.setTimeout(() => {
+      downTimer = 0;
+      s.downAt = { h: at.getHours(), m: at.getMinutes() };
+      if (liveState.ready) renderSoon(); // before that there is only the waiting message
+    }, DOWN_AFTER_MS);
+  }
+}
+
 function liveMessage(key) {
   root.innerHTML = `<main class="boot-msg"><p>${i18n.t(key)}</p></main>`;
 }
@@ -1602,7 +1625,9 @@ function liveConnect(start) {
     });
   };
 
+  source.addEventListener('open', () => setDown('stream', false));
   source.addEventListener('states', (event) => {
+    if (liveState.ready) loadHa(); // also sent when Home Assistant is back: ask, rather than wait for the next minute
     latest = JSON.parse(event.data);
     // Every state again: a tablet's household window may have opened or closed (step 10).
     if (paired()) loadTablet();
@@ -1629,7 +1654,10 @@ function liveConnect(start) {
   guardStream(source, window.EventSource.CLOSED, {
     gone: checkMe,
     retry: () => window.setTimeout(() => liveConnect(start), 10_000),
-    always: () => { if (!liveState.ready) liveMessage('live.waiting'); },
+    always: () => {
+      setDown('stream', true);
+      if (!liveState.ready) liveMessage('live.waiting');
+    },
   });
 }
 
@@ -1691,6 +1719,7 @@ function loadHa() {
       if (!body || !HA_STATES.includes(body.state)) return;
       const n = (v) => (Number.isFinite(v) ? v : 0);
       const c = body.counts || {};
+      if (liveState.on) setDown('ha', body.state !== 'connected');
       s.ha = { state: body.state, areas: n(c.areas), entities: n(c.entities), loaded: Boolean(body.counts) };
       renderSoon();
     })

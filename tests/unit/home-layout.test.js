@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { edit, HOME_SIDE } from '../../app/frontend/js/config.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { startOnboarding } from '../../app/frontend/js/onboard.js';
@@ -45,13 +46,6 @@ test('landscape tablet: a card moves within its own column, and the arrows end w
   assert.ok(!edit.moveCard(cfg, 'home', 'lights', 'up', true));
 });
 
-test('landscape tablet: what can be tapped comes first in the one row of chips', () => {
-  const html = render({ state: { layout: 'landscape' } });
-  const kinds = [...part(html, 'home-chips', 'class="card plan"').matchAll(/class="chip( chip-btn)?/g)].map((m) => Boolean(m[1]));
-  assert.ok(kinds.includes(true) && kinds.includes(false));
-  assert.deepEqual(kinds, [...kinds].sort((a, b) => b - a));
-});
-
 test('phone: the title is in the top bar on every screen, once, and language and theme are in the settings', () => {
   ['home', 'energy', 'network'].forEach((view) => {
     const html = render({ state: { layout: 'phone', view } });
@@ -68,15 +62,26 @@ test('phone: the title is in the top bar on every screen, once, and language and
   assert.match(top(locked), /top-title[^]*data-action="unlock"/);
 });
 
-test('phone: only what can be tapped is a chip; the other facts are one line of text', () => {
-  const html = render({ state: { layout: 'phone' } });
-  const chips = part(html, 'home-chips', 'class="card plan"');
-  assert.ok(chips.includes('chip-btn'));
-  assert.doesNotMatch(chips, /<span class="chip/);
+test('phone and landscape tablet: only what can be tapped is a chip; the other facts are one line of text', () => {
   const wide = render();
-  const facts = part(html, 'class="home-facts"', 'class="people"');
-  ['Live, ', '°C', 'Battery', 'Guard'].forEach((fact) => assert.ok(wide.includes(fact) && facts.includes(fact), fact));
-  assert.ok(!html.includes('person-batt'));
+  ['phone', 'landscape'].forEach((layout) => {
+    const html = render({ state: { layout } });
+    const chips = part(html, 'home-chips', 'class="card plan"');
+    assert.ok(chips.includes('chip-btn'), layout);
+    assert.doesNotMatch(chips, /<span class="chip/, layout);
+    const facts = part(html, 'class="home-facts"', 'class="people"');
+    ['°C', 'Battery', 'Guard'].forEach((fact) => assert.ok(wide.includes(fact) && facts.includes(fact), `${layout} ${fact}`));
+  });
+  assert.ok(!render({ state: { layout: 'phone' } }).includes('person-batt'));
+});
+
+// The 21 degrees pill was cut in half at the edge of a row that scrolled sideways (owner, 2026-12-23).
+test('landscape tablet: the people and the chips wrap instead of scrolling out of view', () => {
+  const css = readFileSync(new URL('../../app/frontend/css/app.css', import.meta.url), 'utf8');
+  const rules = css.match(/\.home-split \.(people|chips?|person)[^{]*\{[^}]*\}/g).join('');
+  assert.doesNotMatch(rules, /nowrap|overflow/);
+  assert.match(css, /\n\.chips \{[^}]*flex-wrap: wrap/);
+  assert.match(css, /\n\.people \{[^}]*flex-wrap: wrap/);
 });
 
 test('phone: the floors get their edit button once editing is on', () => {

@@ -2,7 +2,7 @@ import { icon, FLAGS } from '../icons.js';
 import { LANGS } from '../i18n/index.js';
 import { THEMES, SUN_STATES, themeChoice } from '../theme.js';
 import { netViews } from '../config.js';
-import { act, seg, canEditConfig, lockControl } from './parts.js';
+import { act, seg, canEditConfig, lockControl, dataState } from './parts.js';
 import { editBar } from './editor.js';
 
 const NAV = [['home', 'home'], ['energy', 'bolt'], ['network', 'network']];
@@ -59,10 +59,9 @@ export function shell(c, body, overlay) {
   return `<div class="page"${hidden}>
     <a class="skip" href="#main">${t('a11y.skip')}</a>
     <header class="top">
-      ${phone ? `<h1 class="top-title">${t(TITLES[s.view])}</h1>` : ''}
+      ${phone ? `<div class="top-head"><h1 class="top-title">${t(TITLES[s.view])}</h1>${dataState(c)}</div>` : ''}
       <nav class="seg nav" aria-label="${t('nav.label')}">${nav}</nav>
       <div class="top-actions">
-        ${c.d.live ? '' : `<span class="chip chip-demo">${t('mock.badge')}</span>`}
         ${actions}${lockControl(c)}
       </div>
     </header>

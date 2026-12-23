@@ -130,6 +130,10 @@ const STEP_VIEWS = { welcome: deviceChoices, connection, signin, rooms, features
 export const accessSettings = (c) => `<section>${eyebrow(c.t('onboard.step.connection'))}${connection(c)}</section>
   <section>${eyebrow(c.t('onboard.step.signin'))}${signin(c)}</section>`;
 
+/**
+ * One step. Its buttons stay in view at the sheet's bottom edge, each in its own place: back at the left,
+ * next at the right with skip beside it. The last step has no skip: finishing does the same.
+ */
 export function onboardSheet(c) {
   const { s, t, f } = c;
   const o = s.onboard;
@@ -138,15 +142,15 @@ export function onboardSheet(c) {
   const last = isLastStep(o);
   const dots = steps.map((id, i) => `<i class="${i === o.step ? 'is-on' : ''}${i < o.step ? ' is-done' : ''}"></i>`).join('');
   return `<div class="sheet-backdrop"></div>
-  <div class="sheet onboard" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">
+  <div class="sheet onboard" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet"><div class="onboard-body">
     <header class="sheet-head"><div><p class="kicker">${t('onboard.progress', { n: f.num(o.step + 1), total: f.num(steps.length) })}</p>
       <h2 id="sheet-title">${t(`onboard.step.${step}`)}</h2><p class="lead">${t(deviceOnly(o) ? `onboard.device.${step}` : `onboard.lead.${step}`)}</p></div></header>
     <div class="onboard-dots" aria-hidden="true">${dots}</div>
     <p class="muted onboard-hint">${icon('gear')}<span>${t('onboard.inSettings')}</span></p>
-    ${STEP_VIEWS[step](c)}
-    <div class="btn-row onboard-nav">
-      ${o.step === 0 ? '' : `<button type="button" class="btn" ${act('onboard-back')}>${icon('back')}<span>${t('onboard.back')}</span></button>`}
-      <button type="button" class="btn" ${act('onboard-skip')}><span>${t('onboard.skip')}</span></button>
+    ${STEP_VIEWS[step](c)}</div>
+    <div class="onboard-nav">
+      ${o.step === 0 ? '' : `<button type="button" class="btn" aria-label="${t('onboard.back')}" ${act('onboard-back')}>${icon('back')}<span>${t('onboard.back')}</span></button>`}
+      ${last ? '' : `<button type="button" class="btn btn-link" ${act('onboard-skip')}><span>${t('onboard.skip')}</span></button>`}
       <button type="button" class="btn btn-solid" ${act('onboard-next')}><span>${t(last ? 'onboard.finish' : 'onboard.next')}</span></button>
     </div></div>`;
 }
