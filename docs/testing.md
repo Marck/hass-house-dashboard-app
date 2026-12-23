@@ -26,7 +26,8 @@ The views are string renderers, so the tests render the whole UI in Node.
 | `model.test.js` | Theme resolver; entities through areas and devices; inclusion, exclusion and missing references; heating target control; network views and the shared coordinator; EV statistics and unit conversion |
 | `layout.test.js` | The generated floor plan and the network map never overlap, including 200 random floors |
 | `render.test.js` | No artwork on phones; button positions; "not configured is hidden, missing is an error"; card editing; network sources; typed names are escaped; every action the views emit has a handler |
-| `home-layout.test.js` | The home screen per layout: which cards sit beside the floor plan, moving cards within a column, chips that can be tapped first, the phone's title and one line of facts, one theme choice everywhere |
+| `home-layout.test.js` | The home screen per layout: which cards sit beside the floor plan, moving cards within a column, chips and people that wrap, the phone's title and one line of facts, one theme choice everywhere |
+| `review-high.test.js` | The design review's other high findings: the status before the artwork on Energy, no state word on a button, one data state (demo, live, offline since), exactly the blocked controls marked while locked, the setup's buttons |
 | `contrast.test.js` | WCAG AA contrast of text pairs in both themes |
 | `lock.test.js` | Child lock: what each level blocks, unknown actions are blocked, every action the app emits is classified, PIN handling, the locked top bar, the lock is not in the exported configuration; diagnostics; build information |
 
@@ -74,7 +75,7 @@ Checked by hand in the desktop app's built-in browser (Chromium), with emulated 
 | 768 x 1024 | Light, Dutch and English | Home, top bar, add a floor named "Attic" with a room linked to an area, reload, move a room between floors, card reorder, remove, restore and reset, network with one source and with none, export and import, keyboard focus trap and Escape | Pass, after fixing a top bar overflow found here |
 | 390 x 844 | Light, Dutch | Home, network, room settings; no artwork rendered, no sideways scroll | Pass |
 
-The home layouts of v0.19.0 were measured with a script in Chrome, in 82 cases: 360, 375, 430, 768, 812 x 375, 900, 1024 and 1440 px, Dutch and English, unlocked, locked and in edit mode. No sideways scroll, no text cut off, no target under 44 px in the areas that changed, no room pin over another room's text.
+The home layouts of v0.19.0 were measured with a script in Chrome, in 82 cases: 360, 375, 430, 768, 812 x 375, 900, 1024 and 1440 px, Dutch and English, unlocked, locked and in edit mode. No sideways scroll, no text cut off, no target under 44 px in the areas that changed, no room pin over another room's text. v0.20.0 was measured the same way in 200 cases, with Energy, Network and every setup step added: no pill cut off, and the setup's buttons at the same place in every step.
 
 No console or Content-Security-Policy errors in any of these.
 

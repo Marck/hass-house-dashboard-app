@@ -54,8 +54,18 @@ export function lockControl(c) {
     : `<button type="button" class="icon-btn lock-now" aria-label="${t('lock.now')}" ${act('lock-now')}>${icon('lock')}</button>`;
 }
 
+/**
+ * Whether the numbers are real, in one place: beside the screen's title, and in
+ * a room's sheet, which covers that title. Demo data never says "live", and
+ * neither does a live screen whose connection is gone (s.downAt, main.js).
+ */
+export function dataState({ s, d, t, f }) {
+  const [dot, key, at] = !d.live ? ['is-warn', 'data.demo', d.now] : s.downAt ? ['is-off', 'data.offline', s.downAt] : ['is-ok', 'data.live', d.now];
+  return `<span class="data-state"><i class="dot ${dot}"></i>${t(key, { time: f.time(at.h, at.m) })}</span>`;
+}
+
 /** A screen's title. On a phone it is in the top bar (shell), beside the buttons. */
-export const pageTitle = ({ s, t }, key) => (s.layout === 'phone' ? '' : `<h1>${t(key)}</h1>`);
+export const pageTitle = (c, key) => (c.s.layout === 'phone' ? '' : `<div class="title-row"><h1>${c.t(key)}</h1>${dataState(c)}</div>`);
 
 /**
  * A sheet's top row, sticky while it scrolls: the child lock and close. It is a
@@ -75,8 +85,6 @@ export const eyebrow = (left, right = '', ic = '') => `<div class="eyebrow"><h3>
 
 /** In live mode, the parts that still show demo data say so. */
 export const demoNote = (c) => (c.d.live ? `<p class="menu-note is-warn">${c.t('live.demoNote')}</p>` : '');
-
-export const live = (c) => `<span class="chip"><i class="dot is-ok"></i>${c.t('common.live', { time: c.f.time(c.d.now.h, c.d.now.m) })}</span>`;
 
 // Names: a label the user typed wins over the built-in translated name.
 // The Raw variants are unescaped, for use as a parameter of t().

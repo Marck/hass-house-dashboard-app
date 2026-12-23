@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from '../model.js';
 import { thermoScale } from '../charts.js';
-import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar } from './parts.js';
+import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar, dataState } from './parts.js';
 
 const MODE_ICONS = { auto: 'auto', cool: 'snow', dry: 'drop', heat: 'flame', fan: 'fan' };
 const FANS = ['auto', 'low', 'medium', 'high'];
@@ -222,7 +222,7 @@ export function roomSheet(c, id) {
       ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
       ${configBanners(c, id, others)}
       ${body || `<p class="plan-empty">${t('room.empty')}</p>`}
-      <footer class="sheet-foot"><span class="muted">${t('common.live', { time: f.time(d.now.h, d.now.m) })}</span>
+      <footer class="sheet-foot">${dataState(c)}
         <span class="btn-row">${canEditConfig(c.s) ? `<button type="button" class="btn" ${act('room-config', id)}>${icon('gear')}<span>${t('roomcfg.open')}</span></button>` : ''}
         <button type="button" class="btn" ${act('more')}>${icon('external')}<span>${t('room.more')}</span></button></span></footer>
     </div>`;

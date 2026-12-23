@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { homeSummary, roomSummary } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, live, cardGrid, roomName, roomNameRaw, floorName, canEditConfig, demoNote, pageTitle } from './parts.js';
+import { act, seg, toggle, cardGrid, roomName, roomNameRaw, floorName, canEditConfig, demoNote, pageTitle } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { householdOpen, needsHousehold } from './tablet.js';
@@ -34,18 +34,21 @@ const legend = ({ t }, doors) => `<ul class="legend" aria-label="${t('legend.tit
   ${doors ? `<li><i class="swatch is-door"></i>${t('legend.door')}</li>` : ''}
 </ul>`;
 
+/** What is on now, in words; its control says what a tap does (design review F6). */
+const stateRow = (t, ic, name, on, control) => `<li>${icon(ic)}<span>${name} <b>${t(on ? 'common.on' : 'common.off')}</b></span>${control}</li>`;
+
 function lightsCard(c) {
   const { t, tn, f } = c;
   const sum = homeSummary(c.d);
+  const turnOff = (scene, key) => `<button type="button" class="btn" aria-label="${t(key)}" ${act('scene', scene)}><span>${t('home.btn.turnOff')}</span></button>`;
   return `<section class="card mini">
     <div class="eyebrow"><h2>${icon('bulb')}${t('home.lights.title')}</h2></div>
     <p class="stat"><b>${f.num(sum.lightsOn)}</b> ${tn('home.lights.count', sum.lightsOn)}</p>
     <p class="muted">${sum.lightsOn ? t('home.lights.some') : t('home.lights.none')}</p>
-    <p class="pair-line"><span>${icon('snow')}${t('home.ac')} <b>${t(sum.acOn ? 'common.on' : 'common.off')}</b></span><span>${icon('radiator')}${t('home.heating')} <b>${t(sum.heatingOn ? 'common.on' : 'common.off')}</b></span></p>
-    <div class="btn-row">
-      <button type="button" class="btn" ${act('scene', 'ac-off')}>${icon('snow')}<span>${t('home.btn.acOff')}</span></button>
-      <button type="button" class="btn" ${act('scene', 'heating-off')}>${icon('radiator')}<span>${t('home.btn.heatingOff')}</span></button>
-    </div>
+    <ul class="state-list">
+      ${stateRow(t, 'snow', t('home.ac'), sum.acOn, sum.acOn ? turnOff('ac-off', 'home.btn.acOff') : '')}
+      ${stateRow(t, 'radiator', t('home.heating'), sum.heatingOn, sum.heatingOn ? turnOff('heating-off', 'home.btn.heatingOff') : '')}
+    </ul>
     <div class="btn-row">
       <button type="button" class="btn btn-solid" ${act('scene', 'all-off')}>${icon('power')}<span>${t('home.btn.allOff')}</span></button>
       <button type="button" class="btn btn-gold" ${act('scene', 'evening')}>${icon('sun')}<span>${t('home.btn.evening')}</span></button>
@@ -81,9 +84,7 @@ function tonightCard({ d, t, tx, rich, f }) {
       <button type="button" class="btn" ${act('scene', 'outside-on')}><span>${t('tonight.btn.on')}</span></button>
       <button type="button" class="btn" ${act('scene', 'outside-off')}><span>${t('tonight.btn.off')}</span></button>
     </div>
-    <div class="btn-row">
-      <button type="button" class="btn btn-gold" aria-pressed="${night.stringLights}" ${act('scene', 'string-lights')}>${icon('sun')}<span>${t(night.stringLights ? 'tonight.btn.stringOn' : 'tonight.btn.string')}</span></button>
-    </div>
+    <ul class="state-list">${stateRow(t, 'bulb', t('tonight.string'), night.stringLights, toggle({ on: night.stringLights, label: t('tonight.string'), action: 'scene', arg: 'string-lights', tone: 'amber' }))}</ul>
   </section>`;
 }
 
@@ -132,15 +133,14 @@ export function homeView(c) {
   const guard = d.live ? '' : `${t('guard.label')} <b>${t(d.guardKey)}</b>`;
   const chip = (body, dot = '') => (body ? `<span class="chip">${dot}${body}</span>` : '');
   const [climate, guarded] = [chip(weather) + chip(battery), chip(guard, '<i class="dot is-warn"></i>')];
-  let chips = `${household}${live(c)}${climate}${doorChip}${camChip}${guarded}`;
+  let chips = `${household}${climate}${doorChip}${camChip}${guarded}`;
   let facts = '';
-  if (phone) {
-    // Only what can be tapped looks like a button on a phone; the rest is one line of text (closed doors are in the lead).
+  if (phone || landscape) {
+    // Only what can be tapped looks like a button here; the rest is one line of text (closed doors are in the lead).
+    // Both wrap, so nothing is ever cut off at the edge.
     chips = `${household}${openId ? doorChip : ''}${camChip}`;
-    facts = `<p class="home-facts"><i class="dot is-ok"></i>${[t('common.live', { time: f.time(d.now.h, d.now.m) }), weather, battery, guard].filter(Boolean).join(' · ')}</p>`;
-  } else if (landscape) {
-    // One row that can be swiped: what can be tapped comes first, so it is never out of view.
-    chips = `${household}${openId ? doorChip : ''}${camChip}${live(c)}${openId ? '' : doorChip}${climate}${guarded}`;
+    const known = [weather, battery, guard].filter(Boolean).join(' · ');
+    facts = known ? `<p class="home-facts">${known}</p>` : '';
   }
 
   const main = `<div class="page-head"><div>${pageTitle(c, 'home.title')}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>

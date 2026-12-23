@@ -1,7 +1,23 @@
-// Child lock: the PIN pad. The lock control itself is in parts.js (lockControl).
+// Child lock: the PIN pad, and how blocked controls look. The lock control itself is in parts.js (lockControl).
 import { icon } from '../icons.js';
-import { PIN_LENGTH } from '../lock.js';
+import { PIN_LENGTH, isBlocked } from '../lock.js';
 import { act, sheetBar } from './parts.js';
+
+/**
+ * While the device is locked, every control that would only answer "locked" says so before the tap: dimmed
+ * (app.css), aria-disabled and with a small lock. The same rule as the guard on the tap itself (isBlocked).
+ */
+export function markBlocked(scope, { lock, locked }) {
+  if (!locked) return;
+  scope.querySelectorAll('[data-action], [data-input]').forEach((el) => {
+    if (!isBlocked(lock, locked, el.getAttribute('data-action') || el.getAttribute('data-input'))) return;
+    el.setAttribute('aria-disabled', 'true');
+    // The target slider is invisible, over a picture of a thermometer: its handle there is dimmed.
+    if (el.matches('.thermo-input')) el.parentElement.classList.add('is-blocked');
+    const at = el.querySelector('.toggle-knob') || (el.matches('.btn, .icon-btn, .light') ? el : null);
+    if (at) at.insertAdjacentHTML('beforeend', `<span class="lock-mark" aria-hidden="true">${icon('lock')}</span>`);
+  });
+}
 
 export function pinPad(c) {
   const { s, t } = c;

@@ -220,7 +220,7 @@ export function networkView(c) {
   ]) : '';
   const lead = m.sources.length ? t(`net.lead.${mixed(m) ? 'all' : m.sources[0]}`, { nodes: f.num(st.nodes), online: f.num(st.online), offline: f.num(st.offline) }) : t('net.lead.none');
   const head = `<div class="page-head"><div>${pageTitle(c, 'net.title')}<p class="lead">${lead}</p></div>
-    ${tabs}<span class="chip"><i class="dot is-ok"></i>${t('common.live', { time: f.time(d.now.h, d.now.m) })}</span></div>${demoNote(c)}`;
+    ${tabs}</div>${demoNote(c)}`;
   if (s.netTab === 'availability' && avail.items.length) return head + availability(c);
   if (!m.sources.length) {
     return `${head}<section class="card"><p class="muted">${t(netSources(cfg).length ? 'net.empty' : 'net.noSources')}</p>

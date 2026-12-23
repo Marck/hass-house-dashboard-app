@@ -62,7 +62,7 @@ function controls(c, tg) {
   const extras = `${can(p, 'playlist') && p.playlistKey ? `<button type="button" class="btn btn-dashed" ${act('music', 'playlist', id)}>${icon('play')}<span>${t(p.playlistKey)}</span></button>` : ''}
     ${can(p, 'sound') ? `<div class="btn-row">
       <button type="button" class="btn" ${act('music', 'sound', id)}><span>${t('music.sound')}</span></button>
-      <button type="button" class="btn${p.loudness ? ' btn-gold' : ''}" aria-pressed="${Boolean(p.loudness)}" ${act('music', 'loudness', id)}><span>${t(p.loudness ? 'music.loudnessOn' : 'music.loudnessOff')}</span></button>
+      <span class="toggle-row"><span>${t('music.loudness')}</span>${toggle({ on: Boolean(p.loudness), label: t('music.loudness'), action: 'music', arg: 'loudness', val: id, tone: 'amber' })}</span>
     </div>` : ''}`;
   return `<div class="player">
       ${btn('prev', 'prev', 'prev', t('music.prev'))}${btn('play', 'toggle', playing ? 'pause' : 'play', t(playing ? 'music.pause' : 'music.play'), ' is-primary')}${btn('next', 'next', 'next', t('music.next'))}
