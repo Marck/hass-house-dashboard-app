@@ -42,7 +42,7 @@ test('rooms switched off in the setup are removed, the others are untouched', ()
 
 test('every step renders in both languages and layouts, with its own controls', () => {
   const expect = {
-    welcome: ['data-action="lang"', 'data-action="theme-mode"'],
+    welcome: ['data-action="lang"', 'data-action="theme"'],
     connection: ['data-action="access-connect"'],
     signin: ['data-action="access-signin"', 'data-action="access-pair"'],
     rooms: ['data-action="onboard-room"'],

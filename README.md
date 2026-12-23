@@ -62,7 +62,7 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | Where | What it does |
 |---|---|
 | Language button, top right | Switches between EN and NL at once |
-| Theme button | Manual, Automatic (dark while the sun is down) or Off |
+| Theme button | Light, Dark or Automatic (dark while the sun is down). On a phone, language and theme are in the settings |
 | Edit layout, left of the language button | Move, remove and restore cards; reset the layout; open the data sources |
 | Edit, in the floor plan card | Add, rename, reorder and remove floors and rooms; move rooms between floors |
 | Room settings, in a room | Name, floor, linked Home Assistant areas, and which entities the room shows |

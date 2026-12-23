@@ -5,7 +5,7 @@ import { commandsSettings, tabletPanel, tabletSelf } from './tablet.js';
 import { textInput } from './parts.js';
 import { icon } from '../icons.js';
 import { LANGS } from '../i18n/index.js';
-import { MODES } from '../theme.js';
+import { THEMES, themeChoice } from '../theme.js';
 import { SIGNIN_MODES, PAIR_DEMO_CODE, isLastStep, stepsOf, deviceOnly } from '../onboard.js';
 import { act, toggle, seg, eyebrow, roomNameRaw, floorName } from './parts.js';
 
@@ -16,10 +16,13 @@ const demo = (t) => `<p class="menu-note is-warn">${t('onboard.demoNote')}</p>`;
 
 /** Language and theme of this device. */
 export function deviceChoices({ s, t }) {
+  const choice = themeChoice(s.theme);
+  const noSun = choice === 'auto' && s.sun === 'unavailable';
   return `<p class="field-label">${t('lang.button')}</p>
     ${seg(t('lang.button'), LANGS.map((lang) => ({ label: t(`lang.name.${lang}`), on: s.lang === lang, attrs: act('lang', lang) })), 'seg-full')}
-    <p class="field-label">${t('onboard.theme')}</p>
-    ${seg(t('onboard.theme'), MODES.map((mode) => ({ label: t(`theme.mode.${mode}`), on: s.theme.mode === mode, attrs: act('theme-mode', mode) })), 'seg-full')}`;
+    <p class="field-label">${t('theme.title')}</p>
+    ${seg(t('theme.title'), THEMES.map((id) => ({ label: t(`theme.${id}`), on: choice === id, attrs: act('theme', id) })), 'seg-full')}
+    <p class="menu-note${noSun ? ' is-warn' : ''}">${t(noSun ? 'theme.sun.fallback' : `theme.desc.${choice}`)}</p>`;
 }
 
 /** The real connection of a live backend. It is set up on the server, so there is nothing to press. */

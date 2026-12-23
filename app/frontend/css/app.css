@@ -45,7 +45,6 @@ main:focus { outline: none; }
 /* ---------- Layout ---------- */
 :root { --page-y: 18px; --page-x: 40px; --top-h: 54px; }
 .page { max-width: 1680px; margin: 0 auto; padding: var(--page-y) var(--page-x) 56px; }
-/* --top-h is also the height of the floating child-lock control, so the lock lines up with the top bar's buttons. */
 .top { min-height: var(--top-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; margin-bottom: 18px; }
@@ -301,7 +300,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .vol { min-width: 26px; text-align: right; font-size: 14px; }
 .track small { display: block; }
 .track > div { min-width: 0; }
-.track-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-2); }
+.track .track-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-2); }
 .track-meta .ic { width: 16px; height: 16px; flex: none; }
 .cover.art-b { background: linear-gradient(135deg, var(--blue-fill), var(--teal-fill)); }
 .cover.art-c { background: linear-gradient(135deg, var(--amber-fill), var(--orange-fill)); }
@@ -688,6 +687,27 @@ h2 { font-size: 19px; font-weight: 600; }
 }
 @keyframes flow { to { stroke-dashoffset: -28; } }
 
+/* ---------- Home on a landscape tablet: the floor plan and the daily cards side by side ---------- */
+.home-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; margin-bottom: 20px; }
+.home-split .page-head { margin-bottom: 10px; }
+.home-split h1 { font-size: 30px; }
+/* One row each, swiped sideways when it is too long; the padding keeps the shadows. */
+.home-split .people, .home-split .chips { flex-wrap: nowrap; margin: 0 -4px 6px; padding: 2px 4px 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.home-split .people::-webkit-scrollbar, .home-split .chips::-webkit-scrollbar { display: none; }
+.home-split .person, .home-split .chip { flex: none; }
+.home-split .plan { margin-bottom: 0; padding: 14px 16px; }
+.home-split .plan-head > .btn span { display: none; }
+.home-split .legend { gap: 4px 14px; font-size: 12px; }
+/* Smaller room pins on the narrower plan, so no pin covers another room's text. */
+.home-split .pin:not(.pin-small) { transform: translate(-50%, -46px); }
+.home-split .pin-dot { width: 38px; height: 38px; }
+.home-split .pin-dot .ic { width: 20px; height: 20px; }
+.home-split .pin-stem { height: 8px; }
+.home-split .pin-badge.is-motion { right: -7px; bottom: -4px; width: 18px; height: 18px; }
+.home-split .pin-badge.is-motion .ic { width: 12px; height: 12px; }
+.home-split .pin-label { font-size: 13px; line-height: 1.25; }
+.home-split .pin-label em { font-size: 12px; }
+
 /* ---------- Tablet and small desktop ---------- */
 @media (max-width: 1399px) {
   .grid-home { grid-template-columns: repeat(2, 1fr); }
@@ -704,9 +724,12 @@ h2 { font-size: 19px; font-weight: 600; }
   .has-lock .btn-compact { padding: 8px 12px; }
   .has-lock .btn-compact span { display: none; }
 }
-/* Portrait tablets: the top bar keeps its icons and drops the secondary labels. */
+/* Portrait tablets. */
 @media (max-width: 899px) {
   .cal-week:not(.is-list) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* Tablets below 1024 px: the top bar keeps its icons and drops the secondary labels. */
+@media (max-width: 1023px) {
   .chip-demo { display: none; }
   .btn-compact { padding: 8px 12px; }
   .btn-compact span { display: none; }
@@ -717,14 +740,47 @@ h2 { font-size: 19px; font-weight: 600; }
   :root { --page-y: 12px; --page-x: 14px; }
   .page { padding-bottom: 110px; }
   h1 { font-size: 28px; }
-  .top { margin-bottom: 16px; }
   .top-actions { margin-left: auto; gap: 8px; }
   .chip-demo { display: none; }
   .nav { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 20; display: flex; background: var(--raised); box-shadow: var(--shadow-pop); }
   .nav .seg-item { flex: 1 1 0; padding: 6px 8px; }
   .nav .seg-item.is-on { background: var(--teal-soft); color: var(--teal); box-shadow: none; }
   .toast { bottom: 84px; }
+  .top { gap: 8px; margin-bottom: 4px; }
+  .top-title { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 24px; text-overflow: ellipsis; white-space: nowrap; }
+  .page-head { margin-bottom: 12px; }
+  .lead { margin-top: 0; font-size: 15px; }
+  .home-facts { margin-top: 4px; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+  .home-facts .dot { margin-right: 7px; }
+  .people, .home-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .person { gap: 8px; min-width: 0; padding: 4px 12px 4px 4px; }
+  .avatar { flex: none; width: 40px; height: 40px; }
+  .person-main { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+  .person-main b, .person-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .person-main b { font-size: 15px; }
+  .person-main small { font-size: 13px; }
+  .home-chips { margin-bottom: 12px; }
+  .home-chips .chip { min-width: 0; min-height: 48px; padding: 4px 14px; font-size: 14px; line-height: 1.2; text-align: left; }
+  .home-chips .chip b { display: block; }
+  .plan-head { gap: 8px; margin-bottom: 0; }
+  .plan-head .seg { display: flex; flex: 1 1 auto; flex-wrap: nowrap; gap: 2px; max-width: 100%; padding: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .plan-head .seg::-webkit-scrollbar { display: none; }
+  .plan-head .seg-item { flex: 1 0 auto; padding: 6px; font-size: 14px; }
+  .room-list { gap: 6px; margin-top: 10px; }
+  .room-row { min-height: 56px; padding: 6px 12px; }
+  .room-row-main b { font-size: 15px; }
+  .room-row-main small { font-size: 13px; line-height: 1.3; }
+  .slot-week .eyebrow { flex-wrap: nowrap; margin-bottom: 10px; }
+  .slot-week .eyebrow-ctl { flex-wrap: nowrap; gap: 6px; }
+  .cal-week.is-list { gap: 0; }
+  .is-list .cal-day { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+  .is-list .cal-day.is-today { border-top-color: transparent; border-radius: 12px; background: var(--tile); box-shadow: 0 0 0 2px var(--teal-fill); }
+  .is-list .cal-day h3 { margin: 0; }
+  .is-list .cal-ev { display: flex; align-items: baseline; gap: 8px; }
+  .is-list .cal-ev small { flex: none; min-width: 38px; }
   .card { padding: 18px; border-radius: 24px; }
+  .plan { margin-bottom: 14px; padding: 12px; }
+  .grid-home { gap: 14px; }
   .grid-home, .grid-energy, .grid-wan, .climate-grid { grid-template-columns: 1fr; }
   .grid-stats { grid-template-columns: 1fr 1fr; }
   .big { font-size: 48px; }

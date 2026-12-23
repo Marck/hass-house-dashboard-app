@@ -26,7 +26,7 @@ test('a paired tablet shows no way to change the household layout; a person does
     assert.ok(!tablet.includes(`data-action="${action}"`), action);
   }
   assert.ok(tablet.includes('changed on a phone'), 'it says where to change it');
-  assert.ok(tablet.includes('data-action="theme-mode"'), 'its own settings stay');
+  assert.ok(tablet.includes('data-action="theme"'), 'its own settings stay');
   const person = render({ state: { settings: true, me: { signedIn: true, kind: 'person', name: 'A' } } });
   for (const action of ['edit-layout', 'plan-edit', 'rooms-edit']) assert.ok(person.includes(`data-action="${action}"`), action);
 });
