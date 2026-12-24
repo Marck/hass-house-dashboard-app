@@ -681,7 +681,7 @@ Result
 - [x] Typography and contrast readable in light and dark themes. Automated contrast tests (`tests/unit/contrast.test.js`); on the devices still to check.
 - [ ] Touch targets work on iPad and iPhone.
 - [x] Keyboard focus is visible.
-- [ ] Status is not conveyed by color alone.
+- [x] Status is not conveyed by color alone. 2026-12-24: every main screen rendered without colour. Fixed: a room that needs attention shows a "!", each kind of line on the network map has its own pattern, and the legend draws those same lines (`tests/unit/no-colour-only.test.js`).
 - [x] English and Dutch labels are complete. `tests/unit/i18n.test.js` and the missing-translation sweeps.
 - [x] Phone layout remains useful with artwork hidden. Tested at 390 px in a browser.
 
@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.21.0, commands off. Open: commands (their own approval) and the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.21.1, commands off. Open: commands (their own approval) and the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.21.0 (2026-12-24). Work merged after that is not in production yet.
+Production runs release v0.21.1 (2026-12-24). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -827,10 +827,11 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Step 9: live music | Music read-only from Home Assistant (section 6.8) | Yes, 2026-11-27, read-only, separate from the Phase 2 approval; the design is presented before building |
 | Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: no, see the step 10 status below |
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
-| Phase 3 | Cluster/container/Helm work beyond the preview | No |
-| Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | Started 2026-12-20 ("Yes please do it"): the code and the running preview, without the test pod. The report is with the owner, not approved yet |
+| Phase 3 | Cluster/container/Helm work beyond the preview | Yes, 2026-12-21, with the production rollout |
+| Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | Started 2026-12-20 ("Yes please do it"), without the test pod; approved by the owner 2026-12-21 |
 | Preview releases | Merge and release to the preview without a go per release | Yes, standing, 2026-11-29 |
-| Production rollout | Deploy approved cluster changes, after the security review | No |
+| Production rollout | Deploy approved cluster changes, after the security review | Yes, 2026-12-21, commands off |
+| Production releases | Merge, tag, publish the stable image and pin it in the chart without a go per release | Yes, standing, 2026-12-24 ("Standing permission to do this") |
 
 ### Step 10 status
 
@@ -839,8 +840,8 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Development phase | Approved 2026-12-17 |
 | Design | Approved 2026-12-17, after the owner's review |
 | Implementation | Approved with the design; tests first; built with commands off |
-| Commands turned on in the preview | Not approved: after the security review (7.4), the device tests and the owner's explicit go |
-| Production | Not approved |
+| Commands turned on | Not approved: the security review (7.4) is done; next the device tests with the owner, then the owner's explicit go |
+| Production | Runs with commands off since 2026-12-21 |
 
 ### Approval boundaries
 
@@ -848,18 +849,18 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 |---|---|
 | Phase 2 read-only integration | Approved |
 | Step 9, music read-only | Approved (2026-11-27) |
-| Step 10, device commands | See the step 10 status below |
-| Preview releases (merge, version, release, image, image pin in the dashboard's chart) | Standing permission since 2026-11-29, within that scope |
+| Step 10, device commands | See the step 10 status above |
+| Releases (merge, version, tag, image, image pin in the dashboard's chart) | Standing permission: preview since 2026-11-29, production since 2026-12-24, within that scope |
 | Security review test pod | Separate approval required |
 | Other cluster or infrastructure changes | Separate approval required |
-| Full Phase 3 and production | Not approved |
+| Full Phase 3 and production | Approved 2026-12-21, commands off |
 
 
 - Phase 0 and Phase 1: approved and closed.
 - Phase 2: approved, being built. Read-only until step 10 is built, reviewed, tested on the devices and turned on by the owner.
-- Phase 3: only the preview is approved, read-only. The preview approval is not a production approval.
-- Standing permission since 2026-11-29: merging pull requests in this repository and releasing them to the preview (version, GitHub release, image, and the image pin in the dashboard's chart), each after the local checks and CI pass.
-- Each of these still needs the owner's explicit go, even inside an approved phase: turning on commands (step 10), production or any other Phase 3 work, other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
+- Phase 3: approved, in production since 2026-12-21, read-only.
+- Standing permission: merging pull requests in this repository and releasing them (version, tag, image, and the image pin in the dashboard's chart), each after the local checks and CI pass. To the preview since 2026-11-29, to production since 2026-12-24.
+- Each of these still needs the owner's explicit go, even inside an approved phase: turning on commands (step 10), other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
 - Merging a pull request in this repository changes neither the image nor the cluster.
 
 ### External review
@@ -1061,6 +1062,7 @@ Append an entry whenever meaningful work is completed:
 - Released v0.19.0 (2026-12-23), the two home layouts the owner chose from mockups (F4) and one theme choice (F9). A landscape tablet shows the lights and music cards beside a smaller floor plan, on the first screen instead of two screens down. A phone shows the title in the top bar, the facts as one line of text, only tappable chips, a compact room list and the week as rows; language and theme are in its settings. Light, Dark or Automatic replaces Manual, Automatic and Off everywhere; stored choices keep their meaning. Also fixed: top bar buttons ran off the screen between 900 and 1023 px, and the speaker icon sat on a line of its own.
 - Released v0.20.0 (2026-12-23), the other high findings. Energy shows its status before the artwork (F5). Buttons say what a tap does ("Turn off AC") beside the state in words; string lights and loudness are switches (F6). One data state beside every screen's title: "Demo", "Live" or, when the connection is gone for 10 seconds, "Offline since" (F7; it said "Live" then too). While locked, controls that refuse a tap are dimmed with a small lock (F8). The setup's buttons stay at the bottom edge, in a fixed order, and the last step has no skip (F10). On a landscape tablet the people and chips wrap: a pill was cut off at the edge of a row that scrolled sideways.
 - Released v0.21.0 (2026-12-24), the medium and low findings (F11 to F30); the design review is finished. Rooms: the target temperature is the big number, unreachable lamps count, and the wall switch that feeds them sits with the lights. Editing: the plan editor scrolls into view with its own Done button, the edit bar stays on screen, resetting the layout takes a second tap, cards are hidden, not removed. Network: the internet status on top, one filter menu, the tabs named Devices and Resilience. Settings: three tabs, and a PIN that is readable while typed and saved by its button. One card header everywhere, "Nobody home" when everyone is away, no bell without content, and speaker and floor tabs wrap instead of scrolling. Also fixed while measuring: map labels over node texts on a narrow map, and the PIN pad on a phone held sideways.
+- Released v0.21.1 (2026-12-24): no state by colour alone (section 8), and no label over the network map's texts. Left before commands: the device tests (`docs/device-testing.md`, "A first session").
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs

@@ -99,7 +99,7 @@ export function floorplan(c, floor) {
     const temp = room.temp === undefined ? '' : f.temp(room.temp, 0);
     const status = roomStatusText(c, room.id);
     const label = [name, temp, ...status].filter(Boolean).join(', ');
-    const dot = small ? '' : `<span class="pin-dot">${icon(room.icon)}${sum.attention ? '<i class="pin-badge is-attn"></i>' : ''}${room.motion === 'now' ? `<i class="pin-badge is-motion">${icon('walk')}</i>` : ''}</span><span class="pin-stem"></span>`;
+    const dot = small ? '' : `<span class="pin-dot">${icon(room.icon)}${sum.attention ? `<i class="pin-badge is-attn">${icon('alert')}</i>` : ''}${room.motion === 'now' ? `<i class="pin-badge is-motion">${icon('walk')}</i>` : ''}</span><span class="pin-stem"></span>`;
     pins += `<button type="button" class="pin${small ? ' pin-small' : ''}${sum.attention ? ' is-attn' : ''}" data-style="left:${percent(cx, W)};top:${percent(cy, H)}" aria-label="${label}" ${act('room', room.id)}>
       ${dot}<span class="pin-label"><b>${name}</b>${temp ? ` <span>${temp}</span>` : ''}${room.motion === 'now' ? `<em>${t('room.motion.now')}</em>` : ''}</span></button>`;
   });
