@@ -68,6 +68,7 @@ const REFUSALS = {
   'not allowed on this tablet': 'toast.cmdNotAllowed',
   'entity is read-only': 'toast.readOnlyEntity',
   'entity not enabled for commands': 'toast.cmdNotEnabled',
+  'entity not opened for commands yet': 'toast.cmdNotOpened',
   'confirmation not valid': 'toast.cmdConfirmAgain',
   'entity unavailable': 'toast.cmdUnavailable',
   'unknown entity': 'toast.cmdUnavailable',

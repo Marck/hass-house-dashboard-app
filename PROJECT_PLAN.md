@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.21.2, commands off. Open: commands (their own approval) and the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.22.0, commands off. Open: commands (their own approval) and the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.21.2 (2026-12-24). Work merged after that is not in production yet.
+Production runs release v0.22.0 (2026-12-24). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -825,7 +825,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Review follow-up | Work items 1 to 11 of the 2026-11-23 review: publish the fixes to the preview, a LAN and VPN allow-list on its route, theme from the sun state, faster registry updates, sync tests, steps 7 to 9, a dashboard token of its own, the device checklists | Yes, 2026-11-23 ("I approve all up to 11") |
 | Namespace | A8: the dashboard in its own namespace | Yes, 2026-11-23 |
 | Step 9: live music | Music read-only from Home Assistant (section 6.8) | Yes, 2026-11-27, read-only, separate from the Phase 2 approval; the design is presented before building |
-| Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: no, see the step 10 status below |
+| Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: yes, 2026-12-24, one lamp and one speaker, see the step 10 status below |
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
 | Phase 3 | Cluster/container/Helm work beyond the preview | Yes, 2026-12-21, with the production rollout |
 | Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | Started 2026-12-20 ("Yes please do it"), without the test pod; approved by the owner 2026-12-21 |
@@ -840,7 +840,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Development phase | Approved 2026-12-17 |
 | Design | Approved 2026-12-17, after the owner's review |
 | Implementation | Approved with the design; tests first; built with commands off |
-| Commands turned on | Not approved: the security review (7.4) is done; next the device tests with the owner, then the owner's explicit go |
+| Commands turned on | Approved 2026-12-24 for one indoor lamp and one speaker, without waiting for the device tests: "it has permission to start with the commands", "Yes" to turning them on in production and to normal (never administrator) rights for the dashboard's own Home Assistant user, "It may turn the light on and off". The backend enforces the limit (`COMMANDS_ENTITIES`). Every further device: after the device tests, with a new go |
 | Production | Runs with commands off since 2026-12-21 |
 
 ### Approval boundaries
@@ -1064,6 +1064,7 @@ Append an entry whenever meaningful work is completed:
 - Released v0.21.0 (2026-12-24), the medium and low findings (F11 to F30); the design review is finished. Rooms: the target temperature is the big number, unreachable lamps count, and the wall switch that feeds them sits with the lights. Editing: the plan editor scrolls into view with its own Done button, the edit bar stays on screen, resetting the layout takes a second tap, cards are hidden, not removed. Network: the internet status on top, one filter menu, the tabs named Devices and Resilience. Settings: three tabs, and a PIN that is readable while typed and saved by its button. One card header everywhere, "Nobody home" when everyone is away, no bell without content, and speaker and floor tabs wrap instead of scrolling. Also fixed while measuring: map labels over node texts on a narrow map, and the PIN pad on a phone held sideways.
 - Released v0.21.1 (2026-12-24): no state by colour alone (section 8), and no label over the network map's texts. Left before commands: the device tests (`docs/device-testing.md`, "A first session").
 - Released v0.21.2 (2026-12-24): four small display fixes after a first look in Safari on a simulated tablet (`docs/testing.md`). It does not count as a device test.
+- Released v0.22.0 (2026-12-24): a paired tablet that is safe to leave with guests. What belongs to a camera, alarm panel or lock (detections, recording and privacy switches) now waits for the household PIN too, as cameras, alarm panels and locks already did; a tablet cannot switch what it may not see. New: `COMMANDS_ENTITIES`, the entities that may be switched once commands are on; nothing listed opens none.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs
@@ -1077,7 +1078,7 @@ Resolve these at the appropriate gate; do not block the planning document on det
 - [x] Confirm whether dashboard is a separate service or a sidecar. Decision 2026-11-15: a separate Deployment (section 2.6).
 - [x] Owner: confirm the namespace decision A8 (own namespace, as deployed) as authoritative (section 2.6). Confirmed 2026-11-23.
 - [x] Confirm desired LAN/VPN access enforcement point during Phase 3 review. Direction 2026-11-15: forward auth at the ingress. Replaced 2026-11-17: OIDC by the backend (or a Home Assistant account), live in the preview since 2026-11-18.
-- [ ] Owner: which other screens should wait for the household PIN on a paired tablet? Already behind it: calendar events, who is home, the Network tab. Candidates, each visible to a guest today: (1) camera events and, once shown, images; (2) alarm and lock states, once shown (whether the house is armed or empty); (3) the motion timeline and "motion now" on the plan (where people are); (4) energy history (daily routine, absence); (5) what is playing; (6) the paired-devices list under Settings (names, last seen); (7) room and device names on the plan (the house layout). Recommendation: 1, 2 and 6 behind the PIN; 3, 4, 5 and 7 stay, a guest uses them and they say little without the calendar and presence. Asked 2026-12-20; nothing changes without an answer.
+- [x] Owner: which other screens should wait for the household PIN on a paired tablet? Already behind it: calendar events, who is home, the Network tab. Candidates, each visible to a guest today: (1) camera events and, once shown, images; (2) alarm and lock states, once shown (whether the house is armed or empty); (3) the motion timeline and "motion now" on the plan (where people are); (4) energy history (daily routine, absence); (5) what is playing; (6) the paired-devices list under Settings (names, last seen); (7) room and device names on the plan (the house layout). Recommendation: 1, 2 and 6 behind the PIN; 3, 4, 5 and 7 stay, a guest uses them and they say little without the calendar and presence. Asked 2026-12-20. Decided 2026-12-24: as recommended ("what you suggested"), and the tablet must be safe to leave with guests. Built in v0.22.0; a person can still show a camera, alarm panel or lock to guests.
 - [ ] Confirm minimum browser versions after checking the tablet's installed iOS/Safari version. Assumed Safari 15 (iPadOS 15.8 is the tablet's last release); the installed version is not confirmed.
 - [x] Follow-up, approved 2026-11-27 (review of 2026-11-26): the live-state filter as an allowlist for every domain, not only people, trackers and zones. Built 2026-11-29.
 - [x] Follow-up, approved 2026-11-27: picture responses `private, no-cache` (revalidated, so a removed device stops showing a picture at once), with a test that a removed device's next picture request is refused. Built 2026-11-29.

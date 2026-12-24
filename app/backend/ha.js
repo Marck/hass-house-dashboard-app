@@ -195,12 +195,35 @@ export const PRIVATE_DOMAINS = Object.freeze(['person', 'device_tracker', 'zone'
 // A lock reported as a binary sensor says the same as a lock.
 const PRIVATE_CLASSES = ['lock'];
 
+// What a camera, alarm panel or lock brings along (detections, recording, privacy mode, an indicator
+// light, who opened it) tells the same as the thing itself. Its climate readings are the room's.
+const PART_OWNERS = ['camera', 'alarm_control_panel', 'lock'];
+const ROOM_READINGS = ['temperature', 'humidity'];
+
+const domainOf = (e) => String(e.entity_id).split('.')[0];
+/** Private whatever it belongs to: people, phones, the network, cameras, alarm panels and locks. */
+const privateItself = (e) => PRIVATE_DOMAINS.includes(domainOf(e)) || PRIVATE_PLATFORMS.includes(e.platform)
+  || (e.platform === 'zha' && PRIVATE_ZHA_KEYS.includes(e.translation_key))
+  || (domainOf(e) === 'binary_sensor' && PRIVATE_CLASSES.includes(e.device_class || e.original_device_class));
+
+/**
+ * What is private only because it sits on the device of a camera, alarm panel or lock, with those
+ * it belongs to: Map id -> [owner ids]. It becomes visible with them; what is private itself does not.
+ */
+export function privateParts(entities = []) {
+  const owners = new Map();
+  entities.forEach((e) => {
+    if (e.device_id && PART_OWNERS.includes(domainOf(e))) owners.set(e.device_id, [...(owners.get(e.device_id) || []), e.entity_id]);
+  });
+  return new Map(entities.filter((e) => owners.has(e.device_id) && !privateItself(e)
+    && !(domainOf(e) === 'sensor' && ROOM_READINGS.includes(e.device_class || e.original_device_class || e.translation_key)))
+    .map((e) => [e.entity_id, owners.get(e.device_id)]));
+}
+
 /** The entity ids that are private data, from Home Assistant's entity registry. */
 export function privateEntities(entities = []) {
-  return new Set(entities.filter((e) => PRIVATE_DOMAINS.includes(String(e.entity_id).split('.')[0])
-    || PRIVATE_PLATFORMS.includes(e.platform)
-    || (e.platform === 'zha' && PRIVATE_ZHA_KEYS.includes(e.translation_key))
-    || (String(e.entity_id).startsWith('binary_sensor.') && PRIVATE_CLASSES.includes(e.device_class || e.original_device_class))).map((e) => e.entity_id));
+  const parts = privateParts(entities);
+  return new Set(entities.filter((e) => parts.has(e.entity_id) || privateItself(e)).map((e) => e.entity_id));
 }
 
 /** The registry without private entities, and without the names of devices that only had those. */
@@ -261,6 +284,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let registry = null;
   let netRegistry = null; // UniFi and ZHA entries for the network map, never sent as they are
   let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
+  let parts = new Map(); // what belongs to a camera, alarm panel or lock (privateParts)
   let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
   let guest = null; // the registry without private entities, made when first asked
   let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
@@ -321,6 +345,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       registry = shapeRegistry({ floors, areas, devices, entities });
       netRegistry = keepNetworkRegistry({ devices, entities });
       privateIds = privateEntities(entities);
+      parts = privateParts(entities);
       hiddenIds = new Set(entities.filter((e) => e.hidden_by && !String(e.entity_id).startsWith('person.')).map((e) => e.entity_id));
       guest = null;
       commandEntities = new Map(entities.filter((e) => COMMAND_DOMAINS.includes(String(e.entity_id).split('.')[0])).map((e) => [e.entity_id, {
@@ -582,6 +607,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return guest.registry;
     },
     privateIds: () => privateIds,
+    privateParts: () => parts,
     /** Registry facts about an entity a command may target, or null (commands.js). Never sent to a browser. */
     entity: (id) => commandEntities.get(id) || null,
     /** The state as Home Assistant sent it (commands.js checks capabilities and ranges). Never sent to a browser. */

@@ -48,6 +48,7 @@ Settings, About in the running dashboard shows the commit the image was built fr
 | `SESSION_IDLE_DAYS` | `7` | A person session ends after this many days without use (1 to 90); each use renews it |
 | `SESSION_MAX_DAYS` | `30` | A person session ends this many days after sign-in, used or not (from `SESSION_IDLE_DAYS` to 365). `SESSION_HOURS` was replaced by these two; if it is still set, the server does not start |
 | `COMMANDS_ENABLED` | off | Device commands (step 10). Only the exact value `true` turns them on; missing or anything else is off. The chart sets it from `commands.enabled` (default `false`). The tablets' lock and the household PIN work either way |
+| `COMMANDS_ENTITIES` | none | Which entities may be switched once commands are on: entity ids separated by commas, or `*` for every one. Missing, empty or malformed opens none, for people too. Starting with one lamp and one speaker keeps a first test small; every other control then says it is not switchable from here yet |
 | `DATA_DIR` | `/data` | The paired devices (`devices.json`), the person sessions (`sessions.json`, hashes only), the tablets' lock settings, rights and PIN hashes (`commands.json`) and the household's configuration (`config.json`). Needs a writable volume; losing it means pairing the tablets again and restoring the configuration from an export |
 
 Any variable starting with `HASS_` or `HOME_ASSISTANT_` stops the demo from starting.

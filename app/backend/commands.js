@@ -7,13 +7,15 @@
 // the table says so, applies the limits and sends one call_service with only
 // validated values. Commands are off unless the chart says exactly true.
 //
-// createCommands({ ha, household, call, store, enabled, devices, watering, now, log }):
-//   ha         connected(), entity(id), rawState(id), registry(), onContext(fn), privateIds()
+// createCommands({ ha, household, call, store, enabled, only, devices, watering, now, log }):
+//   ha         connected(), entity(id), rawState(id), registry(), onContext(fn), privateIds(),
+//              privateParts()
 //   household  () => the household configuration (entity options readOnly and commands)
 //   call       (domain, service, serviceData, entityId) => { context }: ha.serviceCaller(), used here only
 //   watering   valves stay refused unless true (no watering device yet; tests only)
 //   store      jsonFile() for "stopped" and each tablet's lock settings, rights, PIN hashes and failed tries
 //   enabled    commands.enabled from the chart: only the boolean true turns commands on
+//   only       a Set with the ids that may be switched, or null for every one (openedEntities)
 //   devices    () => the paired devices ([{ id }]); a tablet that is not paired cannot be changed
 //
 // A caller is what auth.session() returns: null, { kind: 'person', sub, signedIn, key }
@@ -127,6 +129,15 @@ function checkAgainst(spec, params, st) {
   }
   return null;
 }
+/**
+ * Which entities may be switched at all, from COMMANDS_ENTITIES: "*" is every one (null), otherwise
+ * only the listed ids. Anything else, also nothing, opens none: turning commands on is not enough.
+ */
+export function openedEntities(text) {
+  const list = String(text || '').split(',').map((v) => v.trim()).filter(Boolean);
+  if (list.length === 1 && list[0] === '*') return null;
+  return new Set(list.every((id) => ENTITY_ID.test(id)) ? list : []);
+}
 const REQUEST_KEYS = ['command', 'entity', 'params', 'confirm'];
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 
@@ -138,6 +149,7 @@ const NOT_RECENT = answer(403, 'needs a recent sign-in (within 10 minutes)');
 const ONLY_TABLET = answer(400, 'only a paired tablet has a lock');
 const PINS_OFF = answer(403, 'PIN off until a person sets a new one');
 const WAIT = answer(429, 'wait before trying again');
+const NOT_OPENED = answer(403, 'entity not opened for commands yet');
 
 const hashPin = (pin, salt) => new Promise((done, fail) => {
   scrypt(String(pin), Buffer.from(salt, 'hex'), 32, (error, key) => (error ? fail(error) : done(key.toString('hex'))));
@@ -150,7 +162,7 @@ const plain = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const opaqueSub = (sub) => createHash('sha256').update(String(sub)).digest('hex').slice(0, 8);
 
 export function createCommands({
-  ha = null, household = () => ({}), call = null, store = null, enabled, devices = null, watering = false,
+  ha = null, household = () => ({}), call = null, store = null, enabled, only = null, devices = null, watering = false,
   settleMs = SETTLE_MS, answerMs = ANSWER_MS, now = Date.now, log = console,
 } = {}) {
   const on = enabled === true;
@@ -298,12 +310,16 @@ export function createCommands({
 
   /** A person always; a tablet only while its household window is open. */
   const privateData = (caller) => person(caller) || (tablet(caller) && level(caller.id) === 'household');
-  /** The private entities a person made visible to guests (room settings): cameras, alarm panels and locks only. */
+  /** The private entities a person made visible to guests (room settings): cameras, alarm panels and locks only, with their parts. */
   function exempt() {
     const options = (household() || {}).entities;
     if (!options || typeof options !== 'object') return new Set();
-    return new Set(Object.keys(options).filter((id) => EXEMPT_DOMAINS.includes(id.split('.')[0])
+    const ids = new Set(Object.keys(options).filter((id) => EXEMPT_DOMAINS.includes(id.split('.')[0])
       && options[id] && typeof options[id] === 'object' && options[id].guest === true));
+    // Its detections and settings come along, when everything they belong to is visible.
+    const parts = ha && typeof ha.privateParts === 'function' ? ha.privateParts() : new Map();
+    parts.forEach((owners, id) => { if (owners.every((o) => ids.has(o))) ids.add(id); });
+    return ids;
   }
   function isPrivate(id) {
     const ids = ha && typeof ha.privateIds === 'function' ? ha.privateIds() : null;
@@ -352,7 +368,10 @@ export function createCommands({
   }
 
   /** The entity as it is now. An answer when it may not be commanded. */
-  function checkEntity(id, spec) {
+  function checkEntity(caller, id, spec) {
+    // What a tablet may not see it may not switch either, and is not told about.
+    if (!privateData(caller) && isPrivate(id)) return { refused: answer(409, 'unknown entity') };
+    if (only && !only.has(id)) return { refused: NOT_OPENED };
     const info = ha.entity(id);
     const st = ha.rawState(id);
     if (!info || info.disabled || !st) return { refused: answer(409, 'unknown entity') };
@@ -406,13 +425,14 @@ export function createCommands({
     const params = { ...(request.params || {}) };
     let targets;
     if (spec.group) {
+      if (only) return NOT_OPENED; // "all" would be a lie while only some may be switched
       const options = (household() || {}).entities || {};
       targets = ((ha.registry() || {}).entities || [])
         .filter((e) => e.id.startsWith(`${spec.group}.`) && !e.hidden && !e.category && !(options[e.id] && options[e.id].readOnly))
         .filter((e) => { const st = ha.rawState(e.id); return st && st.s === 'on'; })
         .map((e) => e.id);
     } else {
-      const { refused, st } = checkEntity(request.entity, spec);
+      const { refused, st } = checkEntity(caller, request.entity, spec);
       if (refused) return refused;
       const bad = checkAgainst(spec, params, st);
       if (bad) return bad;
