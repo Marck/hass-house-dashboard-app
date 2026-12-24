@@ -152,7 +152,7 @@ export function roomConfigSheet(c, id) {
       <ul class="ed-list">${missingRows}${entityRows}</ul>${entityPick}</section>
     <section>${eyebrow(t('roomcfg.danger'))}
       <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('room-remove', id)}>${icon('trash')}<span>${t(confirming ? 'roomcfg.removeConfirm' : 'roomcfg.removeRoom')}</span></button>
-      <p class="muted">${t('roomcfg.removeHelp')}</p></section>`, back);
+      <p class="muted">${t('roomcfg.removeHelp')}</p></section>`, { back });
 }
 
 /** Child lock settings. They belong to this device and are not part of the configuration. */
@@ -293,5 +293,5 @@ export function settingsSheet(c) {
         <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('config-reset')}><span>${t(confirming ? 'settings.backup.resetConfirm' : 'settings.backup.reset')}</span></button></div></section>
     ${diagnosticsSection(c)}${aboutSection(c)}`,
   }[tab];
-  return sheet(c, head, `${tabs}${part()}`);
+  return sheet(c, head, `${tabs}${part()}`, { cls: ' has-tabs' });
 }

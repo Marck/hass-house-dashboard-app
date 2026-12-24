@@ -377,7 +377,7 @@ h2 { font-size: 19px; font-weight: 600; }
 
 /* ---------- Room sheet ---------- */
 .sheet-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: var(--scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity 0.2s ease-out; }
-.sheet { --sheet-top: 24px; --sheet-pt: 34px; --sheet-px: 30px; --sheet-pb: 36px; position: fixed; top: var(--sheet-top); bottom: 0; left: 50%; z-index: 41; width: calc(100% - 32px); max-width: 1000px; padding: var(--sheet-pt) var(--sheet-px) var(--sheet-pb); overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 34px 34px 0 0; background: var(--surface); background-image: linear-gradient(165deg, var(--glow) 0, var(--surface) 260px); box-shadow: var(--shadow-pop); transform: translateX(-50%) translateY(var(--pull, 0px)); }
+.sheet { --glow-end: 260px; --sheet-top: 24px; --sheet-pt: 34px; --sheet-px: 30px; --sheet-pb: 36px; position: fixed; top: var(--sheet-top); bottom: 0; left: 50%; z-index: 41; width: calc(100% - 32px); max-width: 1000px; padding: var(--sheet-pt) var(--sheet-px) var(--sheet-pb); overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 34px 34px 0 0; background: var(--surface); background-image: linear-gradient(165deg, var(--glow) 0, var(--surface) var(--glow-end)); box-shadow: var(--shadow-pop); transform: translateX(-50%) translateY(var(--pull, 0px)); }
 /* Pulled down by the handle (plan 2.15): follows the finger, then closes or springs back. */
 .sheet.is-pulling { -webkit-user-select: none; user-select: none; }
 .sheet.is-leaving, .sheet.is-returning { transition: transform 0.2s ease-out; }
@@ -389,11 +389,13 @@ h2 { font-size: 19px; font-weight: 600; }
  * Its background is the sheet's gradient at the sheet's size, so at rest it is
  * seamless, and content scrolls under the row, never beside its buttons.
  */
-.sheet-bar { position: -webkit-sticky; position: sticky; top: calc(-1 * var(--sheet-pt)); z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: calc(-1 * var(--sheet-pt)) calc(-1 * var(--sheet-px)) 0; padding: 14px calc(var(--sheet-px) - 8px) 8px; background: var(--surface) linear-gradient(165deg, var(--glow) 0, var(--surface) 260px) no-repeat top / 100% calc(100vh - var(--sheet-top)); }
+.sheet-bar { position: -webkit-sticky; position: sticky; top: calc(-1 * var(--sheet-pt)); z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: calc(-1 * var(--sheet-pt)) calc(-1 * var(--sheet-px)) 0; padding: 14px calc(var(--sheet-px) - 8px) 8px; background: var(--surface) linear-gradient(165deg, var(--glow) 0, var(--surface) var(--glow-end)) no-repeat top / 100% calc(100vh - var(--sheet-top)); }
 .sheet-close { display: flex; }
 .sheet-back { margin-right: auto; }
 /* The settings' parts, sticky under that row (48px and its padding). */
 .sheet-tabs { position: -webkit-sticky; position: sticky; top: calc(70px - var(--sheet-pt)); z-index: 2; margin: 0 calc(-1 * var(--sheet-px)); padding: 0 var(--sheet-px) 10px; background: var(--surface); }
+/* The tab row has a plain background, so there the glow ends above it. */
+.sheet.has-tabs { --glow-end: 140px; }
 .sheet [id^="set-"] { scroll-margin-top: 150px; }
 .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0 0 18px; }
 .sheet-head h2 { font-size: 36px; letter-spacing: -0.02em; }
@@ -493,7 +495,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .hero-art { min-width: 0; }
 .hero-art .chips { margin-bottom: 0; }
 .property-art { position: relative; }
-.property-art svg { width: 100%; height: auto; }
+.property-art > svg { width: 100%; height: auto; }
 .art-ground { fill: var(--art-ground); }
 .art-ground-l { fill: var(--art-ground-l); }
 .art-ground-r { fill: var(--art-ground-r); }
@@ -615,7 +617,9 @@ h2 { font-size: 19px; font-weight: 600; }
 .dev.is-offline .ic-box { background: var(--red-soft); color: var(--red); }
 .dev .ic { width: 18px; height: 18px; }
 .dev-text { flex: 1 1 auto; min-width: 0; line-height: 1.2; }
-.dev-text > b { display: -webkit-box; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.dev-text > b { display: -webkit-box; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Safari hyphenates before it breaks at a space, so only a name of one word may be hyphenated. */
+.dev-text > .is-word { -webkit-hyphens: auto; hyphens: auto; }
 .dev-text small { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 .dev-text small span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .dev-off { flex: none; padding: 0 6px; border-radius: 6px; background: var(--red-soft); color: var(--red); }

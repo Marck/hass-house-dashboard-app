@@ -1,0 +1,37 @@
+// Small flaws found in Safari on a simulated tablet: how names wrap, icon sizes, the settings' glow and the temperature scale.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { thermoScale } from '../../app/frontend/js/charts.js';
+import { setup, render } from './helpers.js';
+
+const css = readFileSync(new URL('../../app/frontend/css/app.css', import.meta.url), 'utf8');
+
+test('only a name of one word may be hyphenated on the network map', () => {
+  const names = [...render({ state: { view: 'network' } }).matchAll(/<span class="dev-text"><b( class="is-word")?>([^<]+)<\/b>/g)];
+  assert.ok(names.some(([, word]) => word) && names.some(([, word]) => !word));
+  for (const [, word, name] of names) assert.equal(Boolean(word), !/\s/.test(name), name);
+  assert.equal((css.match(/(?<!-webkit-)hyphens: auto/g) || []).length, 1);
+});
+
+test('the drawing fills its card, the icons in its labels keep their own size', () => {
+  assert.doesNotMatch(css, /\.property-art svg/);
+  assert.match(css, /\.property-art > svg \{ width: 100%/);
+});
+
+test('the glow of the settings ends above the tab row; other sheets keep theirs', () => {
+  assert.match(render({ state: { settings: true, settingsTab: 'device' } }), /class="sheet has-tabs"/);
+  assert.match(render({ state: { room: 'room_01' } }), /class="sheet"/);
+});
+
+test('no number of the temperature scale touches the target', () => {
+  const { c } = setup();
+  for (const target of [20.5, 21, 21.5, 22]) {
+    const svg = thermoScale({ min: 12, max: 28, target, current: 21 }, c.f, '', 'x');
+    const xs = [...svg.matchAll(/class="chart-text" x="([\d.]+)" y="14"/g)].map((m) => Number(m[1]));
+    const at = Number(svg.match(/class="thermo-target" x="([\d.]+)"/)[1]);
+    assert.ok(xs.length > 4);
+    const step = xs[1] - xs[0]; // two degrees
+    for (const x of xs) assert.ok(Math.abs(x - at) > step * 0.76, `${target}: a number at ${x} beside ${at}`);
+  }
+});

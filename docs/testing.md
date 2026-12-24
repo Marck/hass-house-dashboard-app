@@ -77,6 +77,8 @@ Checked by hand in the desktop app's built-in browser (Chromium), with emulated 
 
 The home layouts of v0.19.0 were measured with a script in Chrome, in 82 cases: 360, 375, 430, 768, 812 x 375, 900, 1024 and 1440 px, Dutch and English, unlocked, locked and in edit mode. No sideways scroll, no text cut off, no target under 44 px in the areas that changed, no room pin over another room's text. v0.20.0 was measured the same way in 200 cases, with Energy, Network and every setup step added: no pill cut off, and the setup's buttons at the same place in every step. v0.21.0 was measured in 265 cases, with the filter menu, room settings, the three settings tabs, the editors and the PIN pad added: nothing cut off or outside the screen, no target under 44 px, no overlapping buttons. A second script clicked through the PIN, plan editor, layout reset, network filter and settings tabs. After the change that stops showing state by colour alone, the same cases were measured again, and the main screens were checked without colour.
 
+v0.21.2 was looked at in Safari 26 on a simulated tablet with demo data: home, a room, energy, network and settings, portrait and landscape, light and dark. Pulling a sheet closed, dragging a temperature, and the child lock's three-second hold work by touch, and Diagnostics passes every check. Not covered there: older Safari versions, live data, the PIN pad, a phone.
+
 No console or Content-Security-Policy errors in any of these.
 
 ## Not tested
