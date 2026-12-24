@@ -56,7 +56,7 @@ test('phone: the title is in the top bar on every screen, once, and language and
     assert.equal((wide.match(/<h1/g) || []).length, 1, view);
     assert.ok(!top(wide).includes('<h1') && top(wide).includes('data-action="menu"'), view);
   });
-  const settings = part(render({ state: { layout: 'phone', settings: true } }), 'class="sheet"');
+  const settings = part(render({ state: { layout: 'phone', settings: true } }), 'class="sheet has-tabs"');
   ['lang', 'theme'].forEach((action) => assert.ok(settings.includes(`data-action="${action}"`), action));
   const locked = render({ state: { layout: 'phone', locked: true, lock: { ...defaultLock(), enabled: true } } });
   assert.match(top(locked), /top-title[^]*data-action="unlock"/);

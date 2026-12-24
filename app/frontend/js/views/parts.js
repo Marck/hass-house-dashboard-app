@@ -92,8 +92,8 @@ export const sheetBar = (c, close, { lock = true, handle = true, back = '' } = {
     <button type="button" class="icon-btn sheet-close" aria-label="${c.t('common.close')}" ${act(close)}>${icon('close')}</button></div>`;
 
 /** A sheet over the page: the room, a settings screen or a picker. */
-export const sheet = (c, head, body, back = '') => `<div class="sheet-backdrop" data-action="close-sheet"></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">
+export const sheet = (c, head, body, { back = '', cls = '' } = {}) => `<div class="sheet-backdrop" data-action="close-sheet"></div>
+  <div class="sheet${cls}" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">
     ${sheetBar(c, 'close-sheet', { back })}
     <header class="sheet-head">${head}</header>${body}</div>`;
 

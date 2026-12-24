@@ -141,7 +141,7 @@ export function thermoScale(c, f, nowLabel, uid) {
   for (let px = 12; px <= w - 12; px += 4) curve += `${px === 12 ? 'M' : 'L'}${px},${bump(px).toFixed(1)}`;
   let labels = '';
   for (let v = c.min; v <= c.max; v += 2) {
-    if (Math.abs(v - c.target) >= 1.5) labels += `<text class="chart-text" x="${x(v).toFixed(1)}" y="14" text-anchor="middle">${f.num(v)}</text>`;
+    if (Math.abs(v - c.target) > 1.5) labels += `<text class="chart-text" x="${x(v).toFixed(1)}" y="14" text-anchor="middle">${f.num(v)}</text>`;
   }
   const xc = x(clamp(c.current, c.min, c.max));
   const anchor = xc < 60 ? 'start' : xc > w - 60 ? 'end' : 'middle';

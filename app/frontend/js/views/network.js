@@ -26,7 +26,7 @@ function deviceCard(c, m, v, style) {
   const label = [t(v.nameKey), t(`net.src.${v.src}`), t(`net.band.${v.band}`), t(v.online ? 'net.online' : 'net.offline')].join(', ');
   return `<button type="button" class="dev band-${v.band}${v.online ? '' : ' is-offline'}${s.device === v.id ? ' is-selected' : ''}"${style ? ` data-style="${style}"` : ''}
     aria-pressed="${s.device === v.id}" aria-label="${label}" ${act('device', v.id)}>
-    <span class="ic-box">${icon(v.icon)}</span><span class="dev-text"><b>${t(v.nameKey)}</b><small>${sub}</small></span></button>`;
+    <span class="ic-box">${icon(v.icon)}</span><span class="dev-text"><b${/\s/.test(t(v.nameKey)) ? '' : ' class="is-word"'}>${t(v.nameKey)}</b><small>${sub}</small></span></button>`;
 }
 
 const nodeSub = (c, m, node, count) => `<small>${showId(node.id)}</small><small>${c.t(node.typeKey)} · ${c.t('net.deviceCount', { n: c.f.num(count) })}${node.online === false ? ` · ${c.t('net.offline')}` : ''}</small>${mixed(m) ? `<small>${c.t(`net.src.${node.src}`)}</small>` : ''}`;
