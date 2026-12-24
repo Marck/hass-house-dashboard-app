@@ -28,6 +28,19 @@ export function climateStatus({ t, f }, unit) {
   return t(`ac.status.${phase}`);
 }
 
+/**
+ * The number you set is the big one, the temperature now is beside it. Without one target (no setpoint, or a
+ * range that is kept) the temperature now is all there is.
+ */
+function climateRead({ t, f }, unit) {
+  const now = Number.isFinite(unit.current);
+  if (unit.settable === false || !Number.isFinite(unit.target) || (unit.on && unit.range)) {
+    return now ? `<div class="climate-read"><p><small>${t('common.now')}</small><span class="big">${f.num(unit.current, 1)}<sup>°</sup></span></p></div>` : '';
+  }
+  return `<div class="climate-read${unit.on ? '' : ' is-off'}"><p><small>${t('climate.target')}</small><span class="big">${f.num(unit.target, 1)}<sup>°</sup></span></p>
+      ${now ? `<p class="climate-now">${t('climate.now', { temp: f.temp(unit.current) })}</p>` : ''}</div>`;
+}
+
 /** The parts of a climate card that change while the target slider is dragged. */
 export function climateVisual(c, id) {
   const { d, t, f } = c;
@@ -37,8 +50,7 @@ export function climateVisual(c, id) {
       <rect class="ac-body" x="10" y="6" width="240" height="62" rx="14"/><path class="ac-vent" d="M30,56h200"/>
       <text class="ac-display" x="130" y="40" text-anchor="middle">${unit.on ? f.temp(unit.target, 0) : ''}</text>
       <circle class="ac-led" cx="226" cy="22" r="3"/>${air}</svg>` : '';
-  return `${art}<div class="climate-read"><p class="big">${f.num(unit.current, 1)}<sup>°</sup></p>
-      <p class="target"><small>${t('climate.target')}</small><b>${unit.on ? f.temp(unit.target) : t('common.off')}</b></p></div>
+  return `${art}${climateRead(c, unit)}
     ${Number.isFinite(unit.current) && Number.isFinite(unit.target) ? thermoScale(unit, f, t('climate.now', { temp: f.temp(unit.current) }), id) : ''}`;
 }
 
@@ -47,14 +59,14 @@ function targetControl(c, id) {
   const { d, t, tx, f } = c;
   const unit = d.climate[id];
   return `<div class="ac-live">
-      <div data-bind="climate-visual:${id}">${climateVisual(c, id)}</div>
+      <div class="climate-visual" data-bind="climate-visual:${id}">${climateVisual(c, id)}</div>
       <input type="range" class="range thermo-input" min="${unit.min}" max="${unit.max}" step="${unit.step}" value="${unit.target}"
         aria-label="${t('climate.targetFor', { name: tx(unit.nameKey) })}" aria-valuetext="${f.temp(unit.target)}" data-input="climate-target" data-arg="${id}" data-fid="climate-target:${id}">
     </div>`;
 }
 
 function heatingCard(c, id) {
-  const { d, t, f } = c;
+  const { d, t } = c;
   const unit = d.climate[id];
   const phase = acPhase(unit);
   const tone = TONES[phase];
@@ -64,7 +76,7 @@ function heatingCard(c, id) {
       ${toggle({ on: unit.on, label: name, action: 'climate', arg: id, tone: 'orange' })}</header>`;
   // No settable target in Home Assistant: on and off only, and say why.
   const body = unit.settable === false
-    ? `<div class="climate-read"><p class="big">${f.num(unit.current, 1)}<sup>°</sup></p></div><p class="muted">${t('climate.noTarget')}</p>`
+    ? `${climateRead(c, unit)}<p class="muted">${t('climate.noTarget')}</p>`
     : targetControl(c, id);
   return `<article class="tile climate tone-${tone}">${head}${body}</article>`;
 }
@@ -78,10 +90,10 @@ function acCard(c, id) {
     <header class="climate-head"><span class="ic-box">${icon(ac.on ? MODE_ICONS[ac.mode] : 'ac')}</span>
       <div><h4>${name}</h4><p data-bind="climate-status:${id}">${climateStatus(c, ac)}</p></div>
       ${toggle({ on: ac.on, label: name, action: 'climate', arg: id, tone: tone === 'off' ? 'teal' : tone })}</header>
-    ${targetControl(c, id)}
+    <div class="climate-body">${targetControl(c, id)}<div>
     ${seg(t('ac.mode'), Object.keys(MODE_ICONS).map((m) => ({ label: t(`ac.mode.${m}`), icon: MODE_ICONS[m], on: ac.on && ac.mode === m, attrs: act('ac-mode', id, m) })), 'seg-full seg-stack')}
     ${seg(t('ac.fan'), FANS.map((v) => ({ label: t(`ac.fan.${v}`), on: ac.fan === v, attrs: act('ac-fan', id, v) })), 'seg-full')}
-    <div class="presets" role="group" aria-label="${t('ac.presets')}">${PRESETS.map((p) => `<button type="button" class="btn${ac.presets[p] ? ' is-on' : ''}" aria-pressed="${ac.presets[p]}" ${act('ac-preset', id, p)}><span>${t(`ac.preset.${p}`)}</span></button>`).join('')}</div>
+    <div class="presets" role="group" aria-label="${t('ac.presets')}">${PRESETS.map((p) => `<button type="button" class="btn${ac.presets[p] ? ' is-on' : ''}" aria-pressed="${ac.presets[p]}" ${act('ac-preset', id, p)}><span>${t(`ac.preset.${p}`)}</span></button>`).join('')}</div></div></div>
   </article>`;
 }
 
@@ -91,8 +103,10 @@ function climateSection(c, id, missing) {
   if (!units.length && !missing.length) return '';
   const acOn = units.map((cid) => d.climate[cid]).find((unit) => unit.kind === 'ac' && unit.on);
   const cards = units.map((cid) => (d.climate[cid].kind === 'ac' ? acCard(c, cid) : heatingCard(c, cid))).join('');
+  // An air conditioner has more to set than a heater: every card gets the full width then, as does a single one.
+  const wide = units.length + missing.length === 1 || units.some((cid) => d.climate[cid].kind === 'ac');
   return `<section>${eyebrow(t('room.climate'), acOn ? t(`room.climateNote.${acPhase(acOn)}`) : '')}
-    <div class="climate-grid">${cards}${missing.map((eid) => missingTile(c, eid, 'climate')).join('')}</div></section>`;
+    <div class="climate-grid${wide ? ' is-wide' : ''}">${cards}${missing.map((eid) => missingTile(c, eid, 'climate')).join('')}</div></section>`;
 }
 
 /** A read-only entity: the same tile, but not a button, with a lock where a control would be. */
@@ -117,6 +131,19 @@ function byDevice({ d, t }, ids, tile) {
     .map((eid) => tile(eid, d.ha.entities[eid].short ? { text: d.ha.entities[eid].short } : null)).join('')}`).join('');
 }
 
+/** A switch or socket, read-only or not. */
+function switchTile(c, sw, short) {
+  const { d, t } = c;
+  const item = d.switches[sw];
+  const name = short || item.nameKey;
+  if (readOnlyEntity(d, sw)) return `<li>${lockedTile(c, 'power', name, `${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}`, `light${item.on ? ' is-on' : ' is-off'}`)}</li>`;
+  return `<li><button type="button" class="tile light${item.on ? ' is-on' : ' is-off'}" role="switch" aria-checked="${item.on}" ${act('switch', sw)}>
+      <span class="ic-box">${icon('power')}</span><b>${t(name)}</b><small>${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}</small></button></li>`;
+}
+
+/** The room's switches that power its lights: shown with the lights, where their effect is. */
+const feedersOf = (d, room) => room.switches.filter((sw) => room.lights.some((lid) => d.lights[lid].feed === sw));
+
 function lightsSection(c, id, sum, missing) {
   const { d, t, tx, f } = c;
   const room = d.rooms[id];
@@ -132,9 +159,9 @@ function lightsSection(c, id, sum, missing) {
   const feeds = [...new Set(room.lights.map((lid) => d.lights[lid].feed).filter((sw) => sw && !d.switches[sw].on))];
   const banner = feeds.map((sw) => `<div class="banner is-warn" role="status"><p>${t('room.switchOff', { name: tx(d.switches[sw].nameKey) })}</p>
     ${readOnlyEntity(d, sw) ? '' : `<button type="button" class="btn btn-gold" ${act('power-on', sw)}><span>${t('room.powerOn')}</span></button>`}</div>`).join('');
-  const master = room.lights.length ? `<span class="eyebrow-ctl">${t('room.lightsCount', { on: f.num(sum.on), total: f.num(sum.available) })}
+  const master = room.lights.length ? `<span class="eyebrow-ctl">${t(sum.unavailable ? 'room.lightsCountOff' : 'room.lightsCount', { on: f.num(sum.on), total: f.num(sum.total), off: f.num(sum.unavailable) })}
     ${toggle({ on: sum.on > 0, label: t('room.allLights'), action: 'lights-all', arg: id, disabled: sum.available === 0, tone: 'amber' })}</span>` : '';
-  return `${banner}<section>${eyebrow(t('room.lights'), master)}<ul class="light-grid">${cards}${missing.map((eid) => `<li>${missingTile(c, eid, 'light')}</li>`).join('')}</ul></section>`;
+  return `<section>${eyebrow(t('room.lights'), master)}${banner}<ul class="light-grid">${feedersOf(d, room).map((sw) => switchTile(c, sw)).join('')}${cards}${missing.map((eid) => `<li>${missingTile(c, eid, 'light')}</li>`).join('')}</ul></section>`;
 }
 
 function motionSection({ d, t }, id) {
@@ -151,14 +178,9 @@ function motionSection({ d, t }, id) {
 function powerSection(c, id, missing) {
   const { d, t } = c;
   const room = d.rooms[id];
-  if (!room.switches.length && !missing.length) return '';
-  const cards = byDevice(c, room.switches, (sw, short) => {
-    const item = d.switches[sw];
-    const name = short || item.nameKey;
-    if (readOnlyEntity(d, sw)) return `<li>${lockedTile(c, 'power', name, `${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}`, `light${item.on ? ' is-on' : ' is-off'}`)}</li>`;
-    return `<li><button type="button" class="tile light${item.on ? ' is-on' : ' is-off'}" role="switch" aria-checked="${item.on}" ${act('switch', sw)}>
-      <span class="ic-box">${icon('power')}</span><b>${t(name)}</b><small>${t(item.on ? 'common.on' : 'common.off')} · ${t(item.noteKey)}</small></button></li>`;
-  });
+  const own = room.switches.filter((sw) => !feedersOf(d, room).includes(sw));
+  if (!own.length && !missing.length) return '';
+  const cards = byDevice(c, own, (sw, short) => switchTile(c, sw, short));
   return `<section>${eyebrow(t('room.power'), t('room.powerSub'))}<ul class="light-grid">${cards}${missing.map((eid) => `<li>${missingTile(c, eid, 'light')}</li>`).join('')}</ul></section>`;
 }
 

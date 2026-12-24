@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { edit } from '../../app/frontend/js/config.js';
 import { ICON_NAMES, icon } from '../../app/frontend/js/icons.js';
-import { render, setup, evConfigured, LAYOUTS } from './helpers.js';
-import { appView, context } from '../../app/frontend/js/views/app.js';
+import { render, setup, evConfigured, LAYOUTS, viewAll } from './helpers.js';
+import { context } from '../../app/frontend/js/views/app.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
 
 const ARTWORK = /class="plan-art"|class="property-art"|id="netmap"/;
@@ -79,8 +79,8 @@ test('removed cards disappear and edit mode offers to add them back', () => {
 
 test('network views follow the sources and the screen goes away without any', () => {
   const views = (html) => (html.match(/data-action="net-view" data-arg="(\w+)"/g) || []).map((m) => /data-arg="(\w+)"/.exec(m)[1]);
-  assert.deepEqual(views(render({ state: { view: 'network' } })), ['all', 'unifi', 'zigbee']);
-  assert.deepEqual(views(render({ state: { view: 'network' }, tweak: (cfg) => edit.toggleNetSource(cfg, 'unifi') })), ['all', 'zigbee']);
+  assert.deepEqual(views(render({ state: { view: 'network', menu: 'net-filter' } })), ['all', 'unifi', 'zigbee']);
+  assert.deepEqual(views(render({ state: { view: 'network', menu: 'net-filter' }, tweak: (cfg) => edit.toggleNetSource(cfg, 'unifi') })), [], 'one source: nothing to choose');
   const none = render({ tweak: (cfg) => {
     edit.toggleNetSource(cfg, 'unifi');
     edit.toggleNetSource(cfg, 'zigbee');
@@ -113,7 +113,7 @@ test('every action and input the views emit is handled by the controller', () =>
   };
   const html = [
     { edit: true, planEdit: true, menu: 'lang' }, { menu: 'theme', theme: { mode: 'manual', manual: 'light' } }, { menu: 'theme' },
-    { view: 'energy', edit: true }, { view: 'network', edit: true }, { view: 'network', netTab: 'availability' },
+    { view: 'energy', edit: true }, { view: 'network', edit: true, menu: 'net-filter' }, { view: 'network', netTab: 'availability' },
     { room: 'room_01' }, { room: 'room_02' }, { room: 'room_02', roomCfg: true }, { room: 'room_14', roomCfg: true }, { room: 'room_01', roomCfg: true }, { settings: true },
     { layout: 'phone' }, { view: 'energy', layout: 'phone' }, { view: 'network', layout: 'phone' },
   ].map((state) => render({ tweak, state })).join('');
@@ -168,7 +168,7 @@ test('hostile names from Home Assistant, devices and people are escaped in every
     d.rooms.room_01.cameras = ['camera.x'];
     s.me = { signedIn: true, kind: 'person', name: evil };
     s.devices = [{ id: 'dev1', name: evil, created: 0, lastSeen: 0 }];
-    const html = appView(context(s, d, createI18n('en'), cfg));
+    const html = viewAll(context(s, d, createI18n('en'), cfg));
     assert.ok(!html.includes('<img src=x'), `unescaped name in ${JSON.stringify(state)}`);
     assert.ok(html.includes('&lt;img src=x'), `the hostile names were shown in ${JSON.stringify(state)}`);
     assert.ok(!/&amp;(lt|gt|quot|#39|amp);/.test(html), `escaped twice in ${JSON.stringify(state)}`);

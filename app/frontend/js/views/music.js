@@ -3,7 +3,7 @@ import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { MUSIC_SHOW } from '../config.js';
 import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup } from '../music.js';
-import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, showId } from './parts.js';
+import { act, toggle, seg, picks, select, eyebrow, cardHead, sheet, textInput, roomNameRaw, showId } from './parts.js';
 
 const KIND_ICON = { speaker: 'speaker', group: 'speakers', temp: 'speakers' };
 
@@ -59,7 +59,7 @@ function controls(c, tg) {
       <output class="vol" data-bind="volume">${f.num(p.volume)}</output>` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
-  const extras = `${can(p, 'playlist') && p.playlistKey ? `<button type="button" class="btn btn-dashed" ${act('music', 'playlist', id)}>${icon('play')}<span>${t(p.playlistKey)}</span></button>` : ''}
+  const extras = `${can(p, 'playlist') && p.playlistKey ? `<button type="button" class="btn" ${act('music', 'playlist', id)}>${icon('play')}<span>${t(p.playlistKey)}</span></button>` : ''}
     ${can(p, 'sound') ? `<div class="btn-row">
       <button type="button" class="btn" ${act('music', 'sound', id)}><span>${t('music.sound')}</span></button>
       <span class="toggle-row"><span>${t('music.loudness')}</span>${toggle({ on: Boolean(p.loudness), label: t('music.loudness'), action: 'music', arg: 'loudness', val: id, tone: 'amber' })}</span>
@@ -100,13 +100,13 @@ export function musicCard(c) {
   const many = active.length > 1;
 
   let side = '';
-  if (many) side = `<span>${tn('music.activeCount', active.length)}</span>`;
-  else if (tg && tg.player.battery !== undefined) side = `<span>${icon('bolt')}${f.pct(tg.player.battery)}</span>`;
+  if (many) side = `<span class="muted">${tn('music.activeCount', active.length)}</span>`;
+  else if (tg && tg.player.battery !== undefined) side = `<span class="muted card-side">${icon('battery')}${f.pct(tg.player.battery)}</span>`;
   // Tabs or the list pick the target, never both: they would say the same thing twice.
   const asList = many && cfg.music.overview;
   const tabs = many && !asList ? seg(t('music.tabs'), active.map((sid) => ({
     label: playerName(c, sid), icon: KIND_ICON[target(d, cfg, sid).kind], on: sid === id, attrs: act('speaker-tab', sid),
-  })), 'seg-scroll') : '';
+  })), 'seg-wrap music-tabs') : '';
 
   let body = '';
   if (tg) {
@@ -121,7 +121,7 @@ export function musicCard(c) {
   const errors = missing.map((mid) => `<p class="menu-note is-warn">${t('music.missing', { id: String(mid).replace(/_/g, '-') })}</p>`).join('');
 
   return `<section class="card mini music">
-    <div class="eyebrow"><h2>${icon('speaker')}${t('music.title')}</h2>${side}</div>
+    ${cardHead('speaker', t('music.title'), side)}
     ${tabs}${body}${group}${asList ? overview(c, active, id) : ''}${errors}
   </section>`;
 }
@@ -150,7 +150,8 @@ export function groupSheet(c) {
     if (!own.some((o) => !o.reason)) return;
     own.forEach((o) => placed.add(o.id));
     const name = roomNameRaw(c, roomId);
-    const all = `<button type="button" class="btn btn-small" ${act('music-pick-room', roomId)}><span>${t('music.pickRoom', { name })}</span></button>`;
+    // One speaker has its own switch already.
+    const all = own.filter((o) => !o.reason).length < 2 ? '' : `<button type="button" class="btn btn-small" ${act('music-pick-room', roomId)}><span>${t('music.pickRoom', { name })}</span></button>`;
     sections.push(`<section>${eyebrow(esc(name), all)}<ul class="ed-list">${own.map(row).join('')}</ul></section>`);
   }));
   const loose = options.filter((o) => !placed.has(o.id) && !o.reason);
@@ -168,7 +169,7 @@ export function groupSheet(c) {
   const head = `<div><p class="kicker">${t('music.title')}</p><h2 id="sheet-title">${t('music.group')}</h2><p class="lead">${t('music.groupLead')}</p></div>`;
   return sheet(c, head, `${groups ? `<section>${eyebrow(t('music.tempGroups'))}<ul class="ed-list">${groups}</ul></section>` : ''}
     ${free.length < GROUP_MIN ? `<p class="menu-note is-warn">${t('music.groupNone')}</p>` : ''}${sections.join('')}
-    <section><div class="btn-row"><button type="button" class="btn btn-solid"${picked.length < GROUP_MIN ? ' disabled' : ''} ${act('music-group-start')}>${icon('play')}<span>${tn('music.startOn', picked.length)}</span></button></div>
+    <section><div class="btn-row"><button type="button" class="btn btn-solid"${picked.length < GROUP_MIN ? ' disabled' : ''} ${act('music-group-start')}>${icon('play')}<span>${picked.length < GROUP_MIN ? t('music.startPick') : tn('music.startOn', picked.length)}</span></button></div>
       <p class="muted ed-gap">${t('music.groupNote')}</p></section>${others}`);
 }
 
@@ -195,7 +196,7 @@ export function musicSettings(c) {
     const rooms = roomsFor(c, id);
     const info = [t(`music.kind.${p.kind}`), `<span class="mono">${showId(id)}</span>`, rooms ? esc(rooms) : t('music.noRoom'), t(`music.state.${p.state}`)].join(' · ');
     const memberPick = p.kind === 'group' ? `<div class="ed-members"><p class="field-label">${t('music.cfg.members')}</p>
-      ${seg(t('music.cfg.membersOf', { name: haName }), singles.map((sid) => ({ label: playerName(c, sid), on: (m.members[id] || []).includes(sid), attrs: act('speakers-member', id, sid) })), 'seg-wrap')}</div>` : '';
+      ${picks(t('music.cfg.membersOf', { name: haName }), singles.map((sid) => ({ label: playerName(c, sid), on: (m.members[id] || []).includes(sid), attrs: act('speakers-member', id, sid) })))}</div>` : '';
     return `<li class="tile ed-row ed-wrap${on ? '' : ' is-dim'}"><span class="ic-box">${icon(KIND_ICON[p.kind])}</span>
       <span class="ed-name"><b>${esc(haName)}</b><small>${info}</small></span>
       ${textInput(t('music.cfg.nameFor', { name: haName }), 'speakers-name', id, playerNameRaw(c, id))}
@@ -208,7 +209,7 @@ export function musicSettings(c) {
   return `<section>${eyebrow(t('music.title'), t(m.multi ? 'common.on' : 'common.off'))}
     ${flag('multi', 'speakers', false)}${flag('overview', 'music', !m.multi)}
     <p class="field-label">${t('music.cfg.show')}</p>
-    ${seg(t('music.cfg.show'), MUSIC_SHOW.map((key) => ({ label: t(`music.show.${key}`), on: m.show.includes(key), attrs: act('speakers-show', key) })), 'seg-full')}
+    ${picks(t('music.cfg.show'), MUSIC_SHOW.map((key) => ({ label: t(`music.show.${key}`), on: m.show.includes(key), attrs: act('speakers-show', key) })))}
     <label class="field ed-gap"><span>${t('music.cfg.preferred')}</span>${preferred}</label>
     <p class="muted ed-gap">${t('music.cfg.hint')}</p>
     <ul class="ed-list">${missingRows}${rows}</ul></section>`;

@@ -7,6 +7,8 @@ import { applyConfig } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { appView, context } from '../../app/frontend/js/views/app.js';
+import { canEditConfig } from '../../app/frontend/js/views/parts.js';
+import { SETTINGS_TABS } from '../../app/frontend/js/views/editor.js';
 
 export const LAYOUTS = ['desktop', 'landscape', 'tablet', 'phone'];
 
@@ -33,7 +35,10 @@ export function setup({ lang = 'en', state = {}, tweak } = {}) {
   return { d, cfg, s, c: context(s, d, createI18n(lang), cfg) };
 }
 
-export const render = (options) => appView(setup(options).c);
+/** The settings are in parts, one shown at a time: without a settingsTab this gives every part, one after the other. */
+export const viewAll = (c) => (c.s.settings && !c.s.settingsTab && !c.s.locked && canEditConfig(c.s) ? SETTINGS_TABS.map((settingsTab) => appView({ ...c, s: { ...c.s, settingsTab } })).join('') : appView(c));
+
+export const render = (options) => viewAll(setup(options).c);
 
 /** A configuration with every EV statistic mapped, one of them to an entity that does not exist. */
 export function evConfigured(cfg) {

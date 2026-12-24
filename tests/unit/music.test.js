@@ -218,7 +218,8 @@ test('speakers take their room from the existing room configuration', () => {
   assert.deepEqual(playerRooms(moved.d, moved.cfg, 'media_02'), ['room_04']);
 
   const sheet = render({ state: { grouping: true } });
-  assert.match(sheet, /data-action="music-pick-room"/);
+  assert.doesNotMatch(sheet, /data-action="music-pick-room"/, 'no "all of" for a room with one speaker');
+  assert.match(render({ state: { grouping: true }, tweak: (c) => edit.includeEntity(c, 'room_03', 'media_07') }), /data-action="music-pick-room" data-arg="room_03"/);
   assert.match(sheet, /Cannot be grouped from here/);
 });
 

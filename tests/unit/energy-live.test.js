@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildEnergy, energySensors, reading } from '../../app/frontend/js/energy-live.js';
 import { acPhase } from '../../app/frontend/js/model.js';
-import { appView } from '../../app/frontend/js/views/app.js';
 import { climateStatus } from '../../app/frontend/js/views/room.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
-import { LAYOUTS, setup } from './helpers.js';
+import { LAYOUTS, setup, viewAll } from './helpers.js';
 
 const AUTO = { solar: 'auto', grid: 'auto', house: 'auto', battSoc: 'auto', battPower: 'auto' };
 const st = (s, unit, extra = {}) => ({ s: String(s), a: { unit_of_measurement: unit, ...extra } });
@@ -95,8 +94,8 @@ test('the live energy screen renders in both languages and every layout, with an
       for (const [name, data] of [['full', full], ['empty', empty]]) {
         const { c, d } = setup({ lang, state: { view: 'energy', layout } });
         Object.assign(d, data);
-        const html = appView(c);
-        const home = appView({ ...c, s: { ...c.s, view: 'home' } });
+        const html = viewAll(c);
+        const home = viewAll({ ...c, s: { ...c.s, view: 'home' } });
         assert.doesNotMatch(home, /NaN|undefined|null/, `home ${lang} ${layout} ${name}: no battery line without a battery`);
         assert.doesNotMatch(html, /NaN|undefined|null|\{[a-z]+\}/, `${lang} ${layout} ${name}`);
         assert.doesNotMatch(html, /id="card-battery"/, 'no battery, no battery card');
@@ -135,7 +134,7 @@ test('without a power sensor the artwork shows today\'s totals, labelled as toda
     const view = (data) => {
       const { c, d } = setup({ lang, state: { view: 'energy', layout: 'tablet' } });
       Object.assign(d, data);
-      return { html: appView(c), t: c.t };
+      return { html: viewAll(c), t: c.t };
     };
     const { html, t } = view(noPower);
     const callouts = html.match(/<button[^>]*class="callout[\s\S]*?<\/button>/g) || [];

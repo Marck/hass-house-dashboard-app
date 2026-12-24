@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { homeSummary, roomSummary } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, toggle, cardGrid, roomName, roomNameRaw, floorName, canEditConfig, demoNote, pageTitle } from './parts.js';
+import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, demoNote, pageTitle } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { householdOpen, needsHousehold } from './tablet.js';
@@ -42,7 +42,7 @@ function lightsCard(c) {
   const sum = homeSummary(c.d);
   const turnOff = (scene, key) => `<button type="button" class="btn" aria-label="${t(key)}" ${act('scene', scene)}><span>${t('home.btn.turnOff')}</span></button>`;
   return `<section class="card mini">
-    <div class="eyebrow"><h2>${icon('bulb')}${t('home.lights.title')}</h2></div>
+    ${cardHead('bulb', t('home.lights.title'))}
     <p class="stat"><b>${f.num(sum.lightsOn)}</b> ${tn('home.lights.count', sum.lightsOn)}</p>
     <p class="muted">${sum.lightsOn ? t('home.lights.some') : t('home.lights.none')}</p>
     <ul class="state-list">
@@ -65,7 +65,7 @@ function irrigationCard({ d, t, tx, f }) {
       <button type="button" class="icon-btn is-small" aria-label="${t(running ? 'irr.stop' : 'irr.start', { zone: tx(z.nameKey) })}" aria-pressed="${running}" ${act('zone', z.id)}>${icon(running ? 'stop' : 'play')}</button></li>`;
   }).join('');
   return `<section class="card mini">
-    <div class="eyebrow"><h2>${icon('drop')}${t('irr.title')}</h2></div>
+    ${cardHead('drop', t('irr.title'))}
     <p class="stat"><b>${f.pct(irr.moisture)}</b> ${t('irr.moisture')}</p>
     <ul class="zone-list">${zones}</ul>
     <p class="muted">${t('irr.last', { time: f.time(irr.lastWatered.h, irr.lastWatered.m) })}</p>
@@ -76,7 +76,7 @@ function tonightCard({ d, t, tx, rich, f }) {
   const night = d.tonight;
   const progress = (d.now.h + d.now.m / 60 - 7) / (night.sunset.h + night.sunset.m / 60 - 7);
   return `<section class="card mini">
-    <div class="eyebrow"><h2>${icon('sun')}${t('tonight.title')}</h2></div>
+    ${cardHead('sun', t('tonight.title'))}
     ${sunArc(progress)}
     <p class="note-line">${icon('sunset')}<span>${rich('tonight.sun', { time: f.time(night.sunset.h, night.sunset.m) })} ${rich('tonight.outside', { state: tx(night.outside ? 'common.on' : 'common.off') })}</span></p>
     ${d.energy.battery && d.energy.battery.soc !== null ? `<p class="note-line">${icon('battery')}<span>${rich('tonight.battery', { pct: f.pct(d.energy.battery.soc) })}</span></p>` : ''}
@@ -107,7 +107,7 @@ export function homeView(c) {
   const face = (p) => (p.picture && /^person\.[a-z0-9_]+$/.test(p.id) ? `<img src="/api/ha/avatar/${p.id}" alt="" width="48" height="48" decoding="async">` : '');
   const people = d.people.filter((p) => !personHidden(c.cfg, p.id)).map((p) => `<li class="person"><span class="avatar">${icon('user')}${face(p)}<i class="dot is-${p.state}"></i></span>
     <span class="person-main"><b>${t(p.nameKey)}</b><small>${p.zoneKey ? t(p.zoneKey) : t(`person.state.${p.state}`)}</small></span>
-    ${s.layout !== 'phone' && Number.isFinite(p.battery) ? `<span class="person-batt" aria-label="${t('person.battery', { pct: f.pct(p.battery) })}">${f.pct(p.battery)}</span>` : ''}</li>`).join('');
+    ${s.layout !== 'phone' && Number.isFinite(p.battery) ? `<span class="person-batt">${t('person.battery', { pct: f.pct(p.battery) })}</span>` : ''}</li>`).join('');
 
   const openId = sum.doorsOpen[0];
   const doorGlyphs = sum.doors.map((id) => `<i class="door-glyph${d.rooms[id].door.open ? ' is-open' : ''}"></i>`).join('');
@@ -143,7 +143,7 @@ export function homeView(c) {
     facts = known ? `<p class="home-facts">${known}</p>` : '';
   }
 
-  const main = `<div class="page-head"><div>${pageTitle(c, 'home.title')}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
+  const main = `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
     ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
     ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}
     ${demoNote(c)}

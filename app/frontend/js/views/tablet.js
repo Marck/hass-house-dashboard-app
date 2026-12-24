@@ -3,7 +3,7 @@
 // backend decides (commands.js); this only shows its answers (GET /api/tablet).
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { act, toggle, seg, eyebrow, sheetBar } from './parts.js';
+import { act, toggle, seg, eyebrow, sheetBar, cardHead } from './parts.js';
 
 export const PIN6 = 6;
 export const TABLET_RIGHTS = ['lights', 'music', 'climate', 'switches', 'scenes', 'watering'];
@@ -19,7 +19,7 @@ export function householdGate(c, title, ic, id = '') {
   const body = pin
     ? `<div class="btn-row"><button type="button" class="btn" ${act('household-pin')}>${icon('lock')}<span>${t('household.enter')}</span></button></div>`
     : `<p class="muted">${t('household.noPin')}</p>`;
-  return `<section class="card household-gate"${id ? ` id="${id}"` : ''}><div class="eyebrow"><h2>${icon(ic)}${title}</h2></div>
+  return `<section class="card household-gate"${id ? ` id="${id}"` : ''}>${cardHead(ic, title)}
     <p>${t('household.help')}</p>${body}</section>`;
 }
 
@@ -41,9 +41,9 @@ export function pin6Pad(c) {
       ${sheetBar(c, 'pin6-cancel', { lock: false, handle: false })}
       <h2 id="sheet-title">${title}</h2>
       ${p.mode === 'set' ? `<p class="muted">${t('household.pinRule')}</p>` : ''}
-      <p class="pin-dots" role="status" aria-label="${t('lock.pinProgress', { n: p.entry.length, total: PIN6 })}">${dots}</p>
+      <p class="pin-dots${p.wrong ? ' is-wrong' : ''}" role="status" aria-label="${t('lock.pinProgress', { n: p.entry.length, total: PIN6 })}">${dots}</p>
       <div class="pin-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}
-        <span></span>${key(0)}<button type="button" class="pin-key is-plain" aria-label="${t('lock.pinBack')}" ${act('pin6-back')}>${icon('back')}</button></div>
+        <span></span>${key(0)}<button type="button" class="pin-key is-plain" aria-label="${t('lock.pinBack')}" ${act('pin6-back')}>${icon('erase')}</button></div>
     </div>`;
 }
 

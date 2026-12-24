@@ -34,7 +34,6 @@ const ICONS = {
   server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>' + p('M8 7.500v.5M8 16.500v.5'),
   chip: '<rect x="7" y="7" width="10" height="10" rx="2"/>' + p('M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4'),
   star: p('M12 4l2.300 4.800 5.200.700-3.800 3.600.900 5.200L12 15.800l-4.600 2.500.900-5.200-3.800-3.600 5.200-.700z'),
-  bell: p('M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4'),
   chevron: p('M9 6l6 6-6 6'),
   play: fill('M8 5.500v13l11-6.500z'),
   pause: fill('M7 5.500h3.500v13H7zM13.500 5.500H17v13h-3.500z'),
@@ -68,6 +67,9 @@ const ICONS = {
   up: p('M6 15l6-6 6 6'),
   down: p('M6 9l6 6 6-6'),
   back: p('M15 5l-7 7 7 7'),
+  hide: p('M4 4l16 16M9.900 5.300A9.500 9.500 0 0 1 12 5c5 0 8.500 4.500 9.500 7a13 13 0 0 1-2.700 3.800M6.200 7.200A13.500 13.500 0 0 0 2.500 12c1 2.500 4.500 7 9.500 7a9.500 9.500 0 0 0 4.300-1M10 10a2.800 2.800 0 0 0 4 4'),
+  erase: p('M9 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-6-6zM11.500 9.500l5 5M16.500 9.500l-5 5'),
+  filter: p('M4 7h16M7 12h10M10 17h4'),
   trash: p('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6'),
   plus: p('M12 5v14M5 12h14'),
   // A toothed wheel, so it cannot be mistaken for the sun of the theme button.

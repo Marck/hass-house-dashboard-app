@@ -6,10 +6,10 @@ import { defaultConfig } from '../../app/frontend/js/config.js';
 import { applyConfig } from '../../app/frontend/js/model.js';
 import { defaultLock, kindOf as actionKind } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
-import { appView, context } from '../../app/frontend/js/views/app.js';
+import { context } from '../../app/frontend/js/views/app.js';
 import { buildLive } from '../../app/frontend/js/live.js';
 import { target, can, canGroup, sessions } from '../../app/frontend/js/music.js';
-import { LAYOUTS } from './helpers.js';
+import { LAYOUTS, viewAll } from './helpers.js';
 
 const EVIL = '<img src=x onerror=1>';
 // Cast-like players as the backend serves them: speakers in areas, a permanent
@@ -88,7 +88,7 @@ test('music in every layout and language: escaped, translated, no missing values
     for (const lang of ['en', 'nl']) {
       for (const layout of LAYOUTS) {
         for (const extra of [{}, { grouping: true }, { settings: true }]) {
-          const html = appView(context({ ...S0, lang, layout, ...extra }, d, createI18n(lang), cfg));
+          const html = viewAll(context({ ...S0, lang, layout, ...extra }, d, createI18n(lang), cfg));
           const where = `${value} ${lang} ${layout} ${JSON.stringify(extra)}`;
           assert.ok(!html.includes('<img'), `unescaped ${where}`);
           assert.ok(!/NaN|undefined|Infinity|\[object/.test(html.replace(/<[^>]+>/g, ' ')), `missing value ${where}`);
@@ -102,8 +102,8 @@ test('music in every layout and language: escaped, translated, no missing values
 
 test('every music control is a command, so live mode answers read-only for now; the backend can send no service call', async () => {
   const { d, cfg } = live(STATES, (c) => { c.music.members['media_player.all'] = ['media_player.one']; });
-  const html = appView(context({ ...S0, lang: 'en', layout: 'desktop', grouping: true }, d, createI18n('en'), cfg))
-    + appView(context({ ...S0, lang: 'en', layout: 'desktop' }, d, createI18n('en'), cfg));
+  const html = viewAll(context({ ...S0, lang: 'en', layout: 'desktop', grouping: true }, d, createI18n('en'), cfg))
+    + viewAll(context({ ...S0, lang: 'en', layout: 'desktop' }, d, createI18n('en'), cfg));
   const actions = [...new Set([...html.matchAll(/data-action="(music[a-z-]*|volume)"/g)].map((m) => m[1]))];
   assert.ok(actions.length, 'music controls are rendered');
   for (const name of actions) assert.equal(actionKind(name), 'control', name);

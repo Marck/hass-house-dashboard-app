@@ -70,7 +70,7 @@ test('phone and landscape tablet: only what can be tapped is a chip; the other f
     assert.ok(chips.includes('chip-btn'), layout);
     assert.doesNotMatch(chips, /<span class="chip/, layout);
     const facts = part(html, 'class="home-facts"', 'class="people"');
-    ['°C', 'Battery', 'Guard'].forEach((fact) => assert.ok(wide.includes(fact) && facts.includes(fact), `${layout} ${fact}`));
+    ['°C', 'House battery', 'Guard'].forEach((fact) => assert.ok(wide.includes(fact) && facts.includes(fact), `${layout} ${fact}`));
   });
   assert.ok(!render({ state: { layout: 'phone' } }).includes('person-batt'));
 });
