@@ -161,11 +161,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .swatch.is-attn { background: var(--tile); box-shadow: 0 0 0 2.5px var(--orange-fill); }
 .swatch.is-motion { border-radius: 50%; background: var(--purple-soft); box-shadow: 0 0 0 1.5px var(--purple-fill), 0 0 0 4px var(--purple-soft); }
 .swatch.is-door { background: var(--blue-fill); border-radius: 2px; transform: skewY(-24deg); }
-.line { width: 30px; height: 0; flex: none; border-top: 3px solid var(--blue-fill); }
-.line.band-g5 { border-top: 3px dashed var(--teal-fill); }
-.line.band-g24 { border-top: 3px dashed var(--amber-fill); }
-.line.band-unknown { border-top: 3px dotted var(--text-3); }
-.line.is-mesh { border-top: 5px dashed var(--teal-fill); }
+.line { flex: none; width: 36px; height: 6px; }
 
 /* ---------- Menus and toast ---------- */
 .menu-root { position: relative; }
@@ -258,7 +254,8 @@ h2 { font-size: 19px; font-weight: 600; }
 .pin.is-attn .pin-dot { box-shadow: var(--shadow-sm), 0 0 0 2.5px var(--orange-fill); }
 .pin-stem { width: 2px; height: 14px; background: var(--line-strong); }
 .pin-badge { position: absolute; border-radius: 50%; box-shadow: 0 0 0 2px var(--raised); }
-.pin-badge.is-attn { top: -1px; right: -1px; width: 12px; height: 12px; background: var(--orange-fill); }
+.pin-badge.is-attn { top: -4px; right: -5px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; background: var(--orange-fill); color: #1b2422; }
+.pin-badge.is-attn .ic { width: 14px; height: 14px; }
 .pin-badge.is-motion { right: -9px; bottom: -5px; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: var(--purple-fill); color: #ffffff; }
 .pin-badge.is-motion .ic { width: 15px; height: 15px; }
 .pin-label { margin-top: 2px; font-size: 15px; white-space: nowrap; text-align: center; text-shadow: 0 0 5px var(--surface), 0 0 2px var(--surface); }
@@ -585,19 +582,21 @@ h2 { font-size: 19px; font-weight: 600; }
 .netmap { position: relative; margin-top: 10px; }
 .netmap > svg { position: absolute; left: 0; top: 0; }
 .link { fill: none; stroke: var(--blue-fill); stroke-width: 1.6; }
-.link.band-g5 { stroke: var(--teal-fill); stroke-dasharray: 8 5; }
+.link.band-g5 { stroke: var(--teal-fill); stroke-dasharray: 10 5; }
 .link.band-g24 { stroke: var(--amber-fill); stroke-dasharray: 4 4; }
 .link.band-unknown { stroke: var(--text-3); stroke-dasharray: 1 5; stroke-linecap: round; }
 .link.is-offline { stroke: var(--red-fill); }
 .link.is-selected { stroke-width: 3.5; }
 .link.is-trunk { stroke-width: 3.5; stroke-linecap: round; }
-.link.is-trunk.is-wired { stroke: var(--blue); stroke-dasharray: 1 7; }
+.link.is-trunk.is-wired { stroke: var(--blue); }
 .link.is-uplink { stroke: var(--blue); }
 .link.is-mesh { stroke: var(--teal-fill); stroke-dasharray: 12 8; }
 .link.is-wan { stroke: var(--blue); stroke-width: 2.5; stroke-dasharray: 9 5 2 5; }
 .node { position: absolute; display: flex; flex-direction: column; align-items: center; width: 160px; margin: -44px 0 0 -80px; text-align: center; pointer-events: none; }
 .node.is-main { margin-top: -50px; }
 .node.is-wan { margin-top: -40px; }
+/* Lines pass behind a node's text, never through it. */
+.node b, .node small { padding: 0 4px; border-radius: 6px; background: var(--surface); }
 .node b { margin-top: 6px; font-size: 16px; font-weight: 600; }
 .node small { font-size: 12px; color: var(--text-3); }
 .node small:first-of-type { font-family: var(--mono); font-size: 13px; color: var(--text-2); }
@@ -606,8 +605,6 @@ h2 { font-size: 19px; font-weight: 600; }
 .node.is-wan .node-dot { width: 80px; height: 80px; background: var(--raised); color: var(--blue); box-shadow: var(--shadow-sm); }
 .node-dot .ic { width: 28px; height: 28px; }
 .node-count { position: absolute; right: -2px; top: -2px; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--raised); color: var(--teal); font-style: normal; font-size: 12px; font-weight: 700; line-height: 26px; box-shadow: 0 0 0 2px var(--teal-fill); }
-.link-label { position: absolute; padding: 3px 10px; border-radius: var(--r-pill); background: var(--raised); box-shadow: var(--shadow-sm); font-size: 12px; font-weight: 650; color: var(--blue); white-space: nowrap; transform: translate(-50%, -50%); }
-.link-label.is-mesh { color: var(--teal); }
 .cluster { position: absolute; border: 1.5px dashed var(--teal-fill); border-radius: 16px; background: var(--teal-soft); opacity: 0.9; }
 .cluster span { display: block; padding: 8px 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
 .dev { position: absolute; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; border-radius: 16px; background: var(--raised); box-shadow: var(--shadow-sm); text-align: left; }
@@ -648,11 +645,9 @@ h2 { font-size: 19px; font-weight: 600; }
 .avail-list li.is-open { background: var(--amber-soft); box-shadow: none; border: 1.5px dashed var(--amber-fill); }
 .avail-list li.is-open .ic-box { color: var(--amber); }
 .dot.is-purple { background: var(--purple-fill); }
-.line.band-zb { border-top: 3px dotted var(--purple-fill); }
-.link.band-zb { stroke: var(--purple-fill); stroke-dasharray: 2 5; stroke-linecap: round; }
+.link.band-zb { stroke: var(--purple-fill); stroke-dasharray: 7 4 1 4; stroke-linecap: round; }
 .link.band-zb.is-offline { stroke: var(--red-fill); }
-.link.is-zigbee { stroke: var(--purple-fill); stroke-dasharray: 3 7; }
-.link-label.is-zigbee { color: var(--purple); }
+.link.is-zigbee { stroke: var(--purple-fill); stroke-dasharray: 9 7 1 7; }
 .dev.band-zb:not(.is-offline) .ic-box { background: var(--purple-soft); color: var(--purple); }
 .node.src-zigbee .node-dot, .node.src-both .node-dot { background: radial-gradient(circle at 35% 30%, var(--purple-fill), var(--purple)); box-shadow: var(--shadow-sm), 0 0 0 6px var(--purple-soft); }
 .node.src-zigbee .node-count, .node.src-both .node-count { color: var(--purple); box-shadow: 0 0 0 2px var(--purple-fill); }

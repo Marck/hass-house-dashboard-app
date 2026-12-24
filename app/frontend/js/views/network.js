@@ -36,10 +36,9 @@ function netMap(c, m) {
   const L = layoutNetwork(m, s.netWidth || 1000);
   const main = L.nodes[L.mainId];
   let lines = '';
-  let labels = '';
   let html = '';
   if (m.wan) {
-    lines += `<path class="link is-wan" d="M${L.wan.x + 24},${L.wan.y + 30}C${L.wan.x + 110},${L.wan.y + 70} ${main.x - 100},${main.y - 150} ${main.x - 14},${main.y - 40}"/>`;
+    lines += `<path class="link is-wan" d="M${L.wan.x + 40},${L.wan.y}C${L.wan.x + 130},${L.wan.y + 10} ${main.x - 100},${main.y - 150} ${main.x - 14},${main.y - 40}"/>`;
     html += `<div class="node is-wan" data-style="${at(L.wan)}"><span class="node-dot">${icon('uplink')}</span><b>${t(m.wan.nameKey)}</b>${Number.isFinite(m.wan.ping) ? `<small>${f.unit(m.wan.ping, 'ms')}</small>` : ''}</div>`;
   }
 
@@ -48,8 +47,6 @@ function netMap(c, m) {
     const count = m.devices.filter((v) => v.node === node.id).length;
     if (node.link) {
       lines += `<path class="link is-${node.link} is-trunk" d="${curve(main.x, main.y, n.x, n.y)}"/>`;
-      // On a narrow map a label would cover a node's text; the legend names the lines too.
-      if (L.W >= 760) labels += `<span class="link-label is-${node.link}" data-style="left:${((main.x + n.x) / 2).toFixed(1)}px;top:${((main.y + n.y) / 2).toFixed(1)}px">${t(`net.link.${node.link}`)}</span>`;
     }
     html += `<div class="node src-${node.src}${node.link ? '' : ' is-main'}" data-style="${at(n)}"><span class="node-dot">${icon(node.src === 'unifi' ? 'router' : 'chip')}<i class="node-count" aria-hidden="true">${f.num(count)}</i></span>
       <b>${t(node.nameKey)}</b>${nodeSub(c, m, node, count)}</div>`;
@@ -72,7 +69,7 @@ function netMap(c, m) {
   const cluster = L.cluster
     ? `<div class="cluster" data-style="${box(L.cluster)};height:${L.cluster.h}px"><span>${t('net.cluster')}</span></div>` : '';
   return `<div class="netmap" id="netmap" data-style="height:${L.H}px">
-    <svg width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}" aria-hidden="true" focusable="false">${lines}</svg>${cluster}${labels}${html}</div>`;
+    <svg width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}" aria-hidden="true" focusable="false">${lines}</svg>${cluster}${html}</div>`;
 }
 
 /** Phone layout: the same nodes and devices as a plain list, no map. */
@@ -190,10 +187,13 @@ function statCards(c, m, st) {
   return `<ul class="grid grid-stats">${items.map(([value, key, cls]) => `<li class="card stat-card"><b>${f.num(value)}</b><span><i class="dot ${cls}"></i>${t(key)}</span></li>`).join('')}</ul>`;
 }
 
+/** The legend draws the map's own lines: they differ in pattern, not only in colour. */
+const lineSample = (cls) => `<svg class="line" viewBox="0 0 36 6" aria-hidden="true" focusable="false"><path class="link ${cls}" d="M2,3H34"/></svg>`;
+
 function mapCard(c, m) {
   const { s, t } = c;
-  const lines = m.sources.reduce((all, src) => all.concat(BANDS[src]), []).map((b) => `<li><i class="line band-${b}"></i>${t(`net.band.${b}`)}</li>`).join('');
-  const mesh = m.nodes.some((n) => n.link === 'mesh') ? `<li><i class="line is-mesh"></i>${t('net.link.mesh')}</li>` : '';
+  const lines = m.sources.reduce((all, src) => all.concat(BANDS[src]), []).map((b) => `<li>${lineSample(`band-${b}`)}${t(`net.band.${b}`)}</li>`).join('');
+  const mesh = m.nodes.some((n) => n.link === 'mesh') ? `<li>${lineSample('is-mesh is-trunk')}${t('net.link.mesh')}</li>` : '';
   return `<div class="grid grid-net">
     <section class="card map-card">
       <header class="card-head"><span class="ic-box">${icon('network')}</span><h2>${t('net.map')}</h2></header>
