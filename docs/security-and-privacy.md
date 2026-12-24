@@ -39,7 +39,7 @@ CI does not print environment variables and has read-only repository permissions
 
 - The Home Assistant token is held by the backend only. The browser never receives it.
 - The backend sends the browser normalized data, not raw payloads.
-- Commands are allowlisted service calls, off unless `COMMANDS_ENABLED=true`.
+- Commands are allowlisted service calls, off unless `COMMANDS_ENABLED=true`, and then only for the entities in `COMMANDS_ENTITIES` (nothing listed: none).
 - Logs contain no entity ids, names, tokens or identity headers.
 
 ## Audit 2026-11-23
@@ -134,6 +134,16 @@ The dashboard shows who is home, by zone (home, away or a zone's name), and a pe
 - Presence is derived from Home Assistant's own zones. The household chooses who the home screen shows (Settings, People; only a signed-in person can change it, a paired device cannot); a hidden person's state stays in the backend: it is never sent to a browser, not in the stream, a change or a removal, and the stream is sent again when the choice changes. The settings list a hidden person by their Home Assistant name so they can be shown again.
 
 Only the domains the dashboard shows reach a browser, as states and in the registry (`STREAM_DOMAINS` in `app/backend/ha.js`: lights, switches, climate, media players, binary sensors, sensors, the sun and people); device trackers, zones, cameras, calendars and every other domain stay in the backend. Within those, the live-state filter is an allowlist (`ALLOWED_ATTR`): a state carries only the attributes the dashboard reads, so a new attribute in Home Assistant never reaches the browser by accident. A test fails when the frontend starts reading an attribute that is not listed. Checked on the real instance on 2026-11-29: 1097 states, no address, no picture address.
+
+### What a guest sees on a paired tablet
+
+A paired tablet without an open household window is made to hang where guests use it (owner, 2026-12-24). The backend decides, in the states, the stream, the registry and the configuration:
+
+- Behind the household PIN: calendar events, who is home, everything on the Network tab, cameras with their pictures, alarm panels and locks. What sits on the same Home Assistant device as a camera, alarm panel or lock goes with it (detections, recording and privacy switches, its indicator light, who opened it), except temperature and humidity.
+- Never on a tablet: the list of paired devices, with or without the PIN.
+- Visible: lights, climate, music, energy, motion of separate motion sensors, and the names of rooms and devices.
+- A signed-in person can show a camera, alarm panel or lock to guests in the room settings ("Visible to guests"); what belongs to it comes along.
+- What a tablet may not see it cannot switch either.
 
 ## Demo isolation
 

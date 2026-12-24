@@ -9,7 +9,8 @@
 // OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_IDLE_DAYS, SESSION_MAX_DAYS,
 // OIDC_ACCESS_GROUP (turns on the 15-minute identity check) and
 // DATA_DIR (default /data: the paired devices and the household's configuration),
-// COMMANDS_ENABLED (only "true" turns device commands on; anything else is off).
+// COMMANDS_ENABLED (only "true" turns device commands on; anything else is off),
+// COMMANDS_ENTITIES (which entities may be switched: ids with commas, or * for every one; nothing opens none).
 // It logs no request data and no token.
 import { createServer } from 'node:http';
 import { createHandler, settings } from './app.js';
@@ -22,7 +23,7 @@ import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
 import { createConfigStore } from './config-store.js';
-import { createCommands } from './commands.js';
+import { createCommands, openedEntities } from './commands.js';
 
 let config;
 let auth = null;
@@ -63,10 +64,10 @@ try {
       sessions: createSessions({ store: jsonFile(`${sign.dataDir}/sessions.json`), idleMs: sign.idleMs, maxMs: sign.maxMs }),
     });
     // The household's configuration; without sign-in it stays in each browser.
-    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend() });
+    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend(), isPrivate: (id) => !commands || commands.isPrivate(id) });
     // The tablets' lock and private data, and the commands (off unless the chart says exactly true).
     commands = createCommands({
-      ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', devices: () => devices.list(),
+      ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', only: openedEntities(process.env.COMMANDS_ENTITIES), devices: () => devices.list(),
       household: () => configStore.get().config || {},
       // The only holder of call_service; with commands off it is never used.
       call: ha ? ha.serviceCaller() : null,
