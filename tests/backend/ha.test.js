@@ -280,7 +280,7 @@ test('the allowlist covers every attribute the frontend reads from a state', asy
   const NOT_STATE = new Set(['floor', 'id', 'name', 'level', 'kwh']);
   const read = new Set(files.flatMap((src) => [...src.matchAll(/(?:\.a|\ba|attributes)\??\.([a-z_]+)/g)].map((m) => m[1])).filter((k) => !NOT_STATE.has(k)));
   assert.ok(read.size >= 15 && read.has('hvac_action') && read.has('volume_level'), 'the scan found the attributes it should');
-  const allowed = new Set(['climate', 'media_player', 'light', 'person'].flatMap((d) => allowedAttributes(d)).concat('picture'));
+  const allowed = new Set(['climate', 'media_player', 'light', 'person', 'sun'].flatMap((d) => allowedAttributes(d)).concat('picture'));
   assert.deepEqual([...read].filter((k) => !allowed.has(k)), [], 'add a key to ALLOWED_ATTR in ha.js when the frontend starts reading it');
 });
 

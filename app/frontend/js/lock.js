@@ -42,6 +42,15 @@ export function isBlocked(lock, locked, name) {
   return true;
 }
 
+/**
+ * The lock of a paired tablet is the backend's (GET /api/tablet): always there,
+ * opened and closed again the way a signed-in person set it. The unlock PIN
+ * itself stays on the backend; `pin` only says that there is one.
+ */
+export const tabletLock = (lock, tablet) => ({
+  ...lock, enabled: true, scope: 'all', method: tablet.method, idle: tablet.idle, pin: tablet.pins && tablet.pins.unlock ? 'backend' : '',
+});
+
 export const defaultLock = () => ({ enabled: false, scope: 'all', method: 'hold', pin: '', idle: 2 });
 
 /** Turn whatever was stored on the device into valid lock settings. */

@@ -99,9 +99,6 @@ export const sheet = (c, head, body, { back = '', cls = '' } = {}) => `<div clas
 
 export const eyebrow = (left, right = '', ic = '') => `<div class="eyebrow"><h3>${ic ? icon(ic) : ''}${left}</h3>${right ? `<span>${right}</span>` : ''}</div>`;
 
-/** In live mode, the parts that still show demo data say so. */
-export const demoNote = (c) => (c.d.live ? `<p class="menu-note is-warn">${c.t('live.demoNote')}</p>` : '');
-
 // Names: a label the user typed wins over the built-in translated name.
 // The Raw variants are unescaped, for use as a parameter of t().
 export const roomNameRaw = (c, id) => {
@@ -133,3 +130,6 @@ export function cardGrid(c, view, renderers, cls, only = () => true) {
   }).join('');
   return `<div class="grid ${cls}">${slots}</div>`;
 }
+
+/** A screen that has no live data in live mode says that it shows demo data. */
+export const demoNote = (c) => (c.d.live ? `<p class="menu-note is-warn">${c.t('live.demoNote')}</p>` : '');

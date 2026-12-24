@@ -5,7 +5,8 @@ import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from
 import { thermoScale } from '../charts.js';
 import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar, dataState } from './parts.js';
 
-const MODE_ICONS = { auto: 'auto', cool: 'snow', dry: 'drop', heat: 'flame', fan: 'fan' };
+const MODE_ICONS = { auto: 'auto', heat_cool: 'auto', cool: 'snow', dry: 'drop', heat: 'flame', fan: 'fan' };
+const DEMO_MODES = ['auto', 'cool', 'dry', 'heat', 'fan'];
 const FANS = ['auto', 'low', 'medium', 'high'];
 const PRESETS = ['night', 'quiet', 'turbo', 'swing'];
 const TONES = { heating: 'orange', cooling: 'blue', reached: 'teal', off: 'off', on: 'orange', auto: 'teal', dry: 'teal', fan: 'teal' };
@@ -86,14 +87,16 @@ function acCard(c, id) {
   const ac = d.climate[id];
   const tone = TONES[acPhase(ac)];
   const name = t(ac.nameKey);
+  const fans = ac.fans || FANS; // live: only what the device has
+  const presets = PRESETS.filter((p) => p in ac.presets);
   return `<article class="tile climate ac tone-${tone}">
-    <header class="climate-head"><span class="ic-box">${icon(ac.on ? MODE_ICONS[ac.mode] : 'ac')}</span>
+    <header class="climate-head"><span class="ic-box">${icon((ac.on && MODE_ICONS[ac.mode]) || 'ac')}</span>
       <div><h4>${name}</h4><p data-bind="climate-status:${id}">${climateStatus(c, ac)}</p></div>
       ${toggle({ on: ac.on, label: name, action: 'climate', arg: id, tone: tone === 'off' ? 'teal' : tone })}</header>
     <div class="climate-body">${targetControl(c, id)}<div>
-    ${seg(t('ac.mode'), Object.keys(MODE_ICONS).map((m) => ({ label: t(`ac.mode.${m}`), icon: MODE_ICONS[m], on: ac.on && ac.mode === m, attrs: act('ac-mode', id, m) })), 'seg-full seg-stack')}
-    ${seg(t('ac.fan'), FANS.map((v) => ({ label: t(`ac.fan.${v}`), on: ac.fan === v, attrs: act('ac-fan', id, v) })), 'seg-full')}
-    <div class="presets" role="group" aria-label="${t('ac.presets')}">${PRESETS.map((p) => `<button type="button" class="btn${ac.presets[p] ? ' is-on' : ''}" aria-pressed="${ac.presets[p]}" ${act('ac-preset', id, p)}><span>${t(`ac.preset.${p}`)}</span></button>`).join('')}</div></div></div>
+    ${seg(t('ac.mode'), (ac.modes || DEMO_MODES).filter((m) => MODE_ICONS[m]).map((m) => ({ label: t(`ac.mode.${m}`), icon: MODE_ICONS[m], on: ac.on && ac.mode === m, attrs: act('ac-mode', id, m) })), 'seg-full seg-stack')}
+    ${fans.length ? seg(t('ac.fan'), fans.map((v) => ({ label: FANS.includes(v) ? t(`ac.fan.${v}`) : esc(v), on: ac.fan === v, attrs: act('ac-fan', id, v) })), 'seg-full') : ''}
+    ${presets.length ? `<div class="presets" role="group" aria-label="${t('ac.presets')}">${presets.map((p) => `<button type="button" class="btn${ac.presets[p] ? ' is-on' : ''}" aria-pressed="${ac.presets[p]}" ${act('ac-preset', id, p)}><span>${t(`ac.preset.${p}`)}</span></button>`).join('')}</div>` : ''}</div></div>
   </article>`;
 }
 

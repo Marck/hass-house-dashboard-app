@@ -3,7 +3,7 @@
 // switched in the browser: the state comes back from Home Assistant.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toCommand, answerOf } from '../../app/frontend/js/command.js';
+import { toCommand, toCommands, answerOf } from '../../app/frontend/js/command.js';
 import { COMMANDS } from '../../app/backend/commands.js';
 import { dictionaries } from '../../app/frontend/js/i18n/index.js';
 
@@ -35,6 +35,8 @@ const cases = [
   ['climate-target', 'climate.a', '99', { command: 'climate.set_temperature', entity: 'climate.a', params: { temperature: 30 } }],
   ['music', 'toggle', 'media_player.a', { command: 'media_player.media_pause', entity: 'media_player.a' }],
   ['music', 'toggle', 'media_player.b', { command: 'media_player.media_play', entity: 'media_player.b' }],
+  ['music', 'next', 'media_player.a', { command: 'media_player.media_next_track', entity: 'media_player.a' }],
+  ['music', 'prev', 'media_player.a', { command: 'media_player.media_previous_track', entity: 'media_player.a' }],
   ['music', 'stop', 'media_player.a', { command: 'media_player.media_stop', entity: 'media_player.a' }],
   ['volume', 'media_player.b', '42', { command: 'media_player.volume_set', entity: 'media_player.b', params: { volume_level: 0.42 } }],
 ];
@@ -58,7 +60,7 @@ test('every command the browser can ask for is one the backend knows', () => {
 test('what has no command in step 10 stays unsent', () => {
   const none = [
     ['zone', 'zone.a', ''], // watering: no device yet
-    ['lights-all', 'room', ''], // several lights: not in the command table
+    ['lights-all', 'room', ''], // several devices: toCommands
     ['scene', 'evening', ''], ['scene', 'ac-off', ''], ['scene', 'string-lights', ''],
     ['music', 'loudness', 'media_player.a'], ['music', 'toggle', 'temp:1'], ['music-group', '', ''],
     ['ac-preset', 'climate.a', 'eco'],
@@ -68,6 +70,27 @@ test('what has no command in step 10 stays unsent', () => {
     ['ac-mode', 'climate.a', ''], ['ac-fan', 'climate.a', ''],
   ];
   for (const [name, arg, val] of none) assert.equal(toCommand(name, arg, val, house()), null, `${name} ${arg} ${val}`);
+});
+
+test('a tap for several devices is one command per device that would change, and never a read-only one', () => {
+  const h = { ...house(), rooms: { room: { lights: ['light.a', 'light.b', 'light.c'] }, dark: { lights: ['light.b', 'light.c'] }, out: { outdoor: true, lights: ['light.b', 'light.d'] } } };
+  h.lights['light.d'] = { on: true, reachable: true };
+  h.climate['climate.a'].kind = 'ac';
+  h.climate['climate.b'].kind = 'heating';
+  h.climate['climate.c'].kind = 'heating';
+  const sent = (name, arg) => { const cmds = toCommands(name, arg, '', h); return cmds && cmds.map((c) => `${c.command} ${c.entity}`); };
+  assert.deepEqual(sent('lights-all', 'room'), ['light.turn_off light.a'], 'any on: off');
+  assert.deepEqual(sent('lights-all', 'dark'), ['light.turn_on light.b'], 'none on: on, not the unreachable one');
+  assert.deepEqual(sent('scene', 'outside-on'), ['light.turn_on light.b']);
+  assert.deepEqual(sent('scene', 'evening'), ['light.turn_on light.b']);
+  assert.deepEqual(sent('scene', 'outside-off'), ['light.turn_off light.d']);
+  assert.deepEqual(toCommands('scene', 'ac-off', '', h), [{ command: 'climate.set_hvac_mode', entity: 'climate.a', params: { hvac_mode: 'off' } }]);
+  assert.deepEqual(sent('scene', 'heating-off'), ['climate.set_hvac_mode climate.c'], 'only what is on');
+  assert.deepEqual(sent('light', 'light.a'), ['light.turn_off light.a'], 'one device stays one command');
+  assert.deepEqual(toCommands('scene', 'all-off', '', h), [{ command: 'light.all_off' }]);
+  h.entityOptions = { 'light.b': { readOnly: true }, 'climate.a': { readOnly: true } };
+  assert.deepEqual([sent('lights-all', 'dark'), sent('scene', 'outside-on'), sent('scene', 'ac-off')], [[], [], []], 'nothing to switch');
+  assert.deepEqual([sent('zone', 'zone.a'), sent('scene', 'string-lights'), sent('lights-all', 'missing')], [null, null, null], 'no command at all');
 });
 
 test('an unreachable light is not sent', () => {

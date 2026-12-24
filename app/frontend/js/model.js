@@ -102,6 +102,8 @@ export function lightState(d, id) {
 /** An entity the household chose to ignore while it is unavailable: shown greyed, never a warning. */
 export const ignoredOffline = (d, id) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id].ignoreOffline);
 /** An entity that is shown but never switched from the dashboard. */
+/** The lights of every room that is outside. */
+export const outsideLights = (d) => Object.values(d.rooms || {}).filter((room) => room.outdoor).flatMap((room) => room.lights);
 export const readOnlyEntity = (d, id) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id].readOnly);
 
 export function roomSummary(d, id) {
@@ -247,7 +249,7 @@ export function acPhase(c) {
   if (c.settable === false) return 'on';
   if (c.mode === 'heat') return c.current < c.target ? 'heating' : 'reached';
   if (c.mode === 'cool') return c.current > c.target ? 'cooling' : 'reached';
-  return c.mode;
+  return ['auto', 'dry', 'fan'].includes(c.mode) ? c.mode : 'on'; // a mode without words of its own (heat_cool) is just on
 }
 
 // Mock commands. In Phase 2 these become allowlisted service calls on the backend.

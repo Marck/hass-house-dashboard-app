@@ -157,6 +157,10 @@ export function roomConfigSheet(c, id) {
 
 /** Child lock settings. They belong to this device and are not part of the configuration. */
 function lockSection({ s, t, f }) {
+  if (s.tablet && !canEditConfig(s)) { // a paired tablet: the backend's lock, set by a signed-in person
+    return `<section>${eyebrow(t('lock.title'), t('common.on'))}<p class="muted">${t('lock.tablet', { n: f.num(s.lock.idle) })}</p>
+      <div class="btn-row"><button type="button" class="btn" ${act('lock-now')}>${icon('lock')}<span>${t('lock.now')}</span></button></div></section>`;
+  }
   const { lock } = s;
   const choice = (key, values, current, action, label, cls = ' seg-text') => `<p class="field-label">${t(key)}</p>
     ${seg(t(key), values.map((v) => ({ label: label(v), on: current === v, attrs: act(action, String(v)) })), `seg-full${cls}`)}`;

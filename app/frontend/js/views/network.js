@@ -5,7 +5,7 @@ import { netModel, netPresent, netStats } from '../model.js';
 import { netSources, netViews } from '../config.js';
 import { layoutNetwork } from '../art/netlayout.js';
 import { pingChart, outageBars, meter } from '../charts.js';
-import { act, seg, cardGrid, showId, demoNote, pageTitle } from './parts.js';
+import { act, seg, cardGrid, showId, pageTitle } from './parts.js';
 import { householdGate, needsHousehold } from './tablet.js';
 
 const BANDS = { unifi: ['wired', 'g5', 'g24', 'unknown'], zigbee: ['zb'] };
@@ -250,7 +250,7 @@ export function networkView(c) {
   const sites = m.sources.includes('unifi') ? d.network.sites : [];
   const tools = `${tabs}${onDevices && m.sources.length ? filterMenu(c, views, view, sites) : ''}`;
   const head = `<div class="page-head"><div>${pageTitle(c)}${uplink ? uplinkLine(c, uplink) : ''}<p class="lead">${lead}</p></div>
-    ${tools ? `<div class="net-tools">${tools}</div>` : ''}</div>${demoNote(c)}`;
+    ${tools ? `<div class="net-tools">${tools}</div>` : ''}</div>`;
   if (!onDevices) return head + availability(c);
   if (!m.sources.length) {
     return `${head}<section class="card"><p class="muted">${t(netSources(cfg).length ? 'net.empty' : 'net.noSources')}</p>
