@@ -87,9 +87,8 @@ function signin(c) {
   const modes = SIGNIN_MODES.map((mode) => `<button type="button" class="tile ed-row opt${o.signin === mode ? ' is-on' : ''}" aria-pressed="${o.signin === mode}" ${act('access-signin', mode)}>
       <span class="ic-box">${icon(mode === 'hass' ? 'home' : 'lock')}</span>
       <span class="ed-name"><b>${t(`onboard.signin.${mode}`)}</b><small>${t(`onboard.signin.${mode}Help`)}</small></span>${o.signin === mode ? icon('check') : ''}</button>`).join('');
-  const pair = row('link', t('onboard.pair.title'), o.paired ? `<i class="dot is-ok"></i> ${t('onboard.pair.done')}` : t('onboard.pair.help'),
-    o.paired ? '' : `<span class="pair-code" aria-label="${t('onboard.pair.code')}">${esc(PAIR_DEMO_CODE)}</span>
-      <button type="button" class="btn" ${act('access-pair')}><span>${t('onboard.pair.approve')}</span></button>`, ' ed-wrap');
+  const pair = row('link', t('onboard.pair.title'), t('onboard.pair.help'),
+    `<span class="pair-code" aria-label="${t('onboard.pair.code')}">${esc(PAIR_DEMO_CODE)}</span>`, ' ed-wrap');
   const live = s.me && s.me.signedIn;
   return `${signedIn(c)}<div class="ed-list" role="group" aria-label="${t('onboard.step.signin')}">${modes}</div>
     ${live ? devicesLive(c) : `${eyebrow(t('onboard.pair.heading'))}${pair}${demo(t)}`}`;

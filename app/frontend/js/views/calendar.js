@@ -4,7 +4,7 @@
 // Read-only: nothing here changes a calendar.
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { act, eyebrow, toggle, seg } from './parts.js';
+import { act, cardHead, eyebrow, toggle, seg } from './parts.js';
 import { CALENDAR_COLORS, calendarColor } from '../config.js';
 import { householdGate, needsHousehold } from './tablet.js';
 
@@ -66,11 +66,10 @@ export function weekCard(c) {
     <button type="button" class="icon-btn is-small" aria-label="${t('cal.prev')}" ${act('cal-week', 'prev')}${(s.calWeek || 0) <= -1 ? ' disabled' : ''}>${icon('back')}</button>
     <button type="button" class="btn is-small" ${act('cal-week', 'today')}${(s.calWeek || 0) === 0 ? ' disabled' : ''}><span>${t('cal.thisWeek')}</span></button>
     <button type="button" class="icon-btn is-small" aria-label="${t('cal.next')}" ${act('cal-week', 'next')}${(s.calWeek || 0) >= 4 ? ' disabled' : ''}>${icon('chevron')}</button></span>`;
-  const head = `<div class="eyebrow"><h2>${icon('calendar')}${t('card.week')}</h2>
-    <span class="eyebrow-ctl"><span${s.layout === 'phone' ? ' class="sr-only"' : ''}>${t('cal.range', { from: dayMonth(s.lang, monday), to: dayMonth(s.lang, sunday) })}</span>${nav}</span></div>`;
+  const head = cardHead('calendar', t('card.week'), `<span class="week-ctl"><span${s.layout === 'phone' ? ' class="sr-only"' : ''}>${t('cal.range', { from: dayMonth(s.lang, monday), to: dayMonth(s.lang, sunday) })}</span>${nav}</span>`);
   if (!chosen.length) {
     return `<section class="card" id="card-week">${head}<p class="muted">${t('cal.none')}</p>
-      <div class="btn-row"><button type="button" class="btn" ${act('settings')}>${icon('gear')}<span>${t('cal.choose')}</span></button></div></section>`;
+      <div class="btn-row"><button type="button" class="btn" ${act('settings', 'calendars')}>${icon('gear')}<span>${t('cal.choose')}</span></button></div></section>`;
   }
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = new Date(monday.getTime() + i * DAY);
@@ -97,5 +96,5 @@ export function calendarSettings(c) {
       ${toggle({ on, label: t('cal.showOf', { name }), action: 'cal-toggle', arg: cal.id })}${colours}</li>`;
   }).join('');
   const none = list.length ? '' : `<p class="muted">${t('cal.noneInHa')}</p>`;
-  return `<section>${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}</section>`;
+  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}</section>`;
 }

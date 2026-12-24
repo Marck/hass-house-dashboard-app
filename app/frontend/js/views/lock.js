@@ -27,8 +27,8 @@ export function pinPad(c) {
     <div class="sheet pinpad" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       ${sheetBar(c, 'pin-cancel', { lock: false, handle: false })}
       <h2 id="sheet-title">${t('lock.enterPin')}</h2>
-      <p class="pin-dots" role="status" aria-label="${t('lock.pinProgress', { n: s.pinEntry.length, total: PIN_LENGTH })}">${dots}</p>
+      <p class="pin-dots${s.pinWrong ? ' is-wrong' : ''}" role="status" aria-label="${t('lock.pinProgress', { n: s.pinEntry.length, total: PIN_LENGTH })}">${dots}</p>
       <div class="pin-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}
-        <span></span>${key(0)}<button type="button" class="pin-key is-plain" aria-label="${t('lock.pinBack')}" ${act('pin-back')}>${icon('back')}</button></div>
+        <span></span>${key(0)}<button type="button" class="pin-key is-plain" aria-label="${t('lock.pinBack')}" ${act('pin-back')}>${icon('erase')}</button></div>
     </div>`;
 }

@@ -11,6 +11,7 @@ import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, app
 import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption } from './config.js';
 import { appView, context } from './views/app.js';
 import { markBlocked } from './views/lock.js';
+import { SETTINGS_TABS, SETTINGS_AT } from './views/editor.js';
 import { climateVisual, climateStatus } from './views/room.js';
 import { EV_PERIODS } from './views/ev.js';
 import {
@@ -85,6 +86,7 @@ const s = {
   room: null,
   roomCfg: false,
   settings: false,
+  settingsTab: 'device', // views/editor.js, SETTINGS_TABS
   floor: 'floor_01',
   netTab: 'network',
   netView: 'all',
@@ -100,6 +102,8 @@ const s = {
   locked: false, // set below: a device with the child lock on starts locked
   pinPad: false,
   pinEntry: '',
+  pinWrong: false, // the last PIN was wrong, until the next digit
+  pinNew: '', // the PIN being typed in the settings, saved by its button
   diag: null, // filled while the settings are open
   grouping: false, // the sheet for temporary speaker groups
   musicSel: null, // the speaker or group the music card shows
@@ -129,6 +133,8 @@ applyConfig(d, cfg);
 let i18n = createI18n(s.lang);
 let lastSheet = null;
 let focusNext = null;
+let scrollNext = null; // a selector the next render brings into view
+let sheetTop = false; // the next render starts the open sheet at its top
 let toastTimer = 0;
 let idleTimer = 0;
 let holdTimer = 0;
@@ -252,7 +258,8 @@ function render({ patch = false } = {}) {
 
   const find = (id) => root.querySelector(`[data-fid="${window.CSS.escape(id)}"]`);
   const nextScroller = root.querySelector('[data-scroll]');
-  if (nextScroller && sheet === lastSheet) nextScroller.scrollTop = scrollTop;
+  if (nextScroller && sheet === lastSheet) nextScroller.scrollTop = sheetTop ? 0 : scrollTop;
+  sheetTop = false;
   let target = fid ? find(fid) : null;
   if (sheet && sheet !== lastSheet) target = root.querySelector('.sheet-close');
   if (!sheet && lastSheet) target = find(OPENERS[lastSheet] || `room:${lastSheet.split('/')[0]}:`) || target;
@@ -263,6 +270,9 @@ function render({ patch = false } = {}) {
   }
   if (target) target.focus({ preventScroll: true });
   lastSheet = sheet;
+  const show = scrollNext && root.querySelector(scrollNext);
+  scrollNext = null;
+  if (show) show.scrollIntoView({ block: 'start' });
 
   measure();
 }
@@ -324,6 +334,7 @@ function route({ background = false } = {}) {
   s.room = sub && sub !== 'settings' && s.view === 'home' && d.rooms[sub] ? sub : null;
   s.roomCfg = Boolean(s.room && match[3]) && !s.locked;
   s.diag = s.settings ? diagnostics() : null;
+  if (!s.settings) s.pinNew = '';
   if (s.room) s.floor = d.rooms[s.room].floor;
   if (!d.floors.some((fl) => fl.id === s.floor)) s.floor = d.floors[0].id;
   if (!netViews(cfg).includes(s.netView)) s.netView = 'all';
@@ -478,6 +489,7 @@ function submitPin6() {
       return;
     }
     if (/PIN off/.test(error)) s.pin6 = null;
+    if (s.pin6 && status === 403) s.pin6.wrong = true;
     if (status === 429) toast('household.wait');
     else if (/PIN off/.test(error)) toast('household.off');
     else if (status === 403) toast('household.wrong');
@@ -592,7 +604,17 @@ const actions = {
   },
   room: (arg) => (d.rooms[arg] ? go(`#/home/${arg}`) : true),
   'close-sheet': () => go(`#/${s.view}`),
-  settings: () => go(`#/${s.view}/settings`),
+  /** at: a section to open the settings at (SETTINGS_AT). */
+  settings(at) {
+    s.settingsTab = SETTINGS_AT[at] || SETTINGS_TABS[0];
+    scrollNext = SETTINGS_AT[at] ? `#set-${at}` : null;
+    return go(`#/${s.view}/settings`);
+  },
+  'settings-tab'(tab) {
+    if (!SETTINGS_TABS.includes(tab)) return;
+    s.settingsTab = tab;
+    sheetTop = true;
+  },
   climate: (arg) => commands.toggleClimate(d, arg),
   'ac-mode': (arg, val) => commands.setAcMode(d, arg, val),
   'ac-fan': (arg, val) => commands.setAcFan(d, arg, val),
@@ -609,7 +631,6 @@ const actions = {
   },
   more: () => toast('toast.phase2'),
   details: () => toast('toast.phase2'),
-  bell: () => toast('toast.noNotifications'),
   flow(arg) {
     const target = arg === 'battery' ? document.getElementById('card-battery') : null;
     if (target) target.scrollIntoView({ block: 'center' });
@@ -618,6 +639,9 @@ const actions = {
   },
   'net-tab'(arg) {
     s.netTab = arg === 'availability' ? 'availability' : 'network';
+  },
+  'net-filter'() {
+    s.menu = s.menu === 'net-filter' ? null : 'net-filter';
   },
   'net-view'(arg) {
     if (!netViews(cfg).includes(arg)) return;
@@ -725,6 +749,7 @@ const actions = {
     commit();
   },
   'layout-reset'() {
+    if (!confirmed('layout')) return;
     edit.resetCards(cfg, d);
     commit();
     toast('toast.layoutReset');
@@ -733,6 +758,8 @@ const actions = {
   // ----- Floors and rooms -----
   'plan-edit'() {
     s.planEdit = !s.planEdit;
+    // The editor is below the floor plan: bring it into view, and the plan back afterwards.
+    scrollNext = s.planEdit ? '.editor' : '.plan';
   },
   'floor-add'() {
     const id = edit.addFloor(cfg, i18n.tx('edit.newFloor'));
@@ -830,11 +857,13 @@ const actions = {
     }
     s.pinPad = true;
     s.pinEntry = '';
+    s.pinWrong = false;
     return true;
   },
   'pin-digit'(digit) {
     if (!s.pinPad || !/^\d$/.test(digit)) return false;
     s.pinEntry += digit;
+    s.pinWrong = false;
     if (s.pinEntry.length < PIN_LENGTH) return true;
     if (checkPin(s.lock, s.pinEntry)) {
       unlock();
@@ -849,6 +878,7 @@ const actions = {
       s.pinPad = false;
       toast('toast.pinWait');
     } else {
+      s.pinWrong = true;
       toast('toast.pinWrong');
     }
     return true;
@@ -872,6 +902,7 @@ const actions = {
   'pin6-digit'(digit) {
     if (!s.pin6 || !/^\d$/.test(digit) || s.pin6.entry.length >= PIN6) return false;
     s.pin6.entry += digit;
+    s.pin6.wrong = false;
     if (s.pin6.entry.length === PIN6) submitPin6();
     return true;
   },
@@ -948,6 +979,18 @@ const actions = {
     saveDevice();
     resetIdle();
   },
+  /** The PIN is readable while it is typed and saved by its button, so a typo locks nobody out. */
+  'lock-pin-set'() {
+    if (!isPin(s.pinNew)) {
+      toast('toast.pinFormat');
+      return false;
+    }
+    s.lock.pin = hashPin(s.pinNew);
+    s.pinNew = '';
+    saveDevice();
+    toast('toast.pinSaved');
+    return true;
+  },
   'lock-now'() {
     if (!s.lock.enabled) return true;
     lockNow();
@@ -959,6 +1002,7 @@ const actions = {
   /** From the settings to the floors and rooms editor on the home screen. */
   'rooms-edit'() {
     s.planEdit = true;
+    scrollNext = '.editor';
     return go('#/home');
   },
   'onboard-back': () => moveStep(s.onboard, 'back'),
@@ -979,7 +1023,7 @@ const actions = {
     if (household) commit();
     toast('toast.setupDone');
   },
-  // The next three are designs of what the backend will do. Nothing is contacted.
+  // The next two are designs of what the backend will do. Nothing is contacted.
   'access-connect'() {
     s.access.connected = true;
     saveSetup();
@@ -1055,10 +1099,6 @@ const actions = {
       .catch(() => toast('toast.pairFailed'));
     return false;
   },
-  'access-pair'() {
-    s.access.paired = true;
-    saveSetup();
-  },
   'onboard-room'(roomId) {
     if (d.rooms[roomId]) toggleRoom(s.onboard, roomId);
   },
@@ -1122,15 +1162,6 @@ const inputs = {
   'speakers-preferred'(arg, id) {
     if (edit.setPreferredPlayer(cfg, id)) commit();
   },
-  'lock-pin'(arg, value) {
-    if (!isPin(value)) {
-      toast('toast.pinFormat');
-      return;
-    }
-    s.lock.pin = hashPin(value);
-    saveDevice();
-    toast('toast.pinSaved');
-  },
 };
 
 root.addEventListener('click', (event) => {
@@ -1177,6 +1208,10 @@ root.addEventListener('input', (event) => {
   const kind = el.getAttribute && el.getAttribute('data-input');
   if (PAIR_FIELDS[kind]) {
     s.pairForm[PAIR_FIELDS[kind]] = el.value;
+    return;
+  }
+  if (kind === 'lock-pin') {
+    s.pinNew = el.value;
     return;
   }
   if (kind && isBlocked(s.lock, s.locked, kind)) {
@@ -1284,6 +1319,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Enter' && event.target.matches && event.target.matches('input[type="text"]')) {
     event.target.blur(); // commits the value through the change event
+    if (event.target.getAttribute('data-input') === 'lock-pin' && actions['lock-pin-set']() !== false) render();
     return;
   }
   if (event.key !== 'Tab' || !open) return;
@@ -1307,8 +1343,8 @@ document.addEventListener('keydown', (event) => {
 window.addEventListener('hashchange', () => {
   const before = s.view;
   route();
+  if (s.view !== before) window.scrollTo(0, 0); // before the render, which may bring something into view
   render();
-  if (s.view !== before) window.scrollTo(0, 0);
 });
 
 let resizeTimer = 0;

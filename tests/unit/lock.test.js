@@ -116,7 +116,7 @@ test('unlocked: gear button, lock settings and a lock-now button when the lock i
   assert.ok(render({ state: { lock: on() } }).includes('data-action="lock-now"'));
   const settings = render({ state: { settings: true, diag: DIAG, lock: on({ method: 'pin' }) } });
   ['lock-toggle', 'lock-scope', 'lock-method', 'lock-idle', 'lock-now'].forEach((name) => assert.ok(settings.includes(`data-action="${name}"`), name));
-  assert.ok(settings.includes('data-input="lock-pin"') && settings.includes('type="password"'));
+  assert.ok(settings.includes('data-input="lock-pin"') && settings.includes('data-action="lock-pin-set"'));
   assert.ok(!render({ state: { settings: true, lock: defaultLock() } }).includes('data-action="lock-scope"'), 'options appear once the lock is on');
 });
 

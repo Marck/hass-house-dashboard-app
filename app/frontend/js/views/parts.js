@@ -2,6 +2,7 @@ import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { LABEL_MAX } from '../config.js';
 import { unlockMethod } from '../lock.js';
+import { needsHousehold } from './tablet.js';
 
 /**
  * Attributes for an interactive element. data-fid is a stable id used to put
@@ -25,6 +26,9 @@ export function seg(label, items, cls = '') {
   const body = items.map((item) => `<button type="button" class="seg-item${item.on ? ' is-on' : ''}" aria-pressed="${item.on ? 'true' : 'false'}" ${item.attrs}>${item.icon ? icon(item.icon) : ''}<span>${item.label}</span>${item.badge || ''}</button>`).join('');
   return `<div class="seg${cls ? ` ${cls}` : ''}" role="group" aria-label="${label}">${body}</div>`;
 }
+
+/** Several choices at once: a tick box on each, so it does not look like the one choice of seg(). Same items. */
+export const picks = (label, items) => `<div class="picks" role="group" aria-label="${label}">${items.map((item) => `<button type="button" class="btn pick${item.on ? ' is-on' : ''}" aria-pressed="${item.on ? 'true' : 'false'}" ${item.attrs}><i class="pick-box" aria-hidden="true">${item.on ? icon('check') : ''}</i><span>${item.label}</span></button>`).join('')}</div>`;
 
 /** Native select. options: [{ value, label, selected }] with labels already escaped. */
 export function select({ label, input, arg = '', options }) {
@@ -64,21 +68,33 @@ export function dataState({ s, d, t, f }) {
   return `<span class="data-state"><i class="dot ${dot}"></i>${t(key, { time: f.time(at.h, at.m) })}</span>`;
 }
 
+const TITLES = { home: 'home.title', energy: 'energy.title', network: 'net.title' };
+
+/** The open screen's title. Home greets only when somebody may be home: hidden people and a gated tablet leave that open. */
+export function titleKey({ s, d, cfg }) {
+  const all = s.view === 'home' && !((cfg.people && cfg.people.hidden) || []).length && !(d.live && needsHousehold(s));
+  return all && d.people.length && d.people.every((p) => p.state === 'away' || p.state === 'zone') ? 'home.titleAway' : TITLES[s.view];
+}
+
 /** A screen's title. On a phone it is in the top bar (shell), beside the buttons. */
-export const pageTitle = (c, key) => (c.s.layout === 'phone' ? '' : `<div class="title-row"><h1>${c.t(key)}</h1>${dataState(c)}</div>`);
+export const pageTitle = (c) => (c.s.layout === 'phone' ? '' : `<div class="title-row"><h1>${c.t(titleKey(c))}</h1>${dataState(c)}</div>`);
+
+/** The top of a card, the same on every screen. */
+export const cardHead = (ic, title, right = '') => `<header class="card-head"><span class="ic-box">${icon(ic)}</span><h2>${title}</h2>${right}</header>`;
 
 /**
- * A sheet's top row, sticky while it scrolls: the child lock and close. It is a
- * row of its own, so no control of the sheet ever scrolls beside or under them.
+ * A sheet's top row, sticky while it scrolls: back (at the left) where there is
+ * a sheet to go back to, the child lock and close. It is a row of its own, so
+ * no control of the sheet ever scrolls beside or under them.
  */
-export const sheetBar = (c, close, { lock = true, handle = true } = {}) => `<div class="sheet-bar">
-    ${handle ? '<span class="sheet-handle" aria-hidden="true"></span>' : ''}${lock ? lockControl(c) : ''}
+export const sheetBar = (c, close, { lock = true, handle = true, back = '' } = {}) => `<div class="sheet-bar">
+    ${back}${handle ? '<span class="sheet-handle" aria-hidden="true"></span>' : ''}${lock ? lockControl(c) : ''}
     <button type="button" class="icon-btn sheet-close" aria-label="${c.t('common.close')}" ${act(close)}>${icon('close')}</button></div>`;
 
 /** A sheet over the page: the room, a settings screen or a picker. */
-export const sheet = (c, head, body) => `<div class="sheet-backdrop" data-action="close-sheet"></div>
+export const sheet = (c, head, body, back = '') => `<div class="sheet-backdrop" data-action="close-sheet"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">
-    ${sheetBar(c, 'close-sheet')}
+    ${sheetBar(c, 'close-sheet', { back })}
     <header class="sheet-head">${head}</header>${body}</div>`;
 
 export const eyebrow = (left, right = '', ic = '') => `<div class="eyebrow"><h3>${ic ? icon(ic) : ''}${left}</h3>${right ? `<span>${right}</span>` : ''}</div>`;
@@ -101,20 +117,19 @@ export const showId = (id) => esc(String(id).replace(/_/g, '-'));
 
 /**
  * The cards of one screen, in the user's order. In layout edit mode each card
- * gets move and remove buttons; every move works without dragging. only: draw
+ * gets move and hide buttons and its place in the order; every move works
+ * without dragging. The arrows point the way the card goes (app.css). only: draw
  * just these cards, when a screen shows its cards in more than one place.
  */
 export function cardGrid(c, view, renderers, cls, only = () => true) {
   const { s, cfg, t, tx } = c;
   const list = cfg.cards[view].filter((id) => renderers[id] && only(id));
-  const slots = list.map((id, i) => {
-    const body = renderers[id](c);
-    if (!body) return '';
+  const slots = list.map((id) => [id, renderers[id](c)]).filter(([, body]) => body).map(([id, body], i, shown) => {
     if (!s.edit) return `<div class="card-slot slot-${id}">${body}</div>`;
     const name = tx(`card.${id}`);
-    const btn = (action, val, ic, key, disabled) => `<button type="button" class="icon-btn is-small" aria-label="${t(key, { name })}"${disabled ? ' disabled' : ''} ${act(action, id, val)}>${icon(ic)}</button>`;
-    return `<div class="card-slot slot-${id} is-editing"><div class="card-tools" role="group" aria-label="${esc(name)}"><b>${esc(name)}</b>
-      ${btn('card-move', 'up', 'up', 'layout.earlier', i === 0)}${btn('card-move', 'down', 'down', 'layout.later', i === list.length - 1)}${btn('card-hide', '', 'close', 'layout.remove', false)}</div>${body}</div>`;
+    const btn = (action, val, ic, key, disabled) => `<button type="button" class="icon-btn is-small${val ? ' is-move' : ''}" aria-label="${t(key, { name })}"${disabled ? ' disabled' : ''} ${act(action, id, val)}>${icon(ic)}</button>`;
+    return `<div class="card-slot slot-${id} is-editing"><div class="card-tools" role="group" aria-label="${esc(name)}"><small>${id === 'stats' ? `${esc(name)}, ` : ''}${t('layout.position', { n: c.f.num(i + 1), total: c.f.num(shown.length) })}</small>
+      ${btn('card-move', 'up', 'up', 'layout.earlier', i === 0)}${btn('card-move', 'down', 'down', 'layout.later', i === shown.length - 1)}${btn('card-hide', '', 'hide', 'layout.hide', false)}</div>${body}</div>`;
   }).join('');
   return `<div class="grid ${cls}">${slots}</div>`;
 }

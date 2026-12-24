@@ -44,13 +44,13 @@ test('every step renders in both languages and layouts, with its own controls', 
   const expect = {
     welcome: ['data-action="lang"', 'data-action="theme"'],
     connection: ['data-action="access-connect"'],
-    signin: ['data-action="access-signin"', 'data-action="access-pair"'],
+    signin: ['data-action="access-signin"', 'class="pair-code"'],
     rooms: ['data-action="onboard-room"'],
     features: ['data-action="speakers-flag"', 'data-action="card-toggle"', 'data-action="net-source"'],
     lock: ['data-action="lock-toggle"'],
   };
   LANGS.forEach((lang) => LAYOUTS.forEach((layout) => ONBOARD_STEPS.forEach((step) => {
-    [{}, { connected: true, paired: true, signin: 'oidc', skipRooms: ['room_01'] }].forEach((extra) => {
+    [{}, { connected: true, signin: 'oidc', skipRooms: ['room_01'] }].forEach((extra) => {
       const html = render({ lang, state: { ...at(step, extra), layout } });
       assert.ok(!/\[[a-z]+\.[\w.]+\]|undefined|NaN|\[object/.test(html), `${lang} ${layout} ${step}`);
       assert.match(html, /class="sheet onboard"/);
@@ -59,8 +59,7 @@ test('every step renders in both languages and layouts, with its own controls', 
       assert.equal(html.includes('data-action="onboard-skip"'), step !== 'lock', `${step} onboard-skip`);
       // Nothing to go back to on the first step.
       assert.equal(html.includes('data-action="onboard-back"'), step !== ONBOARD_STEPS[0], `${step} back`);
-      // Once paired, the approve button is gone: there is nothing left to approve.
-      expect[step].filter((mark) => !(extra.paired && mark.includes('access-pair'))).forEach((mark) => assert.ok(html.includes(mark), `${step} lacks ${mark}`));
+      expect[step].forEach((mark) => assert.ok(html.includes(mark), `${step} lacks ${mark}`));
     });
   })));
 });
@@ -81,7 +80,7 @@ test('a locked device shows no setup', () => {
 test('every setup action has a handler', () => {
   const html = ONBOARD_STEPS.map((step) => render({ state: at(step) })).join('') + render({ state: { settings: true } });
   const names = [...new Set((html.match(/data-action="((?:onboard|access|rooms)-[\w-]+)"/g) || []).map((m) => m.split('"')[1]))];
-  assert.ok(names.length >= 8, names.join());
+  assert.ok(names.length >= 7, names.join());
   names.forEach((name) => assert.ok(new RegExp(`'${name}'\\s*[:(]`).test(mainSource), `no handler for ${name}`));
 });
 
@@ -92,7 +91,7 @@ test('everything the setup offers is in the settings, and nothing there restarts
     .forEach((m) => inSetup.add(m.split('"')[1])));
   // Navigation belongs to the setup itself; rooms are picked there and edited from the settings.
   ['onboard-back', 'onboard-skip', 'onboard-next', 'onboard-room'].forEach((name) => inSetup.delete(name));
-  assert.ok(inSetup.size >= 8, [...inSetup].join());
+  assert.ok(inSetup.size >= 7, [...inSetup].join());
   inSetup.forEach((name) => assert.ok(settings.includes(`data-action="${name}"`), `${name} is in the setup but not in the settings`));
   assert.match(settings, /data-action="rooms-edit"/);
   assert.ok(!/onboard-start|Run setup again/.test(settings));
@@ -101,8 +100,8 @@ test('everything the setup offers is in the settings, and nothing there restarts
 
 test('the connection and sign-in choices are validated when read back', () => {
   assert.deepEqual(normalizeAccess(null), defaultAccess());
-  assert.deepEqual(normalizeAccess({ connected: 'yes', signin: 'magic', paired: 1 }), defaultAccess());
-  const stored = { connected: true, signin: 'oidc', paired: true };
+  assert.deepEqual(normalizeAccess({ connected: 'yes', signin: 'magic', paired: true }), defaultAccess());
+  const stored = { connected: true, signin: 'oidc' };
   assert.deepEqual(normalizeAccess(stored), stored);
 });
 

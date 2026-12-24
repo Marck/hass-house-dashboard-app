@@ -27,7 +27,7 @@ export function editBar(c) {
     <p><b>${t('layout.title')}</b><small>${t(hidden.length ? 'layout.hintHidden' : 'layout.hint')}</small></p>
     <div class="btn-row">${add}
       <button type="button" class="btn" ${act('settings')}>${icon('gear')}<span>${t('settings.title')}</span></button>
-      <button type="button" class="btn" ${act('layout-reset')}><span>${t('layout.reset')}</span></button>
+      <button type="button" class="btn${s.confirm === 'layout' ? ' btn-danger is-armed' : ''}" ${act('layout-reset')}><span>${t(s.confirm === 'layout' ? 'settings.backup.resetConfirm' : 'layout.reset')}</span></button>
       <button type="button" class="btn btn-solid" ${act('edit-layout')}><span>${t('common.done')}</span></button></div></div>`;
 }
 
@@ -54,6 +54,7 @@ export function planEditor(c) {
     </section>`;
   }).join('');
   return `<div class="editor" role="group" aria-label="${t('edit.title')}">
+    <div class="editor-head"><h2>${t('edit.title')}</h2><button type="button" class="btn btn-solid" ${act('plan-edit', 'done')}><span>${t('common.done')}</span></button></div>
     <p class="muted">${t('edit.hint')}</p>${floors}
     <button type="button" class="btn btn-dashed" ${act('floor-add')}>${icon('plus')}<span>${t('edit.addFloor')}</span></button></div>`;
 }
@@ -140,8 +141,8 @@ export function roomConfigSheet(c, id) {
   const confirming = s.confirm === `room:${id}`;
 
   const head = `<div><p class="kicker">${t('roomcfg.title')}</p><h2 id="sheet-title">${esc(name)}</h2><p class="lead">${floorName(c, floor)}</p></div>`;
-  return sheet(c, head, `<p><button type="button" class="btn" ${act('room-back', id)}>${icon('back')}<span>${t('roomcfg.back')}</span></button></p>
-    <section>${eyebrow(t('roomcfg.basics'))}
+  const back = `<button type="button" class="icon-btn sheet-back" aria-label="${t('roomcfg.back')}" ${act('room-back', id)}>${icon('back')}</button>`;
+  return sheet(c, head, `<section>${eyebrow(t('roomcfg.basics'))}
       <div class="form-grid"><label class="field"><span>${t('roomcfg.name')}</span>${textInput(t('roomcfg.name'), 'room-label', id, name)}</label>
         <label class="field"><span>${t('roomcfg.floor')}</span>${select({ label: t('roomcfg.floor'), input: 'room-floor', arg: id, options: floorOptions(c, room.floor) })}</label></div></section>
     <section>${eyebrow(t('roomcfg.areas'), tn('roomcfg.linkedCount', roomConfig.areas.length))}
@@ -151,20 +152,22 @@ export function roomConfigSheet(c, id) {
       <ul class="ed-list">${missingRows}${entityRows}</ul>${entityPick}</section>
     <section>${eyebrow(t('roomcfg.danger'))}
       <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('room-remove', id)}>${icon('trash')}<span>${t(confirming ? 'roomcfg.removeConfirm' : 'roomcfg.removeRoom')}</span></button>
-      <p class="muted">${t('roomcfg.removeHelp')}</p></section>`);
+      <p class="muted">${t('roomcfg.removeHelp')}</p></section>`, back);
 }
 
 /** Child lock settings. They belong to this device and are not part of the configuration. */
 function lockSection({ s, t, f }) {
   const { lock } = s;
-  const choice = (key, values, current, action, label) => `<p class="field-label">${t(key)}</p>
-    ${seg(t(key), values.map((v) => ({ label: label(v), on: current === v, attrs: act(action, String(v)) })), 'seg-full')}`;
+  const choice = (key, values, current, action, label, cls = ' seg-text') => `<p class="field-label">${t(key)}</p>
+    ${seg(t(key), values.map((v) => ({ label: label(v), on: current === v, attrs: act(action, String(v)) })), `seg-full${cls}`)}`;
   const pin = lock.method === 'pin' ? `<div class="tile ed-row ed-wrap${lock.pin ? '' : ' is-missing'}"><span class="ic-box">${icon('lock')}</span>
       <span class="ed-name"><b>${t('lock.pin')}</b><small>${t(lock.pin ? 'lock.pinSet' : 'lock.pinMissing')}</small></span>
-      <input type="password" class="input" inputmode="numeric" pattern="[0-9]*" maxlength="${PIN_LENGTH}" autocomplete="off" aria-label="${t('lock.pinNew')}" placeholder="${t('lock.pinNew')}" data-input="lock-pin" data-fid="lock-pin:"></div>` : '';
+      <span class="pair-fields"><input type="text" class="input" inputmode="numeric" pattern="[0-9]*" maxlength="${PIN_LENGTH}" value="${esc(s.pinNew || '')}" autocomplete="off" aria-label="${t('lock.pinNew')}" placeholder="${t('lock.pinNew')}" data-input="lock-pin" data-fid="lock-pin:">
+        <button type="button" class="btn" ${act('lock-pin-set')}><span>${t('lock.pinSave')}</span></button></span>
+      <small>${t('lock.pinForgot')}</small></div>` : '';
   const options = lock.enabled ? `${choice('lock.scope', LOCK_SCOPES, lock.scope, 'lock-scope', (v) => t(`lock.scope.${v}`))}
     ${choice('lock.method', LOCK_METHODS, lock.method, 'lock-method', (v) => t(`lock.method.${v}`))}${pin}
-    ${choice('lock.idle', LOCK_IDLE_MINUTES, lock.idle, 'lock-idle', (v) => t('lock.idleValue', { n: f.num(v) }))}
+    ${choice('lock.idle', LOCK_IDLE_MINUTES, lock.idle, 'lock-idle', (v) => t('lock.idleValue', { n: f.num(v) }), '')}
     <div class="btn-row"><button type="button" class="btn" ${act('lock-now')}>${icon('lock')}<span>${t('lock.now')}</span></button></div>` : '';
   return `<section>${eyebrow(t('lock.title'), t(lock.enabled ? 'common.on' : 'common.off'))}
     <div class="tile ed-row"><span class="ic-box">${icon('lock')}</span><span class="ed-name"><b>${t('lock.enable')}</b><small>${t('lock.enableHelp')}</small></span>
@@ -199,7 +202,11 @@ function aboutSection({ t }) {
         <dt>${t('about.built')}</dt><dd>${BUILD.builtOn ? esc(BUILD.builtOn) : t('about.notBuilt')}</dd></dl></div></section>`;
 }
 
-/** Application settings: this device, optional features and their data sources. Never a file. */
+// The settings in three parts. A button elsewhere can open one at a section (main.js, settings).
+export const SETTINGS_TABS = ['device', 'household', 'care'];
+export const SETTINGS_AT = { ev: 'household', net: 'household', calendars: 'household' };
+
+/** Application settings: this device, the household with its data sources, maintenance. Never a file. */
 export function settingsSheet(c) {
   const { s, d, cfg, t, tx, f } = c;
   const all = evStats(d, { ev: { map: cfg.ev.map, hide: [] } });
@@ -268,17 +275,23 @@ export function settingsSheet(c) {
     return `<li class="tile ed-row"><span class="ic-box">${icon('user')}</span><span class="ed-name"><b>${t(p.nameKey)}</b></span>
       ${toggle({ on: !personHidden(cfg, p.id), label: t('settings.people.show', { name }), action: 'person-toggle', arg: p.id })}</li>`;
   }).join('')}</ul></section>` : '';
-  return sheet(c, head, `${device}${accessSettings(c)}${rooms}${people}${calendarSettings(c)}${lockSection(c)}<section>${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
+  const tab = SETTINGS_TABS.includes(s.settingsTab) ? s.settingsTab : SETTINGS_TABS[0];
+  const tabs = `<div class="sheet-tabs">${seg(t('settings.title'), SETTINGS_TABS.map((id) => ({ label: t(`settings.tab.${id}`), on: id === tab, attrs: act('settings-tab', id) })), 'seg-full')}</div>`;
+  const part = {
+    device: () => `${device}${lockSection(c)}`,
+    household: () => `${accessSettings(c)}${rooms}${people}${calendarSettings(c)}<section id="set-ev">${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
       <div class="tile ed-row"><span class="ic-box">${icon('car')}</span><span class="ed-name"><b>${t('settings.ev.show')}</b><small>${t('settings.ev.showHelp')}</small></span>
         ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
-      <p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul></section>
+      ${evOn ? `<p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul>` : ''}</section>
     <section>${eyebrow(t('settings.energy'))}<p class="muted">${t('settings.energy.hint')}</p><ul class="ed-list">${energyRows}</ul></section>
-    <section>${eyebrow(t('settings.net'))}<p class="muted">${t('settings.net.hint')}</p><ul class="ed-list">${sourceRows}</ul>
+    <section id="set-net">${eyebrow(t('settings.net'))}<p class="muted">${t('settings.net.hint')}</p><ul class="ed-list">${sourceRows}</ul>
       ${sources.length ? '' : `<p class="menu-note is-warn">${t('settings.net.hidden')}</p>`}</section>
-    ${musicSettings(c)}
-    <section>${eyebrow(t('settings.backup'))}<p class="muted">${t('settings.backup.hint')}</p>
+    ${musicSettings(c)}`,
+    care: () => `<section>${eyebrow(t('settings.backup'))}<p class="muted">${t('settings.backup.hint')}</p>
       <div class="btn-row"><button type="button" class="btn" ${act('config-export')}><span>${t('settings.backup.export')}</span></button>
         <label class="btn file-btn"><input type="file" class="sr-only" accept="application/json,.json" aria-label="${t('settings.backup.import')}" data-input="config-import" data-fid="config-import:"><span>${t('settings.backup.import')}</span></label>
         <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('config-reset')}><span>${t(confirming ? 'settings.backup.resetConfirm' : 'settings.backup.reset')}</span></button></div></section>
-    ${diagnosticsSection(c)}${aboutSection(c)}`);
+    ${diagnosticsSection(c)}${aboutSection(c)}`,
+  }[tab];
+  return sheet(c, head, `${tabs}${part()}`);
 }

@@ -36,14 +36,14 @@ export const deviceOnly = (o) => stepsOf(o).every((id) => DEVICE_STEPS.includes(
  * Connection and sign-in choices. Designs in Phase 1, kept per device so the
  * setup and the settings show the same thing; the backend owns them later.
  */
-export const defaultAccess = () => ({ connected: false, signin: SIGNIN_MODES[0], paired: false });
+export const defaultAccess = () => ({ connected: false, signin: SIGNIN_MODES[0] });
 
 export function normalizeAccess(raw) {
   const base = defaultAccess();
   if (!raw || typeof raw !== 'object') return base;
   // 'proxy' was the name for an identity provider before OIDC was chosen.
   const signin = raw.signin === 'proxy' ? 'oidc' : raw.signin;
-  return { connected: raw.connected === true, signin: SIGNIN_MODES.includes(signin) ? signin : base.signin, paired: raw.paired === true };
+  return { connected: raw.connected === true, signin: SIGNIN_MODES.includes(signin) ? signin : base.signin };
 }
 
 export const isLastStep = (o) => o.step >= stepsOf(o).length - 1;

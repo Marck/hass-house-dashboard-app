@@ -20,14 +20,13 @@ const mixed = (m) => m.sources.length > 1;
 
 function deviceCard(c, m, v, style) {
   const { s, t } = c;
-  const sub = [showId(v.id)];
-  if (mixed(m)) sub.push(t(`net.src.${v.src}`));
-  if (!v.online) sub.push(t('net.offline'));
+  // The state comes first, so a narrow card never cuts it off; the id is in the details.
+  const tag = v.tagKey && v.online ? `<span class="tag">${t(v.tagKey)}</span>` : '';
+  const sub = `${v.online ? '' : `<b class="dev-off">${t('net.offline')}</b>`}${tag}${v.online || !v.tagKey ? `<span>${t(mixed(m) ? `net.src.${v.src}` : `net.band.${v.band}`)}</span>` : ''}`;
   const label = [t(v.nameKey), t(`net.src.${v.src}`), t(`net.band.${v.band}`), t(v.online ? 'net.online' : 'net.offline')].join(', ');
   return `<button type="button" class="dev band-${v.band}${v.online ? '' : ' is-offline'}${s.device === v.id ? ' is-selected' : ''}"${style ? ` data-style="${style}"` : ''}
     aria-pressed="${s.device === v.id}" aria-label="${label}" ${act('device', v.id)}>
-    <span class="ic-box">${icon(v.icon)}</span><span class="dev-text"><b>${t(v.nameKey)}</b><small>${sub.join(' · ')}</small></span>
-    ${v.tagKey ? `<span class="tag">${t(v.tagKey)}</span>` : ''}${v.online ? '' : '<i class="dot is-off"></i>'}</button>`;
+    <span class="ic-box">${icon(v.icon)}</span><span class="dev-text"><b>${t(v.nameKey)}</b><small>${sub}</small></span></button>`;
 }
 
 const nodeSub = (c, m, node, count) => `<small>${showId(node.id)}</small><small>${c.t(node.typeKey)} · ${c.t('net.deviceCount', { n: c.f.num(count) })}${node.online === false ? ` · ${c.t('net.offline')}` : ''}</small>${mixed(m) ? `<small>${c.t(`net.src.${node.src}`)}</small>` : ''}`;
@@ -49,7 +48,8 @@ function netMap(c, m) {
     const count = m.devices.filter((v) => v.node === node.id).length;
     if (node.link) {
       lines += `<path class="link is-${node.link} is-trunk" d="${curve(main.x, main.y, n.x, n.y)}"/>`;
-      labels += `<span class="link-label is-${node.link}" data-style="left:${((main.x + n.x) / 2).toFixed(1)}px;top:${((main.y + n.y) / 2).toFixed(1)}px">${t(`net.link.${node.link}`)}</span>`;
+      // On a narrow map a label would cover a node's text; the legend names the lines too.
+      if (L.W >= 760) labels += `<span class="link-label is-${node.link}" data-style="left:${((main.x + n.x) / 2).toFixed(1)}px;top:${((main.y + n.y) / 2).toFixed(1)}px">${t(`net.link.${node.link}`)}</span>`;
     }
     html += `<div class="node src-${node.src}${node.link ? '' : ' is-main'}" data-style="${at(n)}"><span class="node-dot">${icon(node.src === 'unifi' ? 'router' : 'chip')}<i class="node-count" aria-hidden="true">${f.num(count)}</i></span>
       <b>${t(node.nameKey)}</b>${nodeSub(c, m, node, count)}</div>`;
@@ -94,6 +94,7 @@ function detailPanel(c, m, v) {
     [t('net.detail.source'), t(`net.src.${v.src}`)],
     [t('net.detail.link'), t(`net.band.${v.band}`)],
     [t('net.detail.node'), t(m.nodes.find((n) => n.id === v.node).nameKey)],
+    [t('net.detail.id'), `<span class="mono">${showId(v.id)}</span>`],
   ];
   if (v.type) rows.push([t('net.detail.type'), t(`zb.type.${v.type}`)]);
   if (v.modelKey) rows.push([t('net.detail.model'), t(v.modelKey)]);
@@ -174,6 +175,7 @@ function availability(c) {
   const items = d.network.availability.items.map((item) => `<li class="tile${item.open ? ' is-open' : ''}">
     <span class="ic-box">${icon(item.open ? 'alert' : 'check')}</span><span><b>${t(item.key)}</b><small>${t(item.open ? 'avail.open' : 'avail.done')}</small></span></li>`).join('');
   return `<section class="card"><header class="card-head"><span class="ic-box">${icon('shield')}</span><h2>${t('avail.title')}</h2></header>
+    ${Number.isFinite(d.network.availability.lastBackupHours) ? `<p class="muted avail-sub">${t('avail.lastBackup', { h: c.f.num(d.network.availability.lastBackupHours) })}</p>` : ''}
     <ul class="avail-list">${items}</ul></section>`;
 }
 
@@ -202,10 +204,34 @@ function mapCard(c, m) {
   </div>`;
 }
 
+/** Is the internet up: the first line of the screen, whatever the filter shows. Live it is the gateway's own state. */
+function uplinkLine({ t, f }, w) {
+  const name = w.live ? `${t('wan.gateway')} <b>${t(w.healthy ? 'wan.online' : 'wan.offline')}</b>` : `<b>${t(w.healthy ? 'wan.healthy' : 'wan.unhealthy')}</b>`;
+  const parts = [name];
+  if (Number.isFinite(w.ping)) parts.push(f.unit(w.ping, 'ms'));
+  if (w.healthy && w.upHours !== undefined) parts.push(t('wan.uptime', { h: f.num(w.upHours), m: f.num(w.upMinutes) }));
+  return `<p class="net-uplink"><i class="dot ${w.healthy ? 'is-ok' : 'is-off'}"></i><span>${parts.join(' · ')}</span></p>`;
+}
+
+/** One menu for what the screen shows: the source, the site, and where the sources are chosen. */
+function filterMenu(c, views, view, sites) {
+  const { s, t } = c;
+  const group = (label, items) => (items.length < 2 ? '' : `<p class="menu-title">${label}</p><div role="group" aria-label="${label}">${items.map((x) => `<button type="button" class="menu-item${x.on ? ' is-on' : ''}" aria-pressed="${x.on}" ${x.attrs}><span>${x.label}</span>${x.on ? icon('check') : ''}</button>`).join('')}</div>`);
+  // With one source, "all" is that source: nothing to choose.
+  const sources = views.length > 2 ? views.map((v) => ({ label: t(v === 'all' ? 'net.view.all' : `net.src.${v}`), on: v === view, attrs: act('net-view', v) })) : [];
+  const places = sites.length > 1 ? sites.map((x) => ({ label: t(x.nameKey), on: x.id === s.site, attrs: act('site', x.id) })) : [];
+  const now = [...sources, ...places].filter((x) => x.on).map((x) => x.label).join(', ');
+  if (!now) return '';
+  const open = s.menu === 'net-filter';
+  const menu = `<div class="menu menu-filter">${group(t('net.sourceViews'), sources)}${group(t('net.sites'), places)}
+      <button type="button" class="menu-item" ${act('settings', 'net')}><span>${t('net.sources')}</span>${icon('gear')}</button></div>`;
+  return `<div class="menu-root" data-menu-root><button type="button" class="btn" aria-haspopup="true" aria-expanded="${open}" aria-label="${t('net.filter')}: ${now}" ${act('net-filter')}>${icon('filter')}<span>${now}</span></button>${open ? menu : ''}</div>`;
+}
+
 export function networkView(c) {
-  const { s, d, cfg, t, tn, f } = c;
+  const { s, d, cfg, t, f } = c;
   // The network layout is for the household: a paired tablet needs its household window (step 10).
-  if (d.live && needsHousehold(s)) return `<div class="page-head"><div>${pageTitle(c, 'net.title')}</div></div>${householdGate(c, t('nav.network'), 'network')}`;
+  if (d.live && needsHousehold(s)) return `<div class="page-head"><div>${pageTitle(c)}</div></div>${householdGate(c, t('nav.network'), 'network')}`;
   const present = netPresent(d, cfg);
   const views = netViews(cfg).filter((v) => v === 'all' || present.includes(v));
   const view = views.includes(s.netView) ? s.netView : 'all';
@@ -215,28 +241,23 @@ export function networkView(c) {
   const open = avail.items.filter((i) => i.open).length;
   // The availability list is demo content; live mode has none, so no tab for it.
   const tabs = avail.items.length ? seg(t('net.views'), [
-    { label: t('nav.network'), on: s.netTab === 'network', attrs: act('net-tab', 'network') },
-    { label: t('avail.title'), on: s.netTab === 'availability', attrs: act('net-tab', 'availability'), badge: open ? '<i class="dot is-warn"></i>' : '' },
+    { label: t('net.tab.devices'), on: s.netTab === 'network', attrs: act('net-tab', 'network') },
+    { label: t('avail.title'), on: s.netTab === 'availability', attrs: act('net-tab', 'availability'), badge: open ? `<span class="tab-count">${f.num(open)}<span class="sr-only"> ${t('avail.open')}</span></span>` : '' },
   ]) : '';
   const lead = m.sources.length ? t(`net.lead.${mixed(m) ? 'all' : m.sources[0]}`, { nodes: f.num(st.nodes), online: f.num(st.online), offline: f.num(st.offline) }) : t('net.lead.none');
-  const head = `<div class="page-head"><div>${pageTitle(c, 'net.title')}<p class="lead">${lead}</p></div>
-    ${tabs}</div>${demoNote(c)}`;
-  if (s.netTab === 'availability' && avail.items.length) return head + availability(c);
+  const uplink = present.includes('unifi') ? netModel(d, cfg, 'unifi', s.site).wan : null;
+  const onDevices = s.netTab !== 'availability' || !avail.items.length;
+  const sites = m.sources.includes('unifi') ? d.network.sites : [];
+  const tools = `${tabs}${onDevices && m.sources.length ? filterMenu(c, views, view, sites) : ''}`;
+  const head = `<div class="page-head"><div>${pageTitle(c)}${uplink ? uplinkLine(c, uplink) : ''}<p class="lead">${lead}</p></div>
+    ${tools ? `<div class="net-tools">${tools}</div>` : ''}</div>${demoNote(c)}`;
+  if (!onDevices) return head + availability(c);
   if (!m.sources.length) {
     return `${head}<section class="card"><p class="muted">${t(netSources(cfg).length ? 'net.empty' : 'net.noSources')}</p>
-      <button type="button" class="btn" ${act('settings')}>${icon('gear')}<span>${t('net.sources')}</span></button></section>`;
+      <button type="button" class="btn" ${act('settings', 'net')}>${icon('gear')}<span>${t('net.sources')}</span></button></section>`;
   }
 
-  const banner = open ? `<div class="banner is-warn"><span class="ic-box">${icon('shield')}</span>
-      <p><b>${tn('avail.banner', open)}</b>${Number.isFinite(avail.lastBackupHours) ? `<small>${t('avail.bannerSub', { h: f.num(avail.lastBackupHours) })}</small>` : ''}</p>
-      <button type="button" class="btn btn-link" ${act('net-tab', 'availability')}><span>${t('common.view')}</span>${icon('chevron')}</button></div>` : '';
-  const sourceViews = seg(t('net.sourceViews'), views.map((v) => ({ label: t(v === 'all' ? 'net.view.all' : `net.src.${v}`), on: v === view, attrs: act('net-view', v) })));
-  const sites = m.sources.includes('unifi') && d.network.sites.length > 1
-    ? seg(t('net.sites'), d.network.sites.map((x) => ({ label: t(x.nameKey), on: x.id === s.site, attrs: act('site', x.id) }))) : '';
-  const bar = `<div class="net-bar">${sourceViews}${sites}
-    <button type="button" class="btn" ${act('settings')}>${icon('gear')}<span>${t('net.sources')}</span></button></div>`;
-
-  return `${head}${banner}${bar}${cardGrid(c, 'network', {
+  return `${head}${cardGrid(c, 'network', {
     stats: () => statCards(c, m, st),
     map: () => mapCard(c, m),
     wan: () => (m.wan ? wanCard(c, m.wan) : ''),

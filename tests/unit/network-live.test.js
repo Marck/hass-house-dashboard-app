@@ -6,9 +6,9 @@ import { defaultConfig } from '../../app/frontend/js/config.js';
 import { applyConfig, netModel } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
-import { appView, context } from '../../app/frontend/js/views/app.js';
+import { context } from '../../app/frontend/js/views/app.js';
 import { buildNetworkLive, emptyNetwork } from '../../app/frontend/js/network-live.js';
-import { LAYOUTS } from './helpers.js';
+import { LAYOUTS, viewAll } from './helpers.js';
 
 const EVIL = '<img src=x onerror=1>';
 
@@ -58,7 +58,7 @@ function live(net) {
   return { d, cfg };
 }
 
-const view = (d, cfg, state) => appView(context({ ...S0, ...state }, d, createI18n(state.lang || 'en'), cfg));
+const view = (d, cfg, state) => viewAll(context({ ...S0, ...state }, d, createI18n(state.lang || 'en'), cfg));
 
 test('live network: the backend map in the demo shape, junk left out', () => {
   const { d, cfg } = live(NET);
@@ -116,7 +116,7 @@ test('the speedtest shows on the WAN card when Home Assistant has one, and not a
     d.network = buildNetworkLive({ ...NET, speedtest: sp }, NOW);
     const cfg = defaultConfig(d);
     applyConfig(d, cfg);
-    return appView(context({ ...S0, layout: 'desktop', netView: 'unifi', lang: 'en' }, d, createI18n('en'), cfg));
+    return viewAll(context({ ...S0, layout: 'desktop', netView: 'unifi', lang: 'en' }, d, createI18n('en'), cfg));
   };
   const html = with_(SPEED);
   assert.match(html, /Speedtest/);

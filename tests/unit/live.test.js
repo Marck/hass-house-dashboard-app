@@ -6,9 +6,9 @@ import { defaultConfig } from '../../app/frontend/js/config.js';
 import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
-import { appView, context } from '../../app/frontend/js/views/app.js';
+import { context } from '../../app/frontend/js/views/app.js';
 import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
-import { LAYOUTS, render } from './helpers.js';
+import { LAYOUTS, render, viewAll } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
 const EVIL = '<img src=x onerror=1>';
@@ -109,7 +109,7 @@ test('names from Home Assistant are shown as text, escaped, in every layout and 
           edit: false, planEdit: false, confirm: null, locked: false, pinPad: false, pinEntry: '', diag: null,
           grouping: false, musicSel: null, musicPick: [], onboard: null, lang, lock: defaultLock(), access: defaultAccess(), ...state,
         };
-        const html = appView(context(s, d, createI18n(lang), cfg));
+        const html = viewAll(context(s, d, createI18n(lang), cfg));
         assert.ok(!html.includes('<img'), `unescaped name: ${lang} ${layout} ${JSON.stringify(state)}`);
         assert.ok(!html.includes('[object Object]'), `a name object leaked: ${lang} ${layout} ${JSON.stringify(state)}`);
         assert.ok(!/NaN|undefined/.test(html.replace(/<[^>]+>/g, ' ')), `a missing value shown: ${lang} ${layout} ${JSON.stringify(state)}`);
@@ -117,7 +117,7 @@ test('names from Home Assistant are shown as text, escaped, in every layout and 
       }
     }
   }
-  const home = appView(context({ ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
+  const home = viewAll(context({ ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
   assert.ok(home.includes('Living room') && home.includes('still show demo data'));
 });
 
@@ -163,7 +163,7 @@ test('no state or attribute Home Assistant can send breaks a screen or shows as 
         for (const [i, extra] of [{}, { room: 'living' }, { room: 'bed' }].entries()) {
           const layout = LAYOUTS[(i + ODD.indexOf(value)) % LAYOUTS.length];
           const lang = (ODD.indexOf(value) + i) % 2 ? 'nl' : 'en';
-          const html = appView(context({ ...s0, view, layout, lang, ...extra }, d, createI18n(lang), cfg)).replace(/<[^>]+>/g, ' ');
+          const html = viewAll(context({ ...s0, view, layout, lang, ...extra }, d, createI18n(lang), cfg)).replace(/<[^>]+>/g, ' ');
           const bad = html.match(/.{0,60}(NaN|undefined|Infinity|\bnull\b).{0,20}/);
           assert.ok(!bad, `"${value}" ${JSON.stringify(attrs)} ${view} ${JSON.stringify(extra)}: ${bad && bad[0].replace(/\s+/g, ' ')}`);
         }
@@ -188,7 +188,7 @@ test('people show their zone only: home, away, another zone or unknown, no batte
     ['person.a', 'home', undefined], ['person.b', 'away', undefined], ['person.c', 'zone', `Work ${EVIL}`], ['person.d', 'unknown', undefined],
   ]);
   assert.ok(d.people.every((p) => p.battery === undefined));
-  const html = appView(context({ theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'nl', lock: defaultLock(), access: defaultAccess() }, d, createI18n('nl'), cfg));
+  const html = viewAll(context({ theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'nl', lock: defaultLock(), access: defaultAccess() }, d, createI18n('nl'), cfg));
   const people = html.slice(html.indexOf('<ul class="people"'), html.indexOf('</ul>', html.indexOf('<ul class="people"')));
   for (const word of ['thuis', 'onderweg', 'Work', 'onbekend', 'is-home', 'is-away', 'is-zone', 'is-unknown']) assert.ok(people.includes(word), word);
   assert.ok(!people.includes('person-batt') && !people.includes('<img'));
@@ -203,8 +203,8 @@ test('live: no EV card while nothing is mapped (no charger); it stays reachable 
   const { d, cfg } = live();
   cfg.cards.energy = [...new Set([...cfg.cards.energy, 'ev'])];
   const s = { ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'energy', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() };
-  assert.ok(!appView(context(s, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'hidden in live without a mapping');
-  assert.ok(appView(context({ ...s, edit: true }, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'visible while editing');
+  assert.ok(!viewAll(context(s, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'hidden in live without a mapping');
+  assert.ok(viewAll(context({ ...s, edit: true }, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'visible while editing');
 });
 
 test('occupancy that holds on after the movement is not "motion now" while a motion sensor says it stopped (owner, 2026-12-17)', () => {
@@ -258,7 +258,7 @@ test('a live house without door sensors shows no doors: no chip, no door phrase,
     for (const lang of ['en', 'nl']) {
       for (const layout of LAYOUTS) {
         const i18n = createI18n(lang);
-        const html = appView(context({ ...base, layout, lang }, d, i18n, cfg));
+        const html = viewAll(context({ ...base, layout, lang }, d, i18n, cfg));
         const text = html.replace(/<[^>]+>/g, ' ');
         for (const key of ['home.doors.none', 'home.doorsClosed']) assert.equal(text.includes(i18n.tx(key)), false, `${key} ${lang} ${layout}`);
         if (!doors) {
@@ -296,7 +296,7 @@ test('a room groups a device\'s entities under the device name, every layout and
   const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', room: 'living', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lock: defaultLock(), access: defaultAccess() };
   for (const lang of ['en', 'nl']) {
     for (const layout of LAYOUTS) {
-      const html = appView(context({ ...base, layout, lang }, d, createI18n(lang), cfg));
+      const html = viewAll(context({ ...base, layout, lang }, d, createI18n(lang), cfg));
       const lights = html.slice(html.indexOf('light-grid'), html.indexOf('</ul>', html.indexOf('light-grid')));
       assert.equal((lights.match(/class="tile-group"/g) || []).length, 1, `one heading among the lights ${lang} ${layout}`);
       assert.ok(lights.indexOf('<b>Lamp one</b>') < lights.indexOf('Desk clock</h4>'), 'entities without a group first');

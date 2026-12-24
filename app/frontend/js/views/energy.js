@@ -228,8 +228,7 @@ const ENERGY_CARDS = { battery: batteryCard, balance: balanceCard, consumption: 
 
 export function energyView(c) {
   const { t } = c;
-  return `<div class="page-head"><div>${pageTitle(c, 'energy.title')}<p class="lead">${t(c.d.energy.live ? 'energy.leadLive' : 'energy.lead')}</p></div>
-      <button type="button" class="icon-btn" aria-label="${t('common.notifications')}" ${act('bell')}>${icon('bell')}</button></div>${c.d.energy.live ? '' : demoNote(c)}
+  return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${t(c.d.energy.live ? 'energy.leadLive' : 'energy.lead')}</p></div></div>${c.d.energy.live ? '' : demoNote(c)}
     ${hero(c)}
     ${cardGrid(c, 'energy', ENERGY_CARDS, 'grid-energy')}`;
 }

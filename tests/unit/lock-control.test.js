@@ -12,7 +12,7 @@ const topActions = (html) => { const at = html.indexOf('class="top-actions"'); r
 
 test('with the lock on, the lock control is in the top bar and in every sheet\'s bar, never floating', () => {
   const lock = { ...defaultLock(), enabled: true };
-  [{}, { view: 'energy' }, { view: 'network' }, { room: 'room_01' }, { settings: true }, { grouping: true }, { layout: 'phone' }].forEach((state) => {
+  [{}, { view: 'energy' }, { view: 'network' }, { room: 'room_01' }, { settings: true, settingsTab: 'device' }, { settings: true, settingsTab: 'household' }, { grouping: true }, { layout: 'phone' }].forEach((state) => {
     [false, true].forEach((locked) => {
       const html = render({ state: { ...state, lock, locked } });
       const where = `${JSON.stringify(state)} locked=${locked}`;
@@ -29,7 +29,7 @@ test('with the lock on, the lock control is in the top bar and in every sheet\'s
       if (state.room || (state.settings && !locked)) assert.equal(bars.length, 1, `${where}: the sheet has its bar`);
     });
   });
-  const off = render({ state: { settings: true } });
+  const off = render({ state: { settings: true, settingsTab: 'device' } });
   assert.ok(!off.includes('data-action="lock-now"') && !off.includes('data-action="unlock"'), 'no lock control while the lock is off');
   assert.equal(sheetBars(off).length, 1, 'the bar and its close button are there without the lock too');
 });

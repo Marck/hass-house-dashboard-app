@@ -3,8 +3,7 @@
 // (tests/backend); these check that the screens follow its answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup } from './helpers.js';
-import { appView } from '../../app/frontend/js/views/app.js';
+import { setup, viewAll } from './helpers.js';
 import { kindOf, isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
 import { TABLET_RIGHTS, withTabletChange } from '../../app/frontend/js/views/tablet.js';
 
@@ -24,13 +23,13 @@ function live(me, tablet, state = {}) {
 test('a paired tablet without its household window shows no people, calendar or network', () => {
   for (const tablet of [null, self('locked'), self('unlocked')]) {
     const { c, d } = live(PAIRED, tablet);
-    const html = appView(c);
+    const html = viewAll(c);
     assert.ok(!html.includes('class="people"'), 'no people list');
     assert.ok(html.includes('household-gate') && html.includes('id="card-week"'), 'the calendar card waits for the PIN');
     assert.ok(!html.includes('class="cal-week'), 'no week');
     d.people.forEach((p) => assert.ok(!html.includes(c.t(p.nameKey)), 'no person name'));
     c.s.view = 'network';
-    const net = appView(c);
+    const net = viewAll(c);
     assert.ok(net.includes('household-gate'), 'the network waits for the PIN');
     assert.ok(!net.includes('net-rows'), 'no network devices');
   }
@@ -38,7 +37,7 @@ test('a paired tablet without its household window shows no people, calendar or 
 
 test('with its household window open, a tablet shows them, and a way to close it', () => {
   const { c } = live(PAIRED, self('household'));
-  const html = appView(c);
+  const html = viewAll(c);
   assert.ok(html.includes('class="people"'));
   assert.ok(!html.includes('household-gate'));
   assert.ok(html.includes('data-action="household-close"'));
@@ -46,15 +45,15 @@ test('with its household window open, a tablet shows them, and a way to close it
 
 test('a person and the demo never see the household gate', () => {
   const person = live(PERSON, { commands: 'off', recent: false, tablets: {} });
-  assert.ok(!appView(person.c).includes('household-gate'));
+  assert.ok(!viewAll(person.c).includes('household-gate'));
   const demo = setup({ state: { me: PAIRED, tablet: self('locked') } });
-  assert.ok(!appView(demo.c).includes('household-gate'), 'demo data is not private');
+  assert.ok(!viewAll(demo.c).includes('household-gate'), 'demo data is not private');
 });
 
 test('the gate offers the PIN only when the tablet has one', () => {
-  const withPin = appView(live(PAIRED, self('locked', true)).c);
+  const withPin = viewAll(live(PAIRED, self('locked', true)).c);
   assert.ok(withPin.includes('data-action="household-pin"'));
-  const without = appView(live(PAIRED, self('locked', false)).c);
+  const without = viewAll(live(PAIRED, self('locked', false)).c);
   assert.ok(!without.includes('data-action="household-pin"'));
   assert.ok(without.includes(live(PAIRED, null).c.t('household.noPin')));
 });
@@ -74,7 +73,7 @@ test('the household PIN is a way in, so a locked tablet allows it; closing only 
 
 test('the 6-digit pad shows six dots and no digits typed', () => {
   const { c } = live(PAIRED, self('locked'), { pin6: { mode: 'household', entry: '123' } });
-  const html = appView(c);
+  const html = viewAll(c);
   assert.equal((html.match(/<i class="is-on"><\/i>/g) || []).length, 3);
   assert.equal((html.match(/<p class="pin-dots"[^>]*>(<i[^>]*><\/i>){6}<\/p>/g) || []).length, 1, 'six dots');
   assert.ok(!html.includes('123'), 'what was typed never shows');
@@ -90,7 +89,7 @@ const TAB = { level: 'locked', method: 'hold', idle: 2, rights: { lights: true, 
 
 test('a person sees a tablet\'s rights, unlock method and both PINs, but never a PIN', () => {
   const { c } = personSettings({ ...TAB, pins: pins(true, true) });
-  const html = appView(c);
+  const html = viewAll(c);
   TABLET_RIGHTS.forEach((key) => assert.ok(html.includes(`data-action="tablet-right" data-arg="d1" data-val="${key}"`), key));
   assert.ok(html.includes('data-action="tablet-pin" data-arg="d1" data-val="unlock"'));
   assert.ok(html.includes('data-action="tablet-pin" data-arg="d1" data-val="household"'));
@@ -100,7 +99,7 @@ test('a person sees a tablet\'s rights, unlock method and both PINs, but never a
 
 test('without a recent sign-in every tablet control is disabled and a sign-in is offered', () => {
   const { c } = personSettings(TAB, false);
-  const html = appView(c);
+  const html = viewAll(c);
   const controls = html.match(/<button[^>]*data-action="tablet-(right|pin|method|idle)"[^>]*>/g) || [];
   assert.ok(controls.length >= TABLET_RIGHTS.length + 2);
   controls.forEach((b) => assert.ok(b.includes(' disabled'), b));
@@ -108,13 +107,13 @@ test('without a recent sign-in every tablet control is disabled and a sign-in is
 });
 
 test('the unlock PIN method needs an unlock PIN first', () => {
-  const pick = (tab) => (appView(personSettings(tab).c).match(/<button[^>]*data-action="tablet-method"[^>]*data-val="pin"[^>]*>/) || [''])[0];
+  const pick = (tab) => (viewAll(personSettings(tab).c).match(/<button[^>]*data-action="tablet-method"[^>]*data-val="pin"[^>]*>/) || [''])[0];
   assert.ok(pick(TAB).includes(' disabled'));
   assert.ok(!pick({ ...TAB, pins: pins(true, false) }).includes(' disabled'));
 });
 
 test('commands: off shows no switch, on offers stop, stopped offers resume only after a recent sign-in', () => {
-  const html = (commands, recent = true) => appView(personSettings(TAB, recent, commands).c);
+  const html = (commands, recent = true) => viewAll(personSettings(TAB, recent, commands).c);
   assert.ok(!html('off').includes('commands-stop') && !html('off').includes('commands-resume'));
   assert.ok(html('on').includes('data-action="commands-stop"'));
   assert.match(html('stopped'), /data-action="commands-resume"(?![^>]*disabled)/);
@@ -124,7 +123,7 @@ test('commands: off shows no switch, on offers stop, stopped offers resume only 
 
 test('a paired tablet sees no tablet settings or commands switch, only its own household line', () => {
   const { c } = setup({ state: { settings: true, me: PAIRED, tablet: self('locked'), devices: null, pairForm: { code: '', name: '' } } });
-  const html = appView(c);
+  const html = viewAll(c);
   assert.ok(!html.includes('tablet-right') && !html.includes('commands-stop') && !html.includes('sign-out-everywhere'));
   assert.ok(html.includes('data-action="household-pin"'));
 });
@@ -133,17 +132,17 @@ test('"enabled for commands" is offered for switches only, and enabling asks a s
   const { d } = setup();
   const room = Object.keys(d.rooms).find((id) => d.rooms[id].switches.length && d.rooms[id].lights.length) || Object.keys(d.rooms).find((id) => d.rooms[id].switches.length);
   const sw = d.rooms[room].switches[0];
-  const html = appView(setup({ state: { room, roomCfg: true } }).c);
+  const html = viewAll(setup({ state: { room, roomCfg: true } }).c);
   assert.ok(html.includes(`data-action="entity-commands" data-arg="${sw}"`));
   d.rooms[room].lights.forEach((id) => assert.ok(!html.includes(`data-action="entity-commands" data-arg="${id}"`), 'not for a light'));
-  const asking = appView(setup({ state: { room, roomCfg: true, confirm: `cmd:${sw}` } }).c);
+  const asking = viewAll(setup({ state: { room, roomCfg: true, confirm: `cmd:${sw}` } }).c);
   assert.ok(asking.includes('Tap again to allow switching it from the dashboard'));
   assert.equal(kindOf('entity-commands'), 'settings', 'a setting: locked away on a locked device');
 });
 
 test('a paired tablet without a household PIN says where a person sets it', () => {
   const { c } = setup({ state: { settings: true, me: PAIRED, tablet: self('locked', false), devices: null, pairForm: { code: '', name: '' } } });
-  const html = appView(c);
+  const html = viewAll(c);
   assert.ok(html.includes(c.t('household.noPin')), 'it points to Settings, Devices');
   assert.ok(!html.includes('data-action="household-pin"'), 'and offers no PIN pad without a PIN');
 });
@@ -151,7 +150,7 @@ test('a paired tablet without a household PIN says where a person sets it', () =
 test('each paired device can be renamed and shows the time it was last used', () => {
   const { c } = personSettings(TAB);
   c.s.devices = [{ id: 'd1', name: 'Hall', created: 0, lastSeen: Date.UTC(2026, 11, 22, 9, 41) }];
-  const html = appView(c);
+  const html = viewAll(c);
   assert.ok(html.includes('data-action="device-rename" data-arg="d1"'));
   const used = html.match(/<small>[^<]*2026[^<]*<\/small>|<small>[^<]*26[^<]*<\/small>/);
   assert.ok(used && /\d{1,2}[:.]\d{2}/.test(used[0]), `a time, not only a date: ${used && used[0]}`);
@@ -161,9 +160,9 @@ test('a person\'s change shows at once: the switch moves on the tap, before the 
   const { c } = personSettings(TAB);
   const before = c.s.tablet;
   const switchOn = (html, key) => /aria-checked="true"/.test((html.match(new RegExp(`<button[^>]*data-action="tablet-right"[^>]*data-val="${key}"[^>]*>`)) || [''])[0]);
-  assert.equal(switchOn(appView(c), 'climate'), false);
+  assert.equal(switchOn(viewAll(c), 'climate'), false);
   c.s.tablet = withTabletChange(before, 'd1', { rights: { ...TAB.rights, climate: true } });
-  assert.equal(switchOn(appView(c), 'climate'), true, 'on as soon as it is tapped');
+  assert.equal(switchOn(viewAll(c), 'climate'), true, 'on as soon as it is tapped');
   assert.equal(before.tablets.d1.rights.climate, false, 'the state it came from is not changed');
   assert.equal(c.s.tablet.tablets.d1.rights.lights, true, 'the other rights stay');
   assert.equal(withTabletChange(before, 'nope', { idle: 5 }), before, 'no such tablet, nothing changes');

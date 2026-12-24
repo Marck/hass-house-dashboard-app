@@ -23,8 +23,8 @@ This serves the demo, which holds synthetic data only.
 An iPad has no console, so the dashboard reports on itself:
 
 - **A red bar at the top** means a script error. It shows the message and the file. On a blank page this is the first thing to look for.
-- **Settings (gear), Diagnostics** lists the browser, the screen size, the layout in use, and a pass or fail per browser feature the dashboard needs.
-- **Settings, About** shows the version and the commit. Compare the commit with the repository to be sure the device runs what you think it runs.
+- **Settings (gear), Maintenance, Diagnostics** lists the browser, the screen size, the layout in use, and a pass or fail per browser feature the dashboard needs.
+- **Settings, Maintenance, About** shows the version and the commit. Compare the commit with the repository to be sure the device runs what you think it runs.
 
 ## Checklist
 
@@ -37,9 +37,9 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Pull to close | Pull a sheet down by its handle: it follows the finger, closes when let go far enough or with a flick, and springs back after a short slow pull. In a sheet scrolled down, pulling scrolls first. The setup and the PIN pad cannot be pulled away. |
 | Energy | Illustration and callouts do not overlap. Charts are sharp. |
 | Network | The map is readable without zooming. All, UniFi and Zigbee switch at once. |
-| Settings | Opens from the gear. Selects and text fields do not zoom the page. All diagnostics pass. |
+| Settings | Opens from the gear, on the tab This device; Household and Maintenance are one tap away and the tabs stay in view while scrolling. Selects and text fields do not zoom the page. All diagnostics pass. |
 | Editing | Add a floor, move a room, reorder a card. Everything works with taps, nothing needs dragging. |
-| Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. With a PIN, a wrong PIN is refused. It locks again by itself after the set time. |
+| Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. A new PIN is readable while it is typed and saved by its button. A wrong PIN is refused and the dots turn red. It locks again by itself after the set time. |
 | Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. |
 | Endurance | Leave it open for an hour. It still responds and has not drifted. |
 | Sign-in | Sign in with OIDC. Close Safari, reopen: still signed in within the session time. |
