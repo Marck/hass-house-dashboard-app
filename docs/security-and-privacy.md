@@ -107,7 +107,7 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 |  | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Yes | Yes | n/a | n/a |
 |  | Every published image: an SBOM (attached to the release) and a scan of both architectures (the shared `Marck/actions/scan-image`; amd64 only before it) failing on a critical finding that has a fix, plus the dependency audit; since 2026-12-21 both run on an unpublished candidate, and only the scanned archive is pushed (commit tag, then channel tag) | Yes | Yes | n/a | n/a |
 |  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Not yet verified | n/a |
-| Commands | Built (step 10): allowlisted, confirmed, per tablet rights; off unless `COMMANDS_ENABLED=true`, off in production | Yes | Yes | n/a | n/a |
+| Commands | Built (step 10): allowlisted, confirmed, per tablet rights; off unless `COMMANDS_ENABLED=true`; on in production since 2026-12-24 | Yes | Yes | n/a | n/a |
 
 ### Residual image findings, 2026-12-01
 

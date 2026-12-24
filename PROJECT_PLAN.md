@@ -1,6 +1,6 @@
 # Home Assistant Dashboard: Project Plan
 
-**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10): design approved 2026-12-17, being built with commands off. Details in section 11.  
+**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10): on in production since 2026-12-24. Details in section 11.  
 **Delivery model:** Approval-gated. No implementation phase begins without explicit approval.  
 **Repository visibility:** Public from day one. Treat every committed byte, Git history entry, build log, artifact, issue, screenshot, and test fixture as public.
 
@@ -783,7 +783,7 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.22.0, commands off. Open: commands (their own approval) and the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.22.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
@@ -805,7 +805,7 @@ Production runs release v0.22.0 (2026-12-24). Work merged after that is not in p
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
 | 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
-| 10. Commands | Built with commands off (B1 to B5, 2026-12-20): the command module, the lock and household PIN, and the live controls sending to it; commands stay off until the gate in that design | Yes, against a fake Home Assistant, including a browser check of a lamp, the confirmed all lights off and its cancel | No: commands are off in the preview | No |
+| 10. Commands | Built with commands off (B1 to B5, 2026-12-20): the command module, the lock and household PIN, and the live controls sending to it; on in production since 2026-12-24 | Yes, against a fake Home Assistant, including a browser check of a lamp, the confirmed all lights off and its cancel | No: commands are off in the preview | No |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
@@ -825,7 +825,7 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Review follow-up | Work items 1 to 11 of the 2026-11-23 review: publish the fixes to the preview, a LAN and VPN allow-list on its route, theme from the sun state, faster registry updates, sync tests, steps 7 to 9, a dashboard token of its own, the device checklists | Yes, 2026-11-23 ("I approve all up to 11") |
 | Namespace | A8: the dashboard in its own namespace | Yes, 2026-11-23 |
 | Step 9: live music | Music read-only from Home Assistant (section 6.8) | Yes, 2026-11-27, read-only, separate from the Phase 2 approval; the design is presented before building |
-| Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: yes, 2026-12-24, one lamp and one speaker, see the step 10 status below |
+| Device commands | Step 10: any service call to Home Assistant | Development and design: yes, 2026-12-17 ("You have a go to proceed to the next phase, the commands"; design agreed after review the same day). Turning commands on: yes, 2026-12-24, every type step 10 has a command for, see the step 10 status below |
 | Dashboard credential (A3) | Replace the shared token with the dashboard's own | Approved 2026-11-23; deployed 2026-11-27 |
 | Phase 3 | Cluster/container/Helm work beyond the preview | Yes, 2026-12-21, with the production rollout |
 | Security review | Section 7.4, before production; a test pod for NetworkPolicy needs its own go; the owner accepts its findings | Started 2026-12-20 ("Yes please do it"), without the test pod; approved by the owner 2026-12-21 |
@@ -840,8 +840,8 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Development phase | Approved 2026-12-17 |
 | Design | Approved 2026-12-17, after the owner's review |
 | Implementation | Approved with the design; tests first; built with commands off |
-| Commands turned on | Approved 2026-12-24 for one indoor lamp and one speaker, without waiting for the device tests: "it has permission to start with the commands", "Yes" to turning them on in production and to normal (never administrator) rights for the dashboard's own Home Assistant user, "It may turn the light on and off". The backend enforces the limit (`COMMANDS_ENTITIES`). Every further device: after the device tests, with a new go |
-| Production | Runs with commands off since 2026-12-21 |
+| Commands turned on | Approved 2026-12-24, without waiting for the device tests: first one indoor lamp and one speaker ("it has permission to start with the commands", "Yes" to turning them on in production), the same evening every light ("For the lights you have a go for all") and then every type ("go for all types as long as it doesn't disturb us"). Every type means what step 10 has a command for: lights, music, climate, and each switch or scene the household enables in the room settings. Watering stays off; locks, alarm panels and covers have no command |
+| Production | Commands off from 2026-12-21, on since 2026-12-24 (`COMMANDS_ENTITIES` is `*`) |
 
 ### Approval boundaries
 
@@ -1065,6 +1065,7 @@ Append an entry whenever meaningful work is completed:
 - Released v0.21.1 (2026-12-24): no state by colour alone (section 8), and no label over the network map's texts. Left before commands: the device tests (`docs/device-testing.md`, "A first session").
 - Released v0.21.2 (2026-12-24): four small display fixes after a first look in Safari on a simulated tablet (`docs/testing.md`). It does not count as a device test.
 - Released v0.22.0 (2026-12-24): a paired tablet that is safe to leave with guests. What belongs to a camera, alarm panel or lock (detections, recording and privacy switches) now waits for the household PIN too, as cameras, alarm panels and locks already did; a tablet cannot switch what it may not see. New: `COMMANDS_ENTITIES`, the entities that may be switched once commands are on; nothing listed opens none.
+- Commands on in production (2026-12-24, v0.22.0, owner's go; see the step 10 status). A tap from a signed-in phone or tablet on a real device has not been tested yet: it is the first step of the device tests. Correction found on the way: the dashboard's Home Assistant user has been a normal, non-admin user since it was created, not a read-only one, so until now only the backend (commands off) kept it from switching, not Home Assistant as the step 10 design said.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs
