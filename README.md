@@ -69,7 +69,7 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | Settings, the gear at the top right | Three tabs. This device: language, theme and child lock. Household and Maintenance: which calendars the Week card shows and their colours, the optional EV charging card with an entity per statistic, the UniFi and Zigbee network sources, which speakers and speaker groups the music card manages, export and import, diagnostics, and the version and commit that is running |
 | First start on a clean device | A short setup: language, theme, rooms, optional features and child lock. Connection and sign-in are shown as designs. It runs once; everything in it is also in the settings |
 | Music card | Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
-| Lock, shown while the child lock is on | Press and hold for 3 seconds, or enter the PIN, to unlock |
+| Lock, shown while the child lock is on and always on a paired tablet | Press and hold for 3 seconds, or enter the PIN, to unlock |
 
 Rules the UI follows:
 
@@ -77,11 +77,11 @@ Rules the UI follows:
 - A configured entity that does not exist shows "Entity not found" with its ID.
 - All configuration happens in the UI. There is no YAML or file editing. Export and import cover backup and moving to another device.
 
-In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network, music (speakers and Cast groups) and the chosen calendars (see [deployment](docs/deployment.md) for CalDAV). It does not control anything yet. Watering, the evening card and EV charging still show demo data and say so.
+In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network, music (speakers and Cast groups) and the chosen calendars (see [deployment](docs/deployment.md) for CalDAV). With commands on (`COMMANDS_ENABLED`, see [deployment](docs/deployment.md)) it switches them too. What Home Assistant does not provide is left out: there is no watering card, and an EV card only once a statistic is chosen.
 
 With sign-in on, the configuration is kept by the backend and shared by every phone and tablet; the first person to sign in brings the configuration of their browser along. Without sign-in (the plain demo) it stays in the browser (`localStorage`), per device. A paired tablet shows the household's configuration and has no edit buttons; the layout is changed on a phone. Its own settings (language, theme, child lock) stay on the tablet.
 
-The child lock is for a wall tablet within reach of small children. It belongs to the device, blocks controls at a level you choose, and locks again by itself. It guards against accidents; it is not a security feature.
+The child lock is for a wall tablet within reach of small children. It belongs to the device, blocks controls at a level you choose, and locks again by itself. It guards against accidents; it is not a security feature. A paired tablet always has the lock: the backend keeps it, and a signed-in person sets how it opens and when it closes under Settings, Devices.
 
 ## Verify
 

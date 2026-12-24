@@ -16,11 +16,11 @@ import { climateVisual, climateStatus } from './views/room.js';
 import { EV_PERIODS } from './views/ev.js';
 import {
   LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, HOLD_MS, PIN_LENGTH, PIN_TRIES, PIN_WAIT_MS,
-  normalizeLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
+  normalizeLock, tabletLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
 } from './lock.js';
 import { createConfigSync } from './sync.js';
-import { buildLive, applyStates, removeStates, sunFrom, ageMotion } from './live.js';
-import { toCommand, answerOf } from './command.js';
+import { buildLive, applyStates, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
+import { toCommand, toCommands, answerOf } from './command.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, withTabletChange } from './views/tablet.js';
@@ -372,7 +372,7 @@ const sync = createConfigSync({
     cfg = normalizeConfig(config, d);
     storeConfig();
     // The household is set up already: this device gets only its own steps (language and theme, child lock).
-    if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(DEVICE_STEPS);
+    if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(paired() ? DEVICE_STEPS.filter((id) => id !== 'lock') : DEVICE_STEPS);
     applyConfig(d, cfg);
     loadWeek(); // another device may have chosen other calendars
     route({ background: true });
@@ -440,12 +440,23 @@ function privateChanged(open) {
   d.network = buildNetworkLive(null);
 }
 
+/** The backend locks every paired tablet, so its screen always has the lock, and shows it as the backend has it. */
+function followLock(tablet) {
+  s.lock = tabletLock(s.lock, tablet);
+  const locked = tablet.level === 'locked' && !s.onboard; // the first setup of a new tablet is finished first
+  if (locked === s.locked) return;
+  s.locked = locked;
+  resetIdle();
+  route({ background: true });
+}
+
 /** The lock as the backend keeps it (step 10). A backend without commands answers 404: nothing changes. */
 function loadTablet() {
   return api('GET', '/api/tablet').then(({ status, body }) => {
     if (status !== 200 || !body) return;
     const was = s.tablet && s.tablet.level;
     s.tablet = body;
+    if (paired()) followLock(body);
     if (paired() && (was === 'household') !== (body.level === 'household')) privateChanged(body.level === 'household');
     renderSoon();
   });
@@ -959,6 +970,7 @@ const actions = {
     return false;
   },
   'lock-toggle'() {
+    if (paired()) return; // the backend's lock, always on
     s.lock.enabled = !s.lock.enabled;
     saveDevice();
     resetIdle();
@@ -1021,6 +1033,7 @@ const actions = {
     s.onboard = null;
     saveSetup('done');
     if (household) commit();
+    if (paired()) loadTablet();
     toast('toast.setupDone');
   },
   // The next two are designs of what the backend will do. Nothing is contacted.
@@ -1471,29 +1484,40 @@ root.addEventListener('click', (event) => {
 const liveState = { on: false, ready: false, registry: null, source: null, timer: 0, retry: 0, states: {}, energy: null, network: null };
 const liveControl = (name) => liveState.on && ['light', 'control'].includes(actionKind(name));
 
+/** The sun for the automatic theme and the evening card. */
+function setSun(state) {
+  s.sun = sunFrom(state);
+  Object.assign(d.tonight, sunTimes(state));
+}
+
 // Step 10: a live control asks the backend (POST /api/command), which checks
 // everything again and refuses while commands are off. Nothing is switched here:
 // the new state comes back through the stream.
 let cmdConfirm = null; // { key, id, until }: the confirmation the backend asked for
 
 function sendCommand(name, arg, val, armed) {
-  const cmd = toCommand(name, arg, val, d);
-  if (!cmd) {
-    toast('toast.cmdNotYet');
+  const cmds = toCommands(name, arg, val, d);
+  if (!cmds || !cmds.length) {
+    toast(cmds ? 'toast.cmdNothing' : 'toast.cmdNotYet');
     return;
   }
-  const key = JSON.stringify(cmd);
+  const key = JSON.stringify(cmds);
   const confirm = armed && armed.key === key && armed.until > Date.now() ? armed.id : null;
-  api('POST', '/api/command', confirm ? { ...cmd, confirm } : cmd).then(({ status, body }) => {
+  // Several devices go one after the other (the backend limits how many at once); what went wrong first is what the screen says.
+  const send = (i, wrong) => api('POST', '/api/command', confirm ? { ...cmds[i], confirm } : cmds[i]).then(({ status, body }) => {
     const a = answerOf(status, body);
     if (a.confirm) cmdConfirm = { key, id: a.confirm, until: Date.now() + a.expires * 1000 };
-    if (a.toast || a.locked) applyStates(d, liveState.states); // undo a slider moved for nothing
-    if (a.locked) {
+    const first = wrong || (a.toast || a.locked ? a : null);
+    if (i + 1 < cmds.length && !a.locked) return send(i + 1, first);
+    if (first) applyStates(d, liveState.states); // undo a slider moved for nothing
+    if (first && first.locked) {
       loadTablet();
       lockedHint();
-    } else if (a.toast) toast(a.toast);
+    } else if (first) toast(first.toast);
     renderSoon();
+    return undefined;
   });
+  send(0, null);
 }
 
 // Why the screen is not live: the stream is gone ("stream"), or the backend lost Home Assistant ("ha").
@@ -1667,13 +1691,13 @@ function liveConnect(start) {
     latest = JSON.parse(event.data);
     // Every state again: a tablet's household window may have opened or closed (step 10).
     if (paired()) loadTablet();
-    s.sun = sunFrom(latest['sun.sun']);
+    setSun(latest['sun.sun']);
     settle();
   });
   source.addEventListener('change', (event) => {
     const change = JSON.parse(event.data);
-    if (change.set && change.set['sun.sun']) s.sun = sunFrom(change.set['sun.sun']);
-    if ((change.remove || []).includes('sun.sun')) s.sun = 'unavailable';
+    if (change.set && change.set['sun.sun']) setSun(change.set['sun.sun']);
+    if ((change.remove || []).includes('sun.sun')) setSun(null);
     if (latest) {
       Object.assign(latest, change.set || {});
       (change.remove || []).forEach((id) => { delete latest[id]; });

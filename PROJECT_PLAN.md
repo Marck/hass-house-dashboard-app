@@ -494,7 +494,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 - [x] Backend sessions, OIDC sign-in by the backend (decision 2026-11-17, replacing proxy headers and the Home Assistant account sign-in).
 - [x] Device pairing: short-lived code, approval by a signed-in person, long-lived revocable device session, paired devices in the settings; a removed device is refused on its next request.
 - [x] Setup once per installation in the backend.
-- [x] Per-device setup steps (2026-12-03): a device that finds the household already set up gets two steps of its own, language and theme, then the child lock; they stay on the device and the household configuration is not saved again.
+- [x] Per-device setup steps (2026-12-03): a device that finds the household already set up gets two steps of its own, language and theme, then the child lock (a paired tablet skips that one since v0.23.0, its lock is always on); they stay on the device and the household configuration is not saved again.
 - [ ] Threat review before use outside the local network: section 7.4.
 - [x] Signed-out, sign-in-failed, not-found and error pages in the site's style with EN/NL (2.14).
 - [x] Sheets close with a pull down on the handle (2.15). Still to check on the devices (`docs/device-testing.md`).
@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.22.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.23.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.22.0 (2026-12-24). Work merged after that is not in production yet.
+Production runs release v0.23.0 (2026-12-24). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1066,6 +1066,11 @@ Append an entry whenever meaningful work is completed:
 - Released v0.21.2 (2026-12-24): four small display fixes after a first look in Safari on a simulated tablet (`docs/testing.md`). It does not count as a device test.
 - Released v0.22.0 (2026-12-24): a paired tablet that is safe to leave with guests. What belongs to a camera, alarm panel or lock (detections, recording and privacy switches) now waits for the household PIN too, as cameras, alarm panels and locks already did; a tablet cannot switch what it may not see. New: `COMMANDS_ENTITIES`, the entities that may be switched once commands are on; nothing listed opens none.
 - Commands on in production (2026-12-24, v0.22.0, owner's go; see the step 10 status). A tap from a signed-in phone or tablet on a real device has not been tested yet: it is the first step of the device tests. Correction found on the way: the dashboard's Home Assistant user has been a normal, non-admin user since it was created, not a read-only one, so until now only the backend (commands off) kept it from switching, not Home Assistant as the step 10 design said.
+- Released v0.23.0 (2026-12-24): found by tapping every control, in a browser paired with production (12 real lamps, on and off) and against a fake Home Assistant.
+  - A paired tablet could not be unlocked: the backend locked it, but its screen showed the lock only with the child lock switched on as well. It now always shows the backend's lock, with the unlock method and time a person set. A new tablet's setup no longer asks for a child lock.
+  - Buttons that only answered "not available" now work: a room's lights at once, the lights outside, all air conditioning or heating off, previous and next track. Each device is its own command, checked by the backend like a single tap. A room is outside by its name or its floor's name.
+  - A climate device in fan-only, heat/cool or an unknown mode made its room fail to draw. Fixed; a device shows only the modes and fan speeds it has, and no presets it does not have.
+  - Nothing made up is left on a real house's home screen: no watering card, and the evening card takes its times from Home Assistant's sun and its state from the real lights.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs

@@ -7,7 +7,7 @@ import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { context } from '../../app/frontend/js/views/app.js';
-import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
+import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, sunTimes, isOutside, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
 import { LAYOUTS, render, viewAll } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
@@ -118,7 +118,37 @@ test('names from Home Assistant are shown as text, escaped, in every layout and 
     }
   }
   const home = viewAll(context({ ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
-  assert.ok(home.includes('Living room') && home.includes('still show demo data'));
+  assert.ok(home.includes('Living room') && !home.includes('demo data'), 'nothing made up is left on the home screen');
+});
+
+test('the evening card and the watering card never show made-up data in a real house', () => {
+  const { d, cfg } = live();
+  const home = () => viewAll(context({ theme: { mode: 'dark', manual: 'dark' }, sun: 'below', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', lang: 'en', locked: false, edit: false, planEdit: false, menu: null, onboard: null, settings: false, room: null, lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
+  assert.ok(!/data-action="zone"|slot-irrigation/.test(home()), 'no watering without a device');
+  assert.ok(!home().includes('Sun sets') && !home().includes('string-lights'), 'no sunset before Home Assistant gave one');
+  assert.ok(!/data-arg="(outside-on|evening)"/.test(home()), 'no button for lights outside when there are none');
+  d.tonight = { ...d.tonight, ...sunTimes({ s: 'above_horizon', a: { next_rising: '2026-06-02T03:20:00Z', next_setting: '2026-06-01T19:50:00Z' } }) };
+  d.rooms.living.outdoor = true;
+  assert.ok(home().includes('Sun sets') && home().includes('data-arg="evening"'));
+  assert.ok(!/NaN|undefined/.test(home()));
+});
+
+test('a room is outside by its own name or its floor, in both languages', () => {
+  for (const names of [['Garden'], ['Shed', 'Outside'], ['Achtertuin'], ['Terras'], ['Oprit']]) assert.ok(isOutside(...names), names.join());
+  for (const names of [['Kitchen', 'Ground'], ['Hallway', undefined], [null]]) assert.ok(!isOutside(...names), String(names));
+});
+
+test('every mode Home Assistant has for a climate device draws its room, with only the modes and fan speeds it has', () => {
+  for (const mode of ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only', 'unavailable', 'something_new']) {
+    const { d, cfg } = live();
+    applyStates(d, { 'climate.heat': { s: mode, a: { hvac_modes: ['off', 'cool', 'fan_only', 'heat_cool'], fan_modes: ['auto', `Level ${EVIL}`], fan_mode: 'auto', current_temperature: 19, temperature: 21, min_temp: 7, max_temp: 30 }, lc: NOW } });
+    const html = viewAll(context({ theme: { mode: 'dark', manual: 'dark' }, sun: 'below', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', lang: 'en', locked: false, edit: false, planEdit: false, menu: null, onboard: null, settings: false, room: 'living', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
+    assert.ok(!html.includes('<img') && !/undefined|\[ac\./.test(html), mode);
+    const offered = [...html.matchAll(/data-action="ac-mode" data-arg="climate.heat" data-val="([a-z_]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(offered, ['cool', 'fan', 'heat_cool'], mode);
+    assert.equal((html.match(/data-action="ac-fan"/g) || []).length, 2, mode);
+    assert.ok(!html.includes('data-action="ac-preset"'), 'no presets it does not have');
+  }
 });
 
 test('Automatic theme follows the sun entity; anything else keeps the light theme', () => {

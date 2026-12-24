@@ -2,10 +2,10 @@
 import { weekCard } from './calendar.js';
 import { personHidden, HOME_SIDE } from '../config.js';
 import { icon } from '../icons.js';
-import { homeSummary, roomSummary } from '../model.js';
+import { homeSummary, roomSummary, outsideLights } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, demoNote, pageTitle } from './parts.js';
+import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { householdOpen, needsHousehold } from './tablet.js';
@@ -51,12 +51,13 @@ function lightsCard(c) {
     </ul>
     <div class="btn-row">
       <button type="button" class="btn btn-solid" ${act('scene', 'all-off')}>${icon('power')}<span>${t('home.btn.allOff')}</span></button>
-      <button type="button" class="btn btn-gold" ${act('scene', 'evening')}>${icon('sun')}<span>${t('home.btn.evening')}</span></button>
+      ${outsideLights(c.d).length ? `<button type="button" class="btn btn-gold" ${act('scene', 'evening')}>${icon('sun')}<span>${t('home.btn.evening')}</span></button>` : ''}
     </div>
   </section>`;
 }
 
 function irrigationCard({ d, t, tx, f }) {
+  if (d.live) return ''; // no watering device yet: never made-up zones between real ones
   const irr = d.irrigation;
   const zones = irr.zones.map((z) => {
     const running = irr.running === z.id;
@@ -74,17 +75,22 @@ function irrigationCard({ d, t, tx, f }) {
 
 function tonightCard({ d, t, tx, rich, f }) {
   const night = d.tonight;
-  const progress = (d.now.h + d.now.m / 60 - 7) / (night.sunset.h + night.sunset.m / 60 - 7);
+  const hours = (at) => at.h + at.m / 60;
+  const rise = night.sunrise ? hours(night.sunrise) : 7;
+  const lamps = outsideLights(d);
+  const outside = d.live ? lamps.some((id) => d.lights[id] && d.lights[id].on) : night.outside;
+  const sun = night.sunset ? rich('tonight.sun', { time: f.time(night.sunset.h, night.sunset.m) }) : '';
+  const lit = lamps.length ? rich('tonight.outside', { state: tx(outside ? 'common.on' : 'common.off') }) : '';
   return `<section class="card mini">
     ${cardHead('sun', t('tonight.title'))}
-    ${sunArc(progress)}
-    <p class="note-line">${icon('sunset')}<span>${rich('tonight.sun', { time: f.time(night.sunset.h, night.sunset.m) })} ${rich('tonight.outside', { state: tx(night.outside ? 'common.on' : 'common.off') })}</span></p>
+    ${night.sunset ? sunArc((hours(d.now) - rise) / (hours(night.sunset) - rise)) : ''}
+    ${sun || lit ? `<p class="note-line">${icon('sunset')}<span>${sun} ${lit}</span></p>` : ''}
     ${d.energy.battery && d.energy.battery.soc !== null ? `<p class="note-line">${icon('battery')}<span>${rich('tonight.battery', { pct: f.pct(d.energy.battery.soc) })}</span></p>` : ''}
-    <div class="btn-row">
+    ${lamps.length ? `<div class="btn-row">
       <button type="button" class="btn" ${act('scene', 'outside-on')}><span>${t('tonight.btn.on')}</span></button>
       <button type="button" class="btn" ${act('scene', 'outside-off')}><span>${t('tonight.btn.off')}</span></button>
-    </div>
-    <ul class="state-list">${stateRow(t, 'bulb', t('tonight.string'), night.stringLights, toggle({ on: night.stringLights, label: t('tonight.string'), action: 'scene', arg: 'string-lights', tone: 'amber' }))}</ul>
+    </div>` : ''}
+    ${d.live ? '' : `<ul class="state-list">${stateRow(t, 'bulb', t('tonight.string'), night.stringLights, toggle({ on: night.stringLights, label: t('tonight.string'), action: 'scene', arg: 'string-lights', tone: 'amber' }))}</ul>`}
   </section>`;
 }
 
@@ -146,7 +152,6 @@ export function homeView(c) {
   const main = `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
     ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
     ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}
-    ${demoNote(c)}
     <section class="card plan" aria-label="${t('plan.title')}">
       <div class="plan-head">${floorTabs}${editBtn}</div>
       ${phone ? roomList(c, floor) : floorplan(c, floor) + legend(c, hasDoors)}

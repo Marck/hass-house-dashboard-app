@@ -47,7 +47,8 @@ const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 
 const BASE_ATTR = ['friendly_name', 'device_class', 'unit_of_measurement'];
 const ALLOWED_ATTR = {
   climate: [...BASE_ATTR, 'temperature', 'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'target_temp_low', 'target_temp_high',
-    'hvac_modes', 'hvac_action', 'fan_mode'],
+    'hvac_modes', 'hvac_action', 'fan_mode', 'fan_modes'],
+  sun: [...BASE_ATTR, 'next_rising', 'next_setting'],
   // restored: Home Assistant only restored it after a restart; its integration no longer provides it.
   media_player: [...BASE_ATTR, 'media_title', 'media_artist', 'volume_level', 'supported_features', 'restored'],
   // People, their trackers and zones send their name only: a person's state is

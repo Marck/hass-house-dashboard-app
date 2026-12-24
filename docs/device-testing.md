@@ -84,7 +84,7 @@ Measured on the devices themselves, live mode, signed in, over the LAN. A budget
 
 ## A wall tablet
 
-- Switch on the child lock in Settings. It belongs to the device, so other devices are not affected.
+- A paired tablet has its lock from the start. On another device, switch on the child lock in Settings; it belongs to that device only.
 - The lock keeps small hands off the controls. It does not stop a child from leaving the dashboard. For that, use the tablet's own app pinning: on an iPad, Guided Access (Settings, Accessibility), started with a triple click of the home button.
 - If the PIN is lost: clear the website data for the dashboard in the browser settings. In Phase 1 that also removes the configuration stored in that browser, so export it first when you can.
 

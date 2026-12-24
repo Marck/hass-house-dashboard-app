@@ -37,11 +37,18 @@ const ROOM_ICONS = [
   ['tree', /garden|yard|tuin/],
 ];
 /** A room icon from its name; a plain house when nothing matches (never a door: it reads as a door sensor). */
+const OUTSIDE = /outside|outdoor|garden|yard|patio|terrace|balcony|driveway|carport|buiten|tuin|terras|balkon|oprit/i;
+/** Whether a room is outside, from its name or its floor's: the evening card switches the lights there. */
+export const isOutside = (...names) => names.some((name) => OUTSIDE.test(String(name || '')));
+
 export function roomIcon(name) {
   const text = String(name || '').toLowerCase();
   const hit = ROOM_ICONS.find(([, re]) => re.test(text));
   return hit ? hit[0] : 'home';
 }
+
+/** Home Assistant's name for a climate mode as the screen has it. */
+const modeName = (mode) => (mode === 'fan_only' ? 'fan' : mode);
 
 /** What the dashboard does with an entity, or null when it shows nothing for it. */
 export function kindOf(id, attrs) {
@@ -104,8 +111,9 @@ export function buildLive(d, registry, states) {
   });
   registry.areas.forEach((a) => {
     d.ha.areas[a.id] = { nameKey: lit(a.name) };
-    d.roomDefs[a.id] = { nameKey: lit(a.name), icon: roomIcon(a.name), size: [3, 3], areas: [a.id] };
     const floor = a.floor && d.floorDefs[a.floor] ? a.floor : 'floor_other';
+    const floorName = d.floorDefs[floor] && d.floorDefs[floor].nameKey;
+    d.roomDefs[a.id] = { nameKey: lit(a.name), icon: roomIcon(a.name), outdoor: isOutside(a.name, floorName && floorName.text), size: [3, 3], areas: [a.id] };
     if (!d.floorDefs[floor]) d.floorDefs[floor] = { nameKey: 'floor.other', tabKey: 'floor.other', rooms: [] };
     d.floorDefs[floor].rooms.push(a.id);
   });
@@ -128,6 +136,7 @@ export function buildLive(d, registry, states) {
   // Not live yet: no camera event or weather in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.
   d.live = true;
+  d.tonight = { outside: false, stringLights: false, ...sunTimes(states && states['sun.sun']) }; // never the demo's sunset
   d.network = emptyNetwork();
   d.people = [];
   d.camera = { roomId: null };
@@ -173,12 +182,13 @@ export function applyStates(d, states, now = Date.now() / 1000) {
     if (e.kind === 'light') d.lights[id] = { nameKey, on, reachable: ok, feed: null };
     else if (e.kind === 'switch') d.switches[id] = { nameKey, on, noteKey: ok ? 'switch.live' : 'light.state.unavailable' };
     else if (e.kind === 'climate') {
-      const modes = Array.isArray(a.hvac_modes) ? a.hvac_modes : [];
+      const modes = Array.isArray(a.hvac_modes) ? a.hvac_modes.map(modeName) : [];
       d.climate[id] = {
         kind: modes.includes('cool') ? 'ac' : 'heating', nameKey, on: ok && st.s !== 'off', unavailable: !ok,
-        mode: st && st.s !== 'off' ? st.s : (modes.find((m) => m !== 'off') || 'heat'),
+        mode: st && st.s !== 'off' ? modeName(st.s) : (modes.find((m) => m !== 'off') || 'heat'),
         current: num(a.current_temperature), target: num(a.temperature), min: num(a.min_temp) ?? 7, max: num(a.max_temp) ?? 35,
         step: num(a.target_temp_step) || 0.5, settable: num(a.temperature) !== undefined, fan: a.fan_mode, presets: {},
+        modes: modes.filter((m) => m !== 'off'), fans: Array.isArray(a.fan_modes) ? a.fan_modes : [], // only what this device can do
         // What the device does right now, and a low/high range for devices that keep one (heat_cool).
         action: ok && typeof a.hvac_action === 'string' ? a.hvac_action : null,
         range: num(a.target_temp_low) !== undefined && num(a.target_temp_high) !== undefined ? [a.target_temp_low, a.target_temp_high] : null,
@@ -218,6 +228,16 @@ export function removeStates(d, ids) {
   ids.forEach((id) => { gone[id] = { s: 'unavailable', a: {} }; });
   applyStates(d, gone);
 }
+
+const clock = (iso) => {
+  const at = new Date(iso);
+  return iso && !Number.isNaN(at.getTime()) ? { h: at.getHours(), m: at.getMinutes() } : null;
+};
+/** When the sun rises and sets, on this device's clock, from Home Assistant's sun entity; null without them. */
+export const sunTimes = (state) => {
+  const a = (state && state.a) || {};
+  return { sunrise: clock(a.next_rising), sunset: clock(a.next_setting) };
+};
 
 const SUN = { above_horizon: 'above', below_horizon: 'below' };
 

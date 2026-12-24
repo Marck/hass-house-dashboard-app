@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  LOCK_SCOPES, defaultLock, normalizeLock, kindOf, isBlocked, isPin, hashPin, checkPin, unlockMethod,
+  LOCK_SCOPES, defaultLock, normalizeLock, tabletLock, kindOf, isBlocked, isPin, hashPin, checkPin, unlockMethod,
 } from '../../app/frontend/js/lock.js';
 import { BUILD } from '../../app/frontend/js/build-info.js';
 import { defaultConfig, serializeConfig } from '../../app/frontend/js/config.js';
@@ -152,4 +152,15 @@ test('build info for an image: short commit, tag only when valid, nothing malfor
   const source = moduleSource(info);
   assert.match(source, /^\/\/ Generated/);
   assert.deepEqual(JSON.parse(source.slice(source.indexOf('{'), source.lastIndexOf('}') + 1)), info);
+});
+
+test('a paired tablet always has a lock to open, whatever its own child lock setting', () => {
+  const own = { ...defaultLock(), scope: 'nolights' };
+  const hold = tabletLock(own, { method: 'hold', idle: 5, pins: { unlock: false } });
+  assert.deepEqual([hold.enabled, hold.scope, hold.idle, unlockMethod(hold)], [true, 'all', 5, 'hold']);
+  assert.ok(isBlocked(hold, true, 'light'), 'the backend refuses lights too while locked');
+  const pin = tabletLock(own, { method: 'pin', idle: 2, pins: { unlock: true } });
+  assert.equal(unlockMethod(pin), 'pin', 'holding does not open a tablet that asks for a PIN');
+  assert.equal(normalizeLock(pin).pin, '', 'a stored copy never holds something that passes for a PIN');
+  assert.equal(own.enabled, false, 'the setting itself is not changed');
 });

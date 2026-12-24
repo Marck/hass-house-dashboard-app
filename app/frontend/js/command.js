@@ -4,7 +4,10 @@
 // Assistant through the stream, so the screen never shows a switch that did not
 // happen. The backend checks everything again; this only picks the command.
 
+import { outsideLights, readOnlyEntity } from './model.js';
+
 const CLIMATE_MODES = { fan: 'fan_only' }; // the screen's name, Home Assistant's name
+const hvac = (mode) => CLIMATE_MODES[mode] || mode;
 
 const one = (command, entity, params) => (params ? { command, entity, params } : { command, entity });
 
@@ -17,8 +20,8 @@ function climateTarget(c, raw) {
 
 /**
  * The command for a tap (action name, its data-arg and data-val) on the live
- * house `d`, or null when step 10 has none for it (a room's lights at once, the
- * evening scene, watering, speaker groups): those are not sent.
+ * house `d`, or null when step 10 has none for it (watering, speaker groups):
+ * those are not sent. A tap that switches several devices is in toCommands.
  */
 export function toCommand(name, arg, val, d) {
   const light = d.lights && d.lights[arg];
@@ -34,9 +37,9 @@ export function toCommand(name, arg, val, d) {
     case 'scene':
       return arg === 'all-off' ? { command: 'light.all_off' } : null;
     case 'climate':
-      return climate ? one('climate.set_hvac_mode', arg, { hvac_mode: climate.on ? 'off' : climate.mode }) : null;
+      return climate ? one('climate.set_hvac_mode', arg, { hvac_mode: climate.on ? 'off' : hvac(climate.mode) }) : null;
     case 'ac-mode':
-      return climate && val ? one('climate.set_hvac_mode', arg, { hvac_mode: CLIMATE_MODES[val] || val }) : null;
+      return climate && val ? one('climate.set_hvac_mode', arg, { hvac_mode: hvac(val) }) : null;
     case 'ac-fan':
       return climate && val ? one('climate.set_fan_mode', arg, { fan_mode: val }) : null;
     case 'climate-target': {
@@ -48,6 +51,8 @@ export function toCommand(name, arg, val, d) {
       if (!p) return null;
       if (arg === 'toggle') return one(p.state === 'playing' ? 'media_player.media_pause' : 'media_player.media_play', val);
       if (arg === 'stop') return one('media_player.media_stop', val);
+      if (arg === 'next') return one('media_player.media_next_track', val);
+      if (arg === 'prev') return one('media_player.media_previous_track', val);
       return null;
     }
     case 'volume': {
@@ -58,6 +63,30 @@ export function toCommand(name, arg, val, d) {
     default:
       return null;
   }
+}
+
+/**
+ * Every command a tap asks for, one per device: a room's lights, the lights
+ * outside, all air conditioning or heating off. Only devices that would change
+ * and may be switched are in it, so it can be empty; null when there is no
+ * command for this tap at all. The backend checks each one like a single tap.
+ */
+export function toCommands(name, arg, val, d) {
+  const lights = (ids, on) => ids
+    .filter((id) => d.lights[id] && d.lights[id].reachable !== false && d.lights[id].on !== on && !readOnlyEntity(d, id))
+    .map((id) => one(on ? 'light.turn_on' : 'light.turn_off', id));
+  if (name === 'lights-all') {
+    const room = d.rooms && d.rooms[arg];
+    return room ? lights(room.lights, !room.lights.some((id) => d.lights[id] && d.lights[id].on)) : null;
+  }
+  if (name === 'scene' && ['outside-on', 'outside-off', 'evening'].includes(arg)) return lights(outsideLights(d), arg !== 'outside-off');
+  if (name === 'scene' && (arg === 'ac-off' || arg === 'heating-off')) {
+    const kind = arg === 'ac-off' ? 'ac' : 'heating';
+    return Object.keys(d.climate).filter((id) => d.climate[id].kind === kind && d.climate[id].on && !readOnlyEntity(d, id))
+      .map((id) => one('climate.set_hvac_mode', id, { hvac_mode: 'off' }));
+  }
+  const cmd = toCommand(name, arg, val, d);
+  return cmd ? [cmd] : null;
 }
 
 const REFUSALS = {
