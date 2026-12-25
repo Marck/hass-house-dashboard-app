@@ -82,25 +82,27 @@ Checked without reproducing any value. This summary follows the rule of plan sec
 
 One column per label, so no cell mixes two statuses: Implemented, Automated-tested, Verified in preview (checked on the running preview), Verified on physical device. A cell says Yes, Not yet verified, Requires owner approval, or n/a when the check does not apply. An automated test is never deployment-level proof; the security review (plan, section 7.4) is.
 
+Checked again in production on 2026-12-25, from outside and as a paired tablet: 20 pairs of API path and method all answer 401 without a session; the sign-in redirect and its cookie are as below; what a tablet receives holds no address, coordinate, account id, picture address or token; it stores only its setup state, when it last reached the backend and the build it last reloaded for. Not tried in production, only in the tests: writes by a tablet, removing a device, the limit on live streams.
+
 | Area | Control | Implemented | Automated-tested | Verified in preview | Verified on physical device |
 |---|---|---|---|---|---|
 | Data minimisation | Only the shown domains reach a browser (states and registry); hidden people stay in the backend; nothing of them in changes, removals or logs | Yes | Yes | Yes | n/a |
 |  | Entities hidden in Home Assistant stay in the backend too (since 2026-12-21), except people and the sensors the Energy settings or the household's mappings name | Yes | Yes | Not yet verified | n/a |
 |  | Attribute allowlist per domain; no coordinates, addresses, account ids, Wi-Fi names or picture addresses in browser responses | Yes | Yes | Yes | n/a |
-| Credential | Token only in the backend's mounted Secret; never in a page, browser storage, an API response, a log or an error; no raw Home Assistant response | Yes | Yes | Not yet verified | n/a |
+| Credential | Token only in the backend's mounted Secret; never in a page, browser storage, an API response, a log or an error; no raw Home Assistant response | Yes | Yes | Yes | n/a |
 |  | Missing or empty settings stop the backend with the setting's name, not its value; a refused token is retried every 5 minutes | Yes | Yes | Not yet verified | n/a |
 |  | The dashboard's own non-admin user and token; the old one unused | Yes | n/a | Yes | n/a |
 |  | Rotation procedure (new token, resealed); revocation check optional by the owner's decision | Yes | n/a | Not yet verified | n/a |
 |  | Read commands only, except the one service caller that commands.js holds, used only with commands on (the backend is the authorization boundary) | Yes | Yes | Not yet verified | n/a |
 |  | Plain http (and so an unencrypted token) only to a host inside the cluster or on a private address; anything else needs https | Yes | Yes | n/a | n/a |
-| Sign-in and sessions | OIDC code flow with PKCE, state, nonce, fixed redirect address | Yes | Yes | Not yet verified | n/a |
-|  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Not yet verified | Not yet verified |
+| Sign-in and sessions | OIDC code flow with PKCE, state, nonce, fixed redirect address | Yes | Yes | Yes | n/a |
+|  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Yes | Not yet verified |
 |  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
 | Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Not yet verified | n/a |
 | Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
 |  | Removing a device refuses its next request, ends its stream and stops its pictures | Yes | Yes | Not yet verified | Not yet verified |
 | Lost or stolen device | A device session ends after 3 days without use (a tablet in use renews it) | Yes | Yes | Not yet verified | Not yet verified |
-|  | A paired device keeps no household data at rest (only its language, theme, child lock and setup state) | Yes | Not yet verified | Not yet verified | Not yet verified |
+|  | A paired device keeps no household data at rest (only its language, theme, child lock and setup state) | Yes | Not yet verified | Yes | Not yet verified |
 |  | It wipes what it keeps once it has not reached its backend for 3 days, or its session was removed or expired (checked when it opens and every 15 minutes while open) | Yes | Yes (the rule) | Not yet verified | Not yet verified |
 |  | A person removes every device at once (two taps); each wipes itself when it next reaches home | Yes | Yes | Not yet verified | Not yet verified |
 | Pictures | Home Assistant paths only, fetched from Home Assistant's own address, no redirects, raster up to 1 MB, odd encodings refused, sign-in on every request | Yes | Yes | Yes | n/a |
