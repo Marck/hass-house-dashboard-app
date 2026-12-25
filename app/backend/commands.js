@@ -98,6 +98,9 @@ export const COMMANDS = Object.freeze({
   'switch.turn_on': { category: 'switches', class: ELEVATED, enable: true, params: {} },
   'switch.turn_off': { category: 'switches', class: ELEVATED, enable: true, params: {} },
   'scene.turn_on': { category: 'scenes', class: ELEVATED, confirm: true, enable: true, params: {} },
+  // Answers once the script runs, not when it is finished. It can do anything in Home Assistant, also what has no
+  // command here (locks, alarms, covers): only a script a person chose, without parameters.
+  'script.turn_on': { category: 'scenes', class: ELEVATED, confirm: true, enable: true, params: {} },
   // Watering (design): built and tested against the fake Home Assistant, off until a device exists.
   'valve.open_valve': { category: 'watering', class: ELEVATED, confirm: true, enable: true, off: true, params: {} },
   'valve.close_valve': { category: 'watering', class: ELEVATED, confirm: true, enable: true, off: true, params: {} },
@@ -319,12 +322,12 @@ export function createCommands({
 
   /** A person always; a tablet only while its household window is open. */
   const privateData = (caller) => person(caller) || (tablet(caller) && level(caller.id) === 'household');
-  /** The private entities a person made visible to guests (room settings): cameras, alarm panels and locks only, with their parts. */
+  /** The private entities a person made visible to guests: cameras, alarm panels and locks (room settings), with their parts, and scripts with a button. */
   function exempt() {
     const options = (household() || {}).entities;
     if (!options || typeof options !== 'object') return new Set();
-    const ids = new Set(Object.keys(options).filter((id) => EXEMPT_DOMAINS.includes(id.split('.')[0])
-      && options[id] && typeof options[id] === 'object' && options[id].guest === true));
+    const chosen = (id, o) => (id.startsWith('script.') ? o.commands === true : EXEMPT_DOMAINS.includes(id.split('.')[0]) && o.guest === true);
+    const ids = new Set(Object.keys(options).filter((id) => options[id] && typeof options[id] === 'object' && chosen(id, options[id])));
     // Its detections and settings come along, when everything they belong to is visible.
     const parts = ha && typeof ha.privateParts === 'function' ? ha.privateParts() : new Map();
     parts.forEach((owners, id) => { if (owners.every((o) => ids.has(o))) ids.add(id); });

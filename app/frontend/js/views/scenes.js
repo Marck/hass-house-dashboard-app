@@ -1,15 +1,24 @@
-// Home Assistant's scenes: the buttons a person chose, and the settings to choose them.
+// Home Assistant's scenes and scripts: the buttons a person chose, and the settings to choose them.
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { entityOption } from '../config.js';
-import { chosenScenes } from '../model.js';
+import { chosenScenes, isScript } from '../model.js';
 import { act, toggle, eyebrow, showId } from './parts.js';
 
-/** Buttons for scenes, by their name; in a room (inRoom) without that room's name in front. */
-function buttons({ d, t }, ids, inRoom) {
-  return ids.map((id) => {
-    const scene = d.scenes[id];
-    return `<button type="button" class="btn"${scene.reachable ? '' : ' disabled'} ${act('ha-scene', id)}>${icon('star')}<span>${t((inRoom && scene.shortKey) || scene.nameKey)}</span></button>`;
+const iconOf = (id) => (isScript(id) ? 'play' : 'star');
+/** "Scene" or "Script", for the lists in the settings. */
+export const kindName = (t, id) => t(isScript(id) ? 'entity.kind.script' : 'entity.kind.scene');
+
+/**
+ * Buttons in order of their name; in a room (inRoom) without that room's name in front. A script that runs says so and waits:
+ * most scripts ignore a second start.
+ */
+function buttons(c, ids, inRoom) {
+  const nameOf = (id) => c.tx((inRoom && c.d.scenes[id].shortKey) || c.d.scenes[id].nameKey);
+  return [...ids].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((id) => {
+    const scene = c.d.scenes[id];
+    const name = nameOf(id);
+    return `<button type="button" class="btn"${scene.reachable && !scene.running ? '' : ' disabled'} ${act('ha-scene', id)}>${icon(iconOf(id))}<span>${scene.running ? c.t('scenes.running', { name }) : esc(name)}</span></button>`;
   }).join('');
 }
 
@@ -26,20 +35,17 @@ export function roomScenes(c, roomId) {
 }
 
 /**
- * Settings, Scenes: which ones get a button. That is also what allows them (the backend refuses any other), and
- * a scene can switch anything, so it takes a second tap.
+ * Settings, Scenes and scripts: which ones get a button. That is also what allows them (the backend refuses any
+ * other). Choosing is one tap: only a signed-in person gets here, and starting one asks for a second tap.
  */
 export function sceneSettings(c) {
-  const { s, d, cfg, t } = c;
-  const ids = Object.keys(d.scenes || {});
+  const { d, cfg, t } = c;
+  const name = (id) => c.tx(d.scenes[id].nameKey);
+  const ids = Object.keys(d.scenes || {}).sort((a, b) => isScript(a) - isScript(b) || name(a).localeCompare(name(b)));
   if (!ids.length) return '';
-  const rows = ids.map((id) => {
-    const name = c.tx(d.scenes[id].nameKey);
-    const on = entityOption(cfg, id, 'commands');
-    const enabling = !on && s.confirm === `cmd:${id}`;
-    return `<li class="tile ed-row"><span class="ic-box">${icon('star')}</span>
-      <span class="ed-name"><b>${esc(name)}</b><small>${enabling ? t('scenes.confirm') : `<span class="mono">${showId(id)}</span>`}</small></span>
-      ${toggle({ on, label: t('scenes.show', { name }), action: 'entity-commands', arg: id, tone: enabling ? 'amber' : 'teal' })}</li>`;
-  }).join('');
-  return `<section id="set-scenes">${eyebrow(t('scenes.title'))}<p class="muted">${t('scenes.hint')}</p><ul class="ed-list">${rows}</ul></section>`;
+  const rows = ids.map((id) => `<li class="tile ed-row"><span class="ic-box">${icon(iconOf(id))}</span>
+      <span class="ed-name"><b>${esc(name(id))}</b><small>${kindName(t, id)} · <span class="mono">${showId(id)}</span></small></span>
+      ${toggle({ on: entityOption(cfg, id, 'commands'), label: t('scenes.show', { name: name(id) }), action: 'entity-commands', arg: id })}</li>`).join('');
+  return `<section id="set-scenes">${eyebrow(t('scenes.setTitle'))}<p class="muted">${t('scenes.hint')}</p>
+    ${ids.some(isScript) ? `<p class="muted">${t('scenes.scriptHint')}</p>` : ''}<ul class="ed-list">${rows}</ul></section>`;
 }

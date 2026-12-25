@@ -29,6 +29,8 @@ const STATES = {
   'climate.heat': { s: 'heat', a: { hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30 }, lc: 1 },
   'media_player.spk': { s: 'playing', a: { supported_features: 16384 | 4 | 32 | 1 }, lc: 1 },
   'scene.evening': { s: 'unknown', a: {}, lc: 1 },
+  'script.cinema': { s: 'off', a: {}, lc: 1 },
+  'script.report': { s: 'off', a: {}, lc: 1 },
   'light.kitchen': { s: 'on', a: { supported_color_modes: ['brightness'] }, lc: 1 },
   'light.porch': { s: 'on', a: {}, lc: 1 },
   'valve.garden': { s: 'closed', a: {}, lc: 1 },
@@ -44,7 +46,7 @@ const REGISTRY = {
 };
 const HOUSEHOLD = { entities: {
   'light.readonly': { readOnly: true }, 'light.porch': { readOnly: true },
-  'switch.enabled': { commands: true }, 'scene.evening': { commands: true }, 'valve.garden': { commands: true },
+  'switch.enabled': { commands: true }, 'scene.evening': { commands: true }, 'script.cinema': { commands: true }, 'valve.garden': { commands: true },
 } };
 
 /** One backend: a fake Home Assistant that records every service call, a clock, callers. */
@@ -289,6 +291,27 @@ test('a confirmed command: 428 with an id, then once with it; a racing second us
     const [a, b] = await Promise.all([w.cmd.run(w.person, req), w.cmd.run(w.person, req)]);
     assert.deepEqual([a.status, b.status].sort(), [200, 403]);
     assert.equal(w.calls.length, 1);
+  } finally { w.done(); }
+});
+
+test('a script: only one a person chose, after a confirmation, without parameters, on a tablet with the PIN', async () => {
+  const w = world();
+  try {
+    const start = (caller, entity, more = {}) => w.cmd.run(caller, { command: 'script.turn_on', entity, ...more });
+    assert.match((await start(w.person, 'script.report')).body.error, /not enabled/);
+    assert.match((await start(w.person, 'script.cinema', { params: { variables: { entity: 'lock.front' } } })).body.error, /unknown property/);
+    assert.match((await w.cmd.run(w.person, { command: 'scene.turn_on', entity: 'script.cinema' })).body.error, /domain differ/);
+    const first = await start(w.person, 'script.cinema');
+    assert.equal(first.status, 428);
+    assert.deepEqual(w.calls, []);
+    assert.equal((await start(w.person, 'script.cinema', { confirm: first.body.confirm })).status, 200);
+    assert.deepEqual(w.calls, [{ domain: 'script', service: 'turn_on', data: { entity_id: 'script.cinema' } }]);
+
+    await setUp(w, { rights: { lights: true, scenes: true } });
+    await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' });
+    assert.match((await start(w.tablet, 'script.cinema')).body.error, /household PIN/);
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    assert.equal((await start(w.tablet, 'script.cinema')).status, 428);
   } finally { w.done(); }
 });
 

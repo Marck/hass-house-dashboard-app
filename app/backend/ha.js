@@ -36,7 +36,7 @@ export const ENERGY_READ = Object.freeze(['energy/get_prefs', 'energy/solar_fore
 /** Every command this connection may send. Nothing here can change anything. */
 export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ]);
 // The domains a command may target (commands.js); their registry entries are kept in the backend for revalidation.
-const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 'valve'];
+const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 'script', 'valve'];
 
 // The browser gets only the attributes the dashboard reads (an allowlist): a
 // new attribute in Home Assistant never reaches it by accident. Anything that
@@ -61,11 +61,11 @@ const ALLOWED_ATTR = {
   zone: ['friendly_name'],
 };
 // Only the domains the dashboard shows reach the browser, as states and as
-// registry entries: no device trackers, zones, calendars, scripts or
+// registry entries: no device trackers, zones, calendars or
 // anything else Home Assistant has. Add a domain only with a documented reason.
 // Cameras: their state only (idle, recording, streaming, off); the image comes from camera.js.
-// Scenes: their name and whether they can be started, for the buttons a person chose (cleanState).
-export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'camera', 'scene']);
+// Scenes and scripts: their name and whether they can be started, for the buttons a person chose (cleanState).
+export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'camera', 'scene', 'script']);
 const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
 
 /** The attribute names an entity of this domain may send to the browser. */
@@ -122,6 +122,8 @@ export function cleanState(compressed, id = '') {
   }
   // A scene's state is when it last ran, which says what somebody did when; the browser needs only whether it is there.
   if (id.startsWith('scene.')) return { s: compressed && compressed.s === 'unavailable' ? 'unavailable' : 'ready', a: attributes, lc: null };
+  // A script: running now, or ready. Not when it last ran, for the same reason.
+  if (id.startsWith('script.')) return { s: { unavailable: 'unavailable', on: 'running' }[compressed && compressed.s] || 'ready', a: attributes, lc: null };
   // A person's picture is served by the backend (avatar.js); the browser only learns that there is one.
   if (id.startsWith('person.') && avatarPath(raw.entity_picture)) attributes.picture = true;
   return { s: String(compressed && compressed.s), a: attributes, lc: Number(compressed && (compressed.lc || compressed.lu)) || null };
@@ -196,7 +198,8 @@ const PRIVATE_PLATFORMS = ['unifi', 'speedtestdotnet', 'mobile_app'];
 const PRIVATE_ZHA_KEYS = ['rssi', 'lqi'];
 // Cameras, alarm panels and locks show who is home and whether the house is open:
 // private unless a person exempts one (EXEMPT_DOMAINS in commands.js), such as a babycam.
-export const PRIVATE_DOMAINS = Object.freeze(['person', 'device_tracker', 'zone', 'camera', 'alarm_control_panel', 'lock']);
+// Scripts too: their names tell how the house works. A tablet gets the ones a person made a button of.
+export const PRIVATE_DOMAINS = Object.freeze(['person', 'device_tracker', 'zone', 'camera', 'alarm_control_panel', 'lock', 'script']);
 // A lock reported as a binary sensor says the same as a lock.
 const PRIVATE_CLASSES = ['lock'];
 

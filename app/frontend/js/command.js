@@ -4,7 +4,7 @@
 // Assistant through the stream, so the screen never shows a switch that did not
 // happen. The backend checks everything again; this only picks the command.
 
-import { outsideLights, readOnlyEntity } from './model.js';
+import { isScript, outsideLights, readOnlyEntity } from './model.js';
 
 const CLIMATE_MODES = { fan: 'fan_only' }; // the screen's name, Home Assistant's name
 const hvac = (mode) => CLIMATE_MODES[mode] || mode;
@@ -42,7 +42,7 @@ export function toCommand(name, arg, val, d) {
     case 'scene':
       return arg === 'all-off' ? { command: 'light.all_off' } : null;
     case 'ha-scene':
-      return d.scenes && d.scenes[arg] && d.scenes[arg].reachable ? one('scene.turn_on', arg) : null;
+      return d.scenes && d.scenes[arg] && d.scenes[arg].reachable && !d.scenes[arg].running ? one(isScript(arg) ? 'script.turn_on' : 'scene.turn_on', arg) : null;
     case 'climate':
       return climate ? one('climate.set_hvac_mode', arg, { hvac_mode: climate.on ? 'off' : hvac(climate.mode) }) : null;
     case 'ac-mode':

@@ -9,7 +9,7 @@ import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../loc
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
 import { musicSettings } from './music.js';
-import { sceneSettings } from './scenes.js';
+import { kindName, sceneSettings } from './scenes.js';
 import { deviceChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
 
@@ -77,10 +77,11 @@ function entityOptions(c, e, ename) {
   // A scene is not something that is offline in a room.
   const quiet = e.kind === 'scene' ? '' : opt('ignoreOffline', t('roomcfg.ignoreOffline'), t('roomcfg.ignoreOfflineHelp'),
     toggle({ on: entityOption(cfg, e.id, 'ignoreOffline'), label: t('roomcfg.ignoreOfflineFor', { name: ename }), action: 'entity-ignore', arg: e.id }));
-  // A switch is controlled only once enabled for commands (step 10); enabling needs a second tap.
+  // A switch is controlled only once enabled for commands (step 10); enabling needs a second tap. A scene or script
+  // does not: starting one asks.
   const enabled = entityOption(cfg, e.id, 'commands');
-  const enabling = !enabled && s.confirm === `cmd:${e.id}`;
-  const kind = { switch: ['roomcfg.commandsHelp', 'roomcfg.commandsConfirm'], scene: ['scenes.help', 'scenes.confirm'] }[e.kind];
+  const enabling = !enabled && e.kind !== 'scene' && s.confirm === `cmd:${e.id}`;
+  const kind = { switch: ['roomcfg.commandsHelp', 'roomcfg.commandsConfirm'], scene: ['scenes.help'] }[e.kind];
   const commands = kind ? opt('commands', t('roomcfg.commands'), t(kind[Number(enabling)]),
     toggle({ on: enabled, label: t('roomcfg.commandsFor', { name: ename }), action: 'entity-commands', arg: e.id, tone: enabling ? 'amber' : 'teal' })) : '';
   // Private by default (step 10): a camera a person makes visible shows on every paired tablet, a babycam say.
@@ -129,7 +130,7 @@ export function roomConfigSheet(c, id) {
       ? `<button type="button" class="btn" ${act('entity-drop', id, e.id)}><span>${t('roomcfg.remove')}</span></button>`
       : toggle({ on: !e.excluded, label: t('roomcfg.show', { name: ename }), action: 'entity-toggle', arg: id, val: e.id });
     return `<li class="tile ed-row ed-wrap${e.excluded ? ' is-dim' : ''}"><span class="ic-box">${icon(KIND_ICONS[e.kind] || 'chip')}</span>
-      <span class="ed-name"><b>${esc(ename)}</b><small>${t(`entity.kind.${e.kind}`)} · <span class="mono">${showId(e.id)}</span></small><small>${source}</small></span>${control}
+      <span class="ed-name"><b>${esc(ename)}</b><small>${e.kind === 'scene' ? kindName(t, e.id) : t(`entity.kind.${e.kind}`)} · <span class="mono">${showId(e.id)}</span></small><small>${source}</small></span>${control}
       ${entityOptions(c, e, ename)}</li>`;
   }).join('');
   const missingRows = found.missingEntities.map((entityId) => `<li class="tile ed-row is-missing"><span class="ic-box">${icon('alert')}</span>

@@ -57,7 +57,8 @@ export function kindOf(id, attrs) {
   const cls = attributes.device_class;
   if (domain === 'light' || domain === 'switch' || domain === 'climate') return domain;
   if (domain === 'media_player') return 'speaker';
-  if (domain === 'camera' || domain === 'scene') return domain;
+  if (domain === 'camera') return domain;
+  if (domain === 'scene' || domain === 'script') return 'scene'; // a script is a button like a scene
   if (domain === 'binary_sensor' && DOOR.includes(cls)) return 'door';
   if (domain === 'binary_sensor' && MOTION.includes(cls)) return 'motion';
   if (domain === 'sensor' && cls === 'temperature') return 'temp';
@@ -76,7 +77,7 @@ export function shortName(full, device) {
   return rest && rest !== full ? rest : null;
 }
 /**
- * The area a speaker or scene is named after, for one that has none in Home Assistant: a speaker group or a
+ * The area a speaker, scene or script is named after, for one that has none in Home Assistant: a speaker group or a
  * scene has no device, and a speaker is often only called "Kitchen". A speaker's name is the area's name as a
  * whole; a scene's name starts with it ("Kitchen - Cooking").
  */
@@ -241,7 +242,7 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       // In its own room the room's name in front says nothing.
       const area = d.ha.areas[e.area];
       const short = area && shortName(e.name, area.nameKey.text);
-      d.scenes[id] = { nameKey, shortKey: short ? lit(short) : null, reachable: ok };
+      d.scenes[id] = { nameKey, shortKey: short ? lit(short) : null, reachable: ok, running: ok && st.s === 'running' };
     } else if (e.kind === 'door') e.door = { nameKey, open: on };
     else if (e.kind === 'motion') {
       e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion

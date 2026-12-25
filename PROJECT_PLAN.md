@@ -191,7 +191,7 @@ An extension of the existing music card, not a separate music application.
 - Controls for the selected target: play and pause, previous and next, volume, stop casting, status, title, artist, artwork. Only controls the selected player supports are shown.
 - While a group plays, each of its speakers has a volume slider of its own under the group's (added 2026-12-25). A speaker that is off or unavailable shows that instead: Home Assistant gives no volume for it.
 - A room's screen has the music of its own speakers (added 2026-12-25): what plays, previous, play or pause and next, and the volume of the speakers in that room only. A speaker that plays along with a group is played and paused through that group.
-- A speaker without an area in Home Assistant belongs to the room whose area has exactly its name; a scene without one to the area its name starts with. An area set in Home Assistant wins.
+- A speaker without an area in Home Assistant belongs to the room whose area has exactly its name; a scene or script without one to the area its name starts with. An area set in Home Assistant wins.
 - Stop casting names its target and affects that speaker or group only. An unavailable speaker or a failed call gives a message, never a broken card.
 - Temporary groups: pick several speakers (one by one or a whole room), start playback on them as one target, see the members, change the group volume, dissolve the group. Offered only for speakers that report the grouping capability. Permanent groups are never changed.
 - Rooms: a speaker belongs to the dashboard room that shows its entity, through the existing area links and entity rules of section 2.8. There is no second room configuration. A room may hold several speakers and a group may span rooms.
@@ -786,13 +786,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.25.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.25.1, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.25.0 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.25.1 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1088,6 +1088,10 @@ Append an entry whenever meaningful work is completed:
   - Music in the room screen, and Home Assistant's scenes as buttons on the home screen and in their room. A person chooses the scenes in the settings (second tap); starting one asks for a second tap, and on a tablet for the household PIN.
   - Volume has a line of its own. A computer shows lights and music beside the floor plan, as a landscape tablet does, with the Tonight card under the plan. Cards on the energy screen fill the gaps under shorter ones.
   - Fixed: a lamp just tapped kept showing its old state in Chrome until something else was tapped (the button had the focus); text over the ring of the daily balance; one long word in the calendar breaks with a hyphen; readable days under the outage chart.
+- Released v0.25.1 (2026-12-25, owner's go):
+  - Home Assistant's scripts can be buttons too, with the same safeguards as scenes: a person chooses each one, starting asks for a second tap, a tablet needs the scenes right and the household PIN. The button says when the script runs and waits for its end. Risk accepted by the owner: a script can do what the dashboard itself has no command for, such as opening a lock.
+  - A tablet learns only of the scripts that have a button.
+  - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs
