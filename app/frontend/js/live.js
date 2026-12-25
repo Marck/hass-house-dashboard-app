@@ -169,6 +169,16 @@ function setPerson(d, id, st) {
 }
 
 /** Update every live entity from the states (all of them, or the ones that changed). */
+/**
+ * The temperature picked on the screen stays there until its command is answered: a slow device
+ * still reports the old one meanwhile. Returns a function that ends it, unless a newer pick has taken over.
+ */
+export function pickTarget(d, id, target) {
+  const pick = { target };
+  d.picked = { ...d.picked, [id]: pick };
+  return () => { if (d.picked[id] === pick) delete d.picked[id]; };
+}
+
 export function applyStates(d, states, now = Date.now() / 1000) {
   Object.keys(states).forEach((id) => {
     if (id.startsWith('person.')) return setPerson(d, id, states[id]);
@@ -186,7 +196,7 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       d.climate[id] = {
         kind: modes.includes('cool') ? 'ac' : 'heating', nameKey, on: ok && st.s !== 'off', unavailable: !ok,
         mode: st && st.s !== 'off' ? modeName(st.s) : (modes.find((m) => m !== 'off') || 'heat'),
-        current: num(a.current_temperature), target: num(a.temperature), min: num(a.min_temp) ?? 7, max: num(a.max_temp) ?? 35,
+        current: num(a.current_temperature), target: ok && d.picked && d.picked[id] ? d.picked[id].target : num(a.temperature), min: num(a.min_temp) ?? 7, max: num(a.max_temp) ?? 35,
         step: num(a.target_temp_step) || 0.5, settable: num(a.temperature) !== undefined, fan: a.fan_mode, presets: {},
         modes: modes.filter((m) => m !== 'off'), fans: Array.isArray(a.fan_modes) ? a.fan_modes : [], // only what this device can do
         // What the device does right now, and a low/high range for devices that keep one (heat_cool).

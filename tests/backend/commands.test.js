@@ -64,7 +64,7 @@ function world(opts = {}) {
       const e = REGISTRY.entities.find((x) => x.id === id);
       return e ? { hidden: e.hidden, category: e.category, disabled: false } : null;
     },
-    rawState: (id) => STATES[id] || null,
+    rawState: (id) => w.states[id] || STATES[id] || null,
     onContext: (fn) => { contexts.add(fn); return () => contexts.delete(fn); },
   };
   // The fake call_service: records the call; `w.answer` can change what Home Assistant does.
@@ -74,11 +74,11 @@ function world(opts = {}) {
   };
   const cmd = createCommands({
     ha, call, household: () => HOUSEHOLD, store: jsonFile(join(dir, 'commands.json')), enabled, now: () => clock, watering: opts.watering === true,
-    settleMs: opts.settleMs || 0, answerMs: opts.answerMs || 10_000,
+    settleMs: opts.settleMs || 0, slowMs: opts.slowMs || 300, answerMs: opts.answerMs || 10_000,
     log: { info: (l) => lines.push(l), warn: (l) => lines.push(l), error: (l) => lines.push(l) },
   });
   const w = {
-    cmd, calls, dir, lines, marked: 0, answer: null,
+    cmd, calls, dir, lines, marked: 0, answer: null, states: {},
     // Home Assistant tells a state change with this context.
     change: (context) => contexts.forEach((fn) => fn(context)),
     // Called right before the request a case is about: the calls before it were the steps' own.
@@ -496,6 +496,68 @@ test('outcomes: done with a matching state change, unknown without one, failed o
     w.answer = () => new Promise(() => {});
     assert.equal((await w.cmd.run(w.person, light())).body.outcome, 'unknown', 'no answer within the time: nothing retried');
     assert.equal(w.calls.length, 5);
+  } finally { w.done(); }
+});
+
+const heatTo = (temperature) => ({ command: 'climate.set_temperature', entity: 'climate.heat', params: { temperature } });
+const heatAt = (temperature, s = 'heat') => ({ s, a: { ...STATES['climate.heat'].a, temperature }, lc: 2 });
+
+test('a slow thermostat: done when it is as asked, although the change no longer carries the context', async () => {
+  const w = world({ settleMs: 30, slowMs: 2000 });
+  try {
+    w.states['climate.heat'] = heatAt(20);
+    w.answer = (n) => { setTimeout(() => { w.states['climate.heat'] = heatAt(19.5); w.change('another'); }, 120); return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, heatTo(19.5))).body.outcome, 'done', 'after more than settleMs');
+    w.tick(1100);
+    w.answer = (n) => { setTimeout(() => { w.states['climate.heat'] = heatAt(19.5, 'off'); }, 120); return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, { command: 'climate.set_hvac_mode', entity: 'climate.heat', params: { hvac_mode: 'off' } })).body.outcome, 'done');
+    w.tick(1100);
+    let early = true;
+    w.answer = (n) => {
+      setTimeout(() => w.change(`ctx${n}`), 20); // it reports something else first, still at the old target
+      setTimeout(() => { early = false; w.states['climate.heat'] = heatAt(21); }, 150);
+      return { context: `ctx${n}` };
+    };
+    assert.equal((await w.cmd.run(w.person, heatTo(21))).body.outcome, 'done');
+    assert.equal(early, false, 'not done before the target is there');
+  } finally { w.done(); }
+});
+
+test('a thermostat that never gets there is unknown, one that made something else of it is done', async () => {
+  const w = world({ settleMs: 30, slowMs: 250 });
+  try {
+    w.states['climate.heat'] = heatAt(20);
+    w.answer = (n) => ({ context: `ctx${n}` });
+    assert.equal((await w.cmd.run(w.person, heatTo(19.5))).body.outcome, 'unknown');
+    w.tick(1100);
+    w.answer = (n) => { w.states['climate.heat'] = heatAt(22); w.change(`ctx${n}`); return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, heatTo(21.5))).body.outcome, 'done', 'rounded by the device itself');
+  } finally { w.done(); }
+});
+
+test('waiting for slow devices holds up nothing: a newer command to the same one, or lamps', async () => {
+  const w = world({ settleMs: 30, slowMs: 5000 });
+  try {
+    w.states['climate.heat'] = heatAt(20);
+    w.answer = (n) => ({ context: `ctx${n}` });
+    const answered = () => new Promise((r) => setTimeout(r, 20)); // Home Assistant took the call
+    const first = w.cmd.run(w.person, heatTo(21));
+    await answered();
+    assert.equal((await w.cmd.run(w.person, heatTo(21.5))).status, 429, 'still one command a second to an entity');
+    w.tick(1100);
+    const second = w.cmd.run(w.person, heatTo(21.5));
+    assert.equal((await first).body.outcome, 'accepted', 'replaced, so neither done nor unknown');
+    await answered();
+    w.tick(1100);
+    const third = w.cmd.run(w.person, heatTo(22));
+    await answered();
+    w.tick(1100);
+    const fourth = w.cmd.run(w.person, heatTo(22.5));
+    await answered();
+    const lamps = await Promise.all(['light.lamp', 'light.onoff'].map((id) => w.cmd.run(w.person, light(id))));
+    assert.deepEqual(lamps.map((r) => r.status), [200, 200], 'no slot is taken by the thermostat');
+    w.states['climate.heat'] = heatAt(22.5);
+    assert.deepEqual([(await second).body.outcome, (await third).body.outcome, (await fourth).body.outcome], ['accepted', 'accepted', 'done']);
   } finally { w.done(); }
 });
 

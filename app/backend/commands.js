@@ -54,6 +54,8 @@ export const EXEMPT_DOMAINS = Object.freeze(['camera', 'alarm_control_panel', 'l
 export const LIMITS = Object.freeze({ tablet: 20, person: 60, total: 120, inFlight: 3, perEntityMs: 1000 });
 const ANSWER_MS = 10_000; // no answer from Home Assistant: unknown
 const SETTLE_MS = 5_000; // a state change with the call's context within this: done
+const SLOW_MS = 15_000; // the same for heating and air conditioning, by the state itself
+const LOOK_MS = 200;
 
 // Media player features (Home Assistant's MediaPlayerEntityFeature).
 const FEATURE = { PAUSE: 1, VOLUME_SET: 4, PREVIOUS: 16, NEXT: 32, STOP: 4096, PLAY: 16384 };
@@ -69,10 +71,12 @@ const bound = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const EVERYDAY = 'everyday';
 const ELEVATED = 'elevated';
 // params: each allowed key with its type, bounds or list; needs: a capability the entity must have now;
+// reached: whether the entity is as asked, for devices that can be slow to say so.
 // many: one request may name several entities, each checked as if it came alone.
 // enable: the household must have enabled the entity for commands; group: no entity, every one of a domain.
 const media = (bit) => ({ category: 'music', class: EVERYDAY, needs: supports(bit), params: {} });
-const mode = (key, list, more = {}) => ({ ...more, category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } } });
+const mode = (key, list, more = {}) => ({ ...more, category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } },
+  reached: (params, st) => (key === 'hvac_mode' ? st.s : st.a && st.a[key]) === params[key] });
 export const COMMANDS = Object.freeze({
   'light.turn_on': { category: 'lights', class: EVERYDAY, many: true, params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
   'light.turn_off': { category: 'lights', class: EVERYDAY, many: true, params: {} },
@@ -85,6 +89,7 @@ export const COMMANDS = Object.freeze({
   'media_player.volume_set': { ...media(FEATURE.VOLUME_SET), params: { volume_level: { type: 'number', min: 0, max: 1, required: true } } },
   'climate.set_temperature': {
     category: 'climate', class: EVERYDAY,
+    reached: (params, st) => Boolean(st.a) && Math.abs(st.a.temperature - params.temperature) < 0.01,
     params: { temperature: { type: 'number', required: true, range: (st) => [bound(st.a && st.a.min_temp), bound(st.a && st.a.max_temp)] } },
   },
   'climate.set_hvac_mode': mode('hvac_mode', 'hvac_modes', { many: true }),
@@ -166,7 +171,7 @@ const opaqueSub = (sub) => createHash('sha256').update(String(sub)).digest('hex'
 
 export function createCommands({
   ha = null, household = () => ({}), call = null, store = null, enabled, only = null, devices = null, watering = false,
-  settleMs = SETTLE_MS, answerMs = ANSWER_MS, now = Date.now, log = console,
+  settleMs = SETTLE_MS, slowMs = SLOW_MS, answerMs = ANSWER_MS, now = Date.now, log = console,
 } = {}) {
   const on = enabled === true;
   const saved = (store && store.read()) || {};
@@ -183,13 +188,14 @@ export function createCommands({
   const entityAt = new Map(); // entity -> time of its last command
   const pendingEntities = new Set();
   const waiters = new Map(); // context id -> resolve, for "done"
+  const settling = new Map(); // entity -> ends the wait for its last command
   const seen = new Map(); // context id -> time, state changes that came before the call's answer
   if (ha && typeof ha.onContext === 'function') {
     ha.onContext((context) => {
       const resolve = waiters.get(context);
       if (resolve) {
         waiters.delete(context);
-        resolve(true);
+        resolve();
         return;
       }
       seen.set(context, now());
@@ -348,7 +354,7 @@ export function createCommands({
     return null;
   }
 
-  /** One call_service: accepted, done (a state change with its context), failed or unknown. */
+  /** One call_service: accepted with its context, failed, or unknown without an answer. */
   async function send(domain, service, serviceData, entityId) {
     let timer;
     const late = new Promise((done) => { timer = setTimeout(() => done({ outcome: 'unknown' }), answerMs); });
@@ -358,16 +364,39 @@ export function createCommands({
     );
     const first = await Promise.race([sent, late]);
     clearTimeout(timer);
-    if (first.outcome !== 'accepted' || !settleMs) return first.outcome;
-    if (!first.context) return 'unknown';
-    if (seen.delete(first.context)) return 'done';
-    const changed = await new Promise((done) => {
-      const wait = setTimeout(() => { waiters.delete(first.context); done(false); }, settleMs);
+    return first;
+  }
+
+  /**
+   * What became of an accepted call: done with a state change that carries its context, unknown without one in time.
+   * A thermostat can take longer than the 5 seconds Home Assistant keeps that context (CONTEXT_RECENT_TIME_SECONDS),
+   * so a command with `reached` is done when the entity is as asked. A newer command to the entity ends the wait.
+   */
+  function settle({ outcome, context }, entity, spec, params) {
+    if (outcome !== 'accepted' || !settleMs) return outcome;
+    const asAsked = () => { const st = ha.rawState(entity); return Boolean(st && spec.reached(params, st)); };
+    let changed = seen.delete(context);
+    if (spec.reached ? asAsked() : changed) return 'done';
+    if (!context && !spec.reached) return 'unknown';
+    return new Promise((done) => {
+      let look;
+      const end = (result) => {
+        clearTimeout(wait);
+        clearInterval(look);
+        waiters.delete(context);
+        if (settling.get(entity) === end) settling.delete(entity);
+        done(result);
+      };
+      // A lamp that was on already, for one, is not reported as done.
+      const wait = setTimeout(() => end(changed ? 'done' : 'unknown'), spec.reached ? slowMs : settleMs);
       if (wait.unref) wait.unref();
-      waiters.set(first.context, (v) => { clearTimeout(wait); done(v); });
+      if (spec.reached) {
+        look = setInterval(() => { if (asAsked()) end('done'); }, LOOK_MS);
+        if (look.unref) look.unref();
+      }
+      if (context) waiters.set(context, () => { changed = true; if (!spec.reached || asAsked()) end('done'); });
+      settling.set(entity, end);
     });
-    // A call with no matching state change (a lamp that was on already) is not reported as done.
-    return changed ? 'done' : 'unknown';
   }
 
   /** The entity as it is now. An answer when it may not be commanded. */
@@ -467,19 +496,22 @@ export function createCommands({
     const limited = limit(caller, spec.group ? [] : targets);
     if (limited) return limited;
     inFlight += 1;
-    targets.forEach((e) => pendingEntities.add(e));
+    targets.forEach((e) => { pendingEntities.add(e); if (settling.has(e)) settling.get(e)('accepted'); });
+    let calls;
     try {
       // All at once: one after the other, each waiting for its state, ten lamps took 15 seconds.
-      const outcomes = await Promise.all(targets.map((entity) => send(domain, spec.group ? 'turn_off' : service, spec.group ? {} : params, entity)));
-      let outcome = 'done';
-      if (outcomes.includes('failed') || left) outcome = 'failed';
-      else if (outcomes.includes('unknown')) outcome = 'unknown';
-      else if (outcomes.includes('accepted')) outcome = 'accepted';
-      return { status: 200, body: { outcome, ...(spec.group || several ? { count: targets.length } : {}) } };
+      calls = await Promise.all(targets.map((entity) => send(domain, spec.group ? 'turn_off' : service, spec.group ? {} : params, entity)));
     } finally {
+      // Home Assistant has them now: waiting for a slow device holds up nothing else, nor a newer command to it.
       inFlight -= 1;
       targets.forEach((e) => pendingEntities.delete(e));
     }
+    const outcomes = await Promise.all(calls.map((sent, i) => settle(sent, targets[i], spec, params)));
+    let outcome = 'done';
+    if (outcomes.includes('failed') || left) outcome = 'failed';
+    else if (outcomes.includes('unknown')) outcome = 'unknown';
+    else if (outcomes.includes('accepted')) outcome = 'accepted';
+    return { status: 200, body: { outcome, ...(spec.group || several ? { count: targets.length } : {}) } };
   }
 
   return {

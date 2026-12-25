@@ -427,14 +427,14 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 - [x] Backend adapter contract and normalized UI data model (`app/frontend/js/live.js`, `energy-live.js`, `network-live.js`).
 - [x] WebSocket subscriptions and events for live updates (`READ`, `REGISTRY_EVENTS` in `app/backend/ha.js`). There is no REST path: the backend reads everything over the WebSocket.
 - [x] Entity domains the dashboard shows (`kindOf` in `live.js`).
-- [ ] Allowlist of services and command payloads: step 10, with its own approval.
+- [x] Allowlist of services and command payloads: step 10, approved 2026-12-17, on since 2026-12-24.
 - [x] Unavailable, unknown, stale, offline and odd states (step 7 robustness tests in `tests/unit/live.test.js`, `tests/backend/network.test.js`).
 - [x] No Home Assistant credential reaches the browser (tests in `tests/backend/ha.test.js`).
 
 ### 6.2 Backend reads and commands
 
 - [x] Initial snapshot through the backend (`/api/ha/registry`, `/api/ha/states`, `/api/ha/energy`, `/api/ha/network`).
-- [ ] Allowlisted service calls, request validation, refusing unsupported entity and service combinations and read-only entities, safe results: step 10.
+- [x] Allowlisted service calls, request validation, refusing unsupported entity and service combinations and read-only entities, safe results: step 10 (`tests/backend/commands.test.js`).
 - [x] Home Assistant timeouts and restarts: command timeout, reconnect with backoff, every state again after a reconnect (`tests/backend/ha.test.js`).
 - [x] Logs carry neither the token nor the Home Assistant address (tested); states and pictures are never logged.
 
@@ -456,7 +456,7 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 - [x] Secret-free sample configuration, local run, build and test commands (`README.md`, `docs/deployment.md`).
 - [x] Initial loading, live updates and reconnection, against the fake Home Assistant.
 - [x] Browser traffic goes to the dashboard backend only (`connect-src 'self'` in the page's policy).
-- [ ] Each control and its failure path: step 10.
+- [x] Each control and its failure path: step 10. Every control tapped against a fake Home Assistant; on real devices lamps, heating and air conditioning (2026-12-24 and 25). Speakers are in 7.6.
 - [ ] English, Dutch and every theme with live data on the preview, and the tablet and phone: `docs/device-testing.md`.
 - [ ] Load time, memory, latency and long-session stability on the devices: `docs/device-testing.md`.
 
@@ -484,7 +484,7 @@ Step 9 has its own approval, separate from the Phase 2 approval: given 2026-11-2
 - Design: `docs/phase-2-architecture.md`, step 9.
 - [x] Permanent groups (Cast groups) shown as groups. Temporary grouping left out: checked 2026-11-29, no player here reports `join` or `unjoin`, and Home Assistant's cast integration supports neither. Google Cast limits stated plainly in the screen and the docs.
 - [x] Correct room assignment (through the area links) and unavailable speakers shown as such, without controls.
-- [ ] Independent stop and playback per player, chosen by capability: the controls are there and read-only; sending them is step 10.
+- [ ] Independent stop and playback per player, chosen by capability: built and sent since step 10; not yet tried on real speakers (7.6).
 - [x] Test single speakers and groups, missing metadata and speakers that disconnect.
 
 ### 6.9 Sign-in, pairing and setup
@@ -495,7 +495,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 - [x] Device pairing: short-lived code, approval by a signed-in person, long-lived revocable device session, paired devices in the settings; a removed device is refused on its next request.
 - [x] Setup once per installation in the backend.
 - [x] Per-device setup steps (2026-12-03): a device that finds the household already set up gets two steps of its own, language and theme, then the child lock (a paired tablet skips that one since v0.23.0, its lock is always on); they stay on the device and the household configuration is not saved again.
-- [ ] Threat review before use outside the local network: section 7.4.
+- [x] Threat review before use outside the local network: section 7.4, approved by the owner 2026-12-21.
 - [x] Signed-out, sign-in-failed, not-found and error pages in the site's style with EN/NL (2.14).
 - [x] Sheets close with a pull down on the handle (2.15). Still to check on the devices (`docs/device-testing.md`).
 
@@ -510,7 +510,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 
 ### Phase 2 acceptance criteria
 
-- [ ] Approved controls operate intended HA entities through REST/service calls.
+- [ ] Approved controls operate intended HA entities through REST/service calls. Lamps, heating and air conditioning: yes, on real devices (2026-12-24 and 25). Open: speakers.
 - [x] Live state changes arrive through WebSocket without page reload. Tested; running in the preview.
 - [x] No HA credentials are exposed to browser code, storage or network responses. Tests, the allowlist filter and the image scans.
 - [x] Required integration categories work or have documented limitations. Steps 4 to 9, limits in `docs/phase-2-architecture.md`.
@@ -629,16 +629,16 @@ Result
 - [x] Verify access from outside LAN/VPN is blocked. As above.
 - [x] Verify browser cannot reach HA API directly. Every page sets `connect-src 'self'` (checked live, 2026-12-21).
 - [x] Verify HA API traffic stays inside the cluster and only between the two namespaces, using NetworkPolicy and observed traffic. Enforcement proven 2026-12-03 (7.4), policies unchanged since; observed 2026-12-21: the backend's only outbound connection is Home Assistant's API, its only inbound one the ingress controller.
-- [ ] Verify WebSocket updates and REST commands in-cluster. Live updates: working, and reconnect after both restarts below (2026-12-21). Commands: off in production; verified when they are turned on.
+- [x] Verify WebSocket updates and REST commands in-cluster. Live updates: working, and reconnect after both restarts below (2026-12-21). Commands: on since 2026-12-24, verified on real lamps, heating and air conditioning; during a Home Assistant restart they are refused and nothing is sent (2026-12-25).
 - [x] Verify secrets absent from Git, image layers, logs, browser assets and CI artifacts. Scans of the git history, every published image and the CI logs, 2026-12-20 (7.4).
 - [x] Test pod restart, HA restart, node rescheduling and reconnect behavior. 2026-12-21: a pod restart gives about 15 seconds of unavailability, then it is back with its data; after a Home Assistant restart the backend reconnected by itself within a minute, its health check up throughout; with the data on network storage the pod restarted on another worker, with its data.
 - [x] Document rollback and test it where practical. In the chart's README: revert the release's image pin. Dry run: consecutive releases differ only in the image digest and share one data format. Not run for real (owner's choice: it would bring a fixed finding back for a few minutes).
 - [x] Security review (7.4) done and approved by the owner. 2026-12-21.
-- [x] Obtain explicit approval before production rollout. The owner's go, 2026-12-21; commands stay off.
+- [x] Obtain explicit approval before production rollout. The owner's go, 2026-12-21; commands followed on 2026-12-24.
 
 ### 7.6 Feature verification in the cluster
 
-- [ ] Room-to-area discovery and live updates work through the in-cluster backend.
+- [x] Room-to-area discovery and live updates work through the in-cluster backend. In production, 2026-12-24 and 25: the rooms and their devices from Home Assistant's areas, and each switched lamp on the screen within a second.
 - [ ] EV charging and the network views are tested against the deployment on the tablet and phone.
 - [ ] Music: several speakers and groups on the tablet and phone, including speakers that disconnect, become unavailable or stop, and proof that stopping or grouping one target leaves the others playing.
 
@@ -783,13 +783,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.23.1, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.23.2, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.23.1 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.23.2 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1075,6 +1075,10 @@ Append an entry whenever meaningful work is completed:
   - A tap for several devices is one command and they switch together. In v0.23.0 each waited for the one before it, about 15 seconds for ten lamps, and each counted as a tap, so a tablet could reach its limit of 20 a minute with half the lamps switched. "All lights off" switches them together as well.
   - A sensor inside a freezer or fridge (by its name and a reading below 10°) is no longer shown as its room's temperature.
   - Long session, on a computer against a fake Home Assistant: 18 minutes with 12 changes a second, moving between screens; memory stayed at 4.4 MB and no page errors. The devices themselves are still to be tested.
+- Released v0.23.2 (2026-12-25, owner's go), after a first test of heating and air conditioning on the real devices:
+  - A thermostat that took about 8 seconds was answered with "The device did not report a change", although it had changed. Heating and air conditioning now have 15 seconds, and their own state decides.
+  - The temperature picked on the screen stays there meanwhile. It jumped back to the old one as soon as the device reported anything else.
+  - A second change to the same device is accepted while the first is still on its way, and slow devices no longer take up the places for other commands.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs

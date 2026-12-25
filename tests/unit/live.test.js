@@ -7,7 +7,7 @@ import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { context } from '../../app/frontend/js/views/app.js';
-import { ageMotion, buildLive, applyStates, removeStates, kindOf, sunFrom, sunTimes, isOutside, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
+import { ageMotion, buildLive, applyStates, pickTarget, removeStates, kindOf, sunFrom, sunTimes, isOutside, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
 import { LAYOUTS, render, viewAll } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
@@ -131,6 +131,20 @@ test('the evening card and the watering card never show made-up data in a real h
   d.rooms.living.outdoor = true;
   assert.ok(home().includes('Sun sets') && home().includes('data-arg="evening"'));
   assert.ok(!/NaN|undefined/.test(home()));
+});
+
+test('the picked temperature stays while a slow device still reports the old one, and the newest pick wins', () => {
+  const d = createFixture();
+  buildLive(d, REGISTRY, JSON.parse(JSON.stringify(STATES)));
+  const tells = (temperature, s = 'heat') => { applyStates(d, { 'climate.heat': { s, a: { hvac_modes: ['off', 'heat'], temperature, min_temp: 7, max_temp: 30 }, lc: NOW } }); return d.climate['climate.heat'].target; };
+  const first = pickTarget(d, 'climate.heat', 19.5);
+  assert.equal(tells(21), 19.5);
+  const second = pickTarget(d, 'climate.heat', 18);
+  first();
+  assert.equal(tells(21), 18, 'the answer to the first does not end the second');
+  second();
+  assert.equal(tells(21), 21, 'then what the device says');
+  second();
 });
 
 test('a freezer or fridge is not the temperature of the room it stands in', () => {
