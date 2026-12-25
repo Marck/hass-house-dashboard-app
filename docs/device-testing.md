@@ -1,6 +1,6 @@
 # Testing on a real tablet or phone
 
-The targets are a tablet (Safari 15, the oldest browser supported) and a phone. An emulated viewport on a desktop is not a substitute: it uses a different browser engine and has no touch.
+The targets are a tablet (Safari 15, the oldest browser supported) and a phone. An emulated viewport on a desktop is not a substitute: it uses a different browser engine and has no touch. Safari 15's engine itself passed on Linux (`docs/testing.md`, 2026-12-25); what is left for the tablet is touch, speed, the installed app and the cookies.
 
 ## Get the dashboard on the device
 
