@@ -338,6 +338,10 @@ h2 { font-size: 19px; font-weight: 600; }
 .music-tabs .seg-item span { overflow: hidden; text-overflow: ellipsis; }
 .music .player { gap: 8px; }
 .music .range { min-width: 36px; }
+/* A group's speakers, each with a volume of its own. */
+.member-vols { margin: -8px 0 12px; padding: 0; list-style: none; }
+.member-vols li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.member-name { flex: 0 0 36%; overflow: hidden; font-size: 14px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
 .btn-two { width: 100%; justify-content: flex-start; padding-top: 6px; padding-bottom: 6px; border-radius: 18px; }
 .btn-two + .btn { margin-top: 10px; }
 .btn-two > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; text-align: left; }

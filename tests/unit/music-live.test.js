@@ -9,6 +9,7 @@ import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { context } from '../../app/frontend/js/views/app.js';
 import { buildLive } from '../../app/frontend/js/live.js';
 import { target, can, canGroup, sessions } from '../../app/frontend/js/music.js';
+import { toCommand } from '../../app/frontend/js/command.js';
 import { LAYOUTS, viewAll } from './helpers.js';
 
 const EVIL = '<img src=x onerror=1>';
@@ -78,6 +79,19 @@ test('a member playing what its group plays is shown once, under the group', () 
   assert.deepEqual(sessions(d, cfg), ['media_player.all']);
   const alone = live(states).d;
   assert.deepEqual(sessions(alone, live(states).cfg).sort(), ['media_player.all', 'media_player.one'].sort(), 'without configured members nothing is inferred');
+});
+
+test('each speaker of a playing group has its own volume, and moving it is a command for that speaker only', () => {
+  const play = (id, volume) => ({ ...STATES[id], s: 'playing', a: { ...STATES[id].a, media_title: 'Song', media_artist: 'Artist', volume_level: volume } });
+  const states = { ...STATES, 'media_player.all': play('media_player.all', 0.29), 'media_player.one': play('media_player.one', 0.28), 'media_player.two': play('media_player.two', 0.3) };
+  const { d, cfg } = live(states, (c) => { c.music.members['media_player.all'] = ['media_player.one', 'media_player.two']; });
+  for (const layout of LAYOUTS) {
+    const html = viewAll(context({ ...S0, lang: 'en', layout }, d, createI18n('en'), cfg));
+    const shown = Object.fromEntries([...html.matchAll(/value="(\d+)" aria-label="[^"]*" data-input="volume" data-arg="([^"]+)"/g)].map((m) => [m[2], Number(m[1])]));
+    assert.deepEqual(shown, { 'media_player.all': 29, 'media_player.one': 28, 'media_player.two': 30 }, layout);
+    assert.ok(!html.includes('<img'), 'a name with markup is escaped');
+  }
+  assert.deepEqual(toCommand('volume', 'media_player.two', '35', d), { command: 'media_player.volume_set', entity: 'media_player.two', params: { volume_level: 0.35 } });
 });
 
 test('music in every layout and language: escaped, translated, no missing values, honest about Cast grouping', () => {

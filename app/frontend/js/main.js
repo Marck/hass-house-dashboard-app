@@ -1239,8 +1239,9 @@ root.addEventListener('input', (event) => {
     return;
   }
   if (kind === 'volume') {
-    musicCommands.setVolume(d, cfg, el.getAttribute('data-arg'), el.value);
-    const out = root.querySelector('[data-bind="volume"]');
+    const id = el.getAttribute('data-arg');
+    musicCommands.setVolume(d, cfg, id, el.value);
+    const out = root.querySelector(`[data-bind="volume:${id}"]`);
     if (out) out.textContent = i18n.num(Math.round(Number(el.value)));
   }
   if (kind === 'climate-target') {
@@ -1266,7 +1267,7 @@ root.addEventListener('change', (event) => {
     cmdConfirm = null;
     sendCommand(kind, el.getAttribute('data-arg') || '', el.value, null);
   }
-  if (kind === 'climate-target') render();
+  if (kind === 'climate-target' || kind === 'volume') render(); // a group's volume can move the speakers in it
   if (kind === 'config-import') importConfig(el.files && el.files[0]);
   if (PAIR_FIELDS[kind]) return;
   if (!inputs[kind]) return;

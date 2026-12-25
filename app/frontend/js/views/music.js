@@ -2,7 +2,7 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { MUSIC_SHOW } from '../config.js';
-import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup } from '../music.js';
+import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, volumeMembers } from '../music.js';
 import { act, toggle, seg, picks, select, eyebrow, cardHead, sheet, textInput, roomNameRaw, showId } from './parts.js';
 
 const KIND_ICON = { speaker: 'speaker', group: 'speakers', temp: 'speakers' };
@@ -45,8 +45,25 @@ function metaLine(c, tg) {
   return `<small class="track-meta">${icon(KIND_ICON[tg.kind])}<span>${parts.join(' · ')}</span></small>`;
 }
 
+/** A volume slider with its number. label is escaped already. */
+function volumeSlider(c, id, volume, label) {
+  return `<input type="range" class="range" min="0" max="100" step="1" value="${volume}" aria-label="${label}" data-input="volume" data-arg="${esc(id)}" data-fid="volume:${esc(id)}">
+      <output class="vol" data-bind="volume:${esc(id)}">${c.f.num(volume)}</output>`;
+}
+
+/** One line per speaker of a group that plays: its name and its own volume, or why it has none. */
+function memberVolumes(c, tg) {
+  const { d, t } = c;
+  const rows = volumeMembers(d, tg).map((m) => {
+    const p = d.speakers[m];
+    const side = hasVolume(p) ? volumeSlider(c, m, p.volume, t('music.volumeOf', { name: playerNameRaw(c, m) })) : `<small>${t(`music.state.${p.state}`)}</small>`;
+    return `<li><span class="member-name">${playerName(c, m)}</span>${side}</li>`;
+  });
+  return rows.length ? `<ul class="member-vols" aria-label="${t('music.memberVolumes')}">${rows.join('')}</ul>` : '';
+}
+
 function controls(c, tg) {
-  const { t, f } = c;
+  const { t } = c;
   const p = tg.player;
   const { id } = tg;
   const name = playerNameRaw(c, id);
@@ -55,8 +72,7 @@ function controls(c, tg) {
     ? `<button type="button" class="icon-btn${cls}" aria-label="${label}"${arg === 'toggle' ? ` aria-pressed="${p.state === 'playing'}"` : ''} ${act('music', arg, id)}>${icon(ic)}</button>` : '');
   const playing = p.state === 'playing';
   const volume = can(p, 'volume') ? `${icon('volume')}
-      <input type="range" class="range" min="0" max="100" step="1" value="${p.volume}" aria-label="${t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume')}" data-input="volume" data-arg="${esc(id)}" data-fid="volume:${esc(id)}">
-      <output class="vol" data-bind="volume">${f.num(p.volume)}</output>` : '';
+      ${volumeSlider(c, id, p.volume, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
   const extras = `${can(p, 'playlist') && p.playlistKey ? `<button type="button" class="btn" ${act('music', 'playlist', id)}>${icon('play')}<span>${t(p.playlistKey)}</span></button>` : ''}
@@ -67,7 +83,7 @@ function controls(c, tg) {
   return `<div class="player">
       ${btn('prev', 'prev', 'prev', t('music.prev'))}${btn('play', 'toggle', playing ? 'pause' : 'play', t(playing ? 'music.pause' : 'music.play'), ' is-primary')}${btn('next', 'next', 'next', t('music.next'))}
       ${volume}
-    </div>${stop}${extras}`;
+    </div>${memberVolumes(c, tg)}${stop}${extras}`;
 }
 
 /** Everything that is playing, with room and track. Takes the place of the tabs; an item opens its controls. */
@@ -111,7 +127,8 @@ export function musicCard(c) {
   let body = '';
   if (tg) {
     const m = media(c, tg.player);
-    const members = tg.members.length ? `<p class="members">${t('music.members', { names: membersRaw(c, tg) })}</p>` : '';
+    // The lines with a volume name the speakers already.
+    const members = tg.members.length && !volumeMembers(d, tg).length ? `<p class="members">${t('music.members', { names: membersRaw(c, tg) })}</p>` : '';
     body = `<div class="track">${cover(c, tg)}<div><b>${m.title}</b>${m.artist ? `<small>${m.artist}</small>` : ''}${metaLine(c, tg)}</div></div>
     ${members}${controls(c, tg)}`;
   }

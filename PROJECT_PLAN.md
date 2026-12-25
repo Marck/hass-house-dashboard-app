@@ -189,6 +189,7 @@ An extension of the existing music card, not a separate music application.
 - A compact overview lists every active speaker and group: name, room, status, title, artist and small artwork where available. An item opens its controls. It takes the place of the tabs when switched on in the settings; tabs are the default. Decision 2026-11-16, after the owner saw both on one card: they named the same targets twice.
 - Speakers and groups are told apart by icon and text. A member of an active group is not shown as a session of its own while it plays what the group plays.
 - Controls for the selected target: play and pause, previous and next, volume, stop casting, status, title, artist, artwork. Only controls the selected player supports are shown.
+- While a group plays, each of its speakers has a volume slider of its own under the group's (added 2026-12-25). A speaker that is off or unavailable shows that instead: Home Assistant gives no volume for it.
 - Stop casting names its target and affects that speaker or group only. An unavailable speaker or a failed call gives a message, never a broken card.
 - Temporary groups: pick several speakers (one by one or a whole room), start playback on them as one target, see the members, change the group volume, dissolve the group. Offered only for speakers that report the grouping capability. Permanent groups are never changed.
 - Rooms: a speaker belongs to the dashboard room that shows its entity, through the existing area links and entity rules of section 2.8. There is no second room configuration. A room may hold several speakers and a group may span rooms.
@@ -456,7 +457,7 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 - [x] Secret-free sample configuration, local run, build and test commands (`README.md`, `docs/deployment.md`).
 - [x] Initial loading, live updates and reconnection, against the fake Home Assistant.
 - [x] Browser traffic goes to the dashboard backend only (`connect-src 'self'` in the page's policy).
-- [x] Each control and its failure path: step 10. Every control tapped against a fake Home Assistant; on real devices lamps, heating and air conditioning (2026-12-24 and 25). Speakers are in 7.6.
+- [x] Each control and its failure path: step 10. Every control tapped against a fake Home Assistant; on real devices lamps, heating, air conditioning and a speaker group (2026-12-24 and 25).
 - [ ] English, Dutch and every theme with live data on the preview, and the tablet and phone: `docs/device-testing.md`.
 - [ ] Load time, memory, latency and long-session stability on the devices: `docs/device-testing.md`.
 
@@ -484,7 +485,7 @@ Step 9 has its own approval, separate from the Phase 2 approval: given 2026-11-2
 - Design: `docs/phase-2-architecture.md`, step 9.
 - [x] Permanent groups (Cast groups) shown as groups. Temporary grouping left out: checked 2026-11-29, no player here reports `join` or `unjoin`, and Home Assistant's cast integration supports neither. Google Cast limits stated plainly in the screen and the docs.
 - [x] Correct room assignment (through the area links) and unavailable speakers shown as such, without controls.
-- [ ] Independent stop and playback per player, chosen by capability: built and sent since step 10; not yet tried on real speakers (7.6).
+- [ ] Independent stop and playback per player, chosen by capability: built and sent since step 10. On a real Cast group: pause, play, volume, next and previous (2026-12-25). Open: stop, and two players at once (7.6).
 - [x] Test single speakers and groups, missing metadata and speakers that disconnect.
 
 ### 6.9 Sign-in, pairing and setup
@@ -510,7 +511,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 
 ### Phase 2 acceptance criteria
 
-- [ ] Approved controls operate intended HA entities through REST/service calls. Lamps, heating and air conditioning: yes, on real devices (2026-12-24 and 25). Open: speakers.
+- [ ] Approved controls operate intended HA entities through REST/service calls. Lamps, heating, air conditioning and a speaker group: yes, on real devices (2026-12-24 and 25). Open: stop casting.
 - [x] Live state changes arrive through WebSocket without page reload. Tested; running in the preview.
 - [x] No HA credentials are exposed to browser code, storage or network responses. Tests, the allowlist filter and the image scans.
 - [x] Required integration categories work or have documented limitations. Steps 4 to 9, limits in `docs/phase-2-architecture.md`.
@@ -783,13 +784,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.23.2, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.24.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.23.2 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.24.0 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1079,6 +1080,7 @@ Append an entry whenever meaningful work is completed:
   - A thermostat that took about 8 seconds was answered with "The device did not report a change", although it had changed. Heating and air conditioning now have 15 seconds, and their own state decides.
   - The temperature picked on the screen stays there meanwhile. It jumped back to the old one as soon as the device reported anything else.
   - A second change to the same device is accepted while the first is still on its way, and slow devices no longer take up the places for other commands.
+- Released v0.24.0 (2026-12-25, owner's go), after a first test of a real speaker group: each speaker of a group that plays has its own volume slider. Before, only the group's volume could be changed.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs

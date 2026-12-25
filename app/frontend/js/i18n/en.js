@@ -775,6 +775,8 @@ export default {
   'music.state.unavailable': 'Unavailable',
   'music.unavailable': '{name} is unavailable.',
   'music.groupVolume': 'Group volume',
+  'music.volumeOf': 'Volume of {name}',
+  'music.memberVolumes': 'Volume per speaker',
   'music.stop': 'Stop casting to {name}',
   'music.stopCast': 'Stop casting',
   'music.overview': 'Now playing',
