@@ -47,7 +47,7 @@ jobs:
       # RUN step (security fixes, no package managers), so arm64 builds under emulation.
       - name: Build, scan and publish
         id: build
-        uses: Marck/actions/build-image@bd062e09499be69f5e944b28ad108bab3d1e3f9a # v1.2.0
+        uses: Marck/actions/build-image@d12bd46732052ea3e0577eed58b2089dc8233fbf # v1.3.0
         with:
           image: ghcr.io/${{ github.repository }}
           file: Containerfile
