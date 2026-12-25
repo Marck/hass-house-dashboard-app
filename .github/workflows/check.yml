@@ -1,0 +1,36 @@
+name: Weekly image check
+
+# Scans the published image for high and critical vulnerabilities that have a fix.
+# Only tells, in an issue: main can hold changes that are not released yet.
+on:
+  schedule:
+    - cron: "57 5 * * 6"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  # GitHub disables schedules after 60 days without a commit.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: Marck/actions/keepalive@d12bd46732052ea3e0577eed58b2089dc8233fbf # v1.3.0
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+      issues: write
+    steps:
+      - uses: Marck/actions/check-image@d12bd46732052ea3e0577eed58b2089dc8233fbf # v1.3.0
+        with:
+          image: ghcr.io/marck/hass-house-dashboard-app:stable
