@@ -42,6 +42,12 @@ function slot(states, choice, auto) {
   return auto();
 }
 
+/** The device each entity belongs to, by name (entity id -> device name). */
+export function deviceNames(registry) {
+  const { entities = [], deviceNames: byDevice = {} } = registry || {};
+  return Object.fromEntries(entities.filter((e) => e.device && byDevice[e.device]).map((e) => [e.id, String(byDevice[e.device])]));
+}
+
 /** Sensors the pickers offer, from the live states: power and battery sensors with a known unit. */
 export function energySensors(states, names = {}) {
   const out = {};
@@ -70,9 +76,10 @@ function forecastToday(hours, now) {
 
 /**
  * Builds d.energy and d.utilities. `snap` is /api/ha/energy (or null), `map`
- * the configuration's energy slots, `names` entity id -> display name.
+ * the configuration's energy slots, `names` entity id -> display name,
+ * `devices` entity id -> name of the device it belongs to.
  */
-export function buildEnergy(snap, states, map, names = {}, now = new Date()) {
+export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}) {
   const s = snap || { solar: [], grid: [], battery: [], gas: [], water: [], home: [], devices: [], today: {}, forecast: null };
   const today = (id) => (id && Number.isFinite(s.today[id]) ? s.today[id] : null);
   const solar = slot(states, map.solar, () => sum(s.solar.map((x) => settingsPower(states, x.power))));
@@ -97,8 +104,12 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date()) {
   const consumed = parts.every((v) => v !== null) ? Math.max(0, parts[0] + parts[1] - parts[2] + parts[3] - parts[4]) : null;
   const fc = forecastToday(s.forecast, now);
 
+  // The name from the Energy settings, else the device's: its meter's own name adds nothing. A device with
+  // several meters keeps their full names, to tell them apart.
+  const meters = (id) => s.devices.filter((x) => devices[x.energy] === devices[id]).length;
+  const label = (id) => (devices[id] && meters(id) === 1 ? devices[id] : names[id] || id);
   const top = s.devices
-    .map((dev) => ({ name: dev.name || names[dev.energy] || dev.energy, kwh: today(dev.energy) }))
+    .map((dev) => ({ name: dev.name || label(dev.energy), kwh: today(dev.energy) }))
     .filter((dev) => dev.kwh !== null)
     .sort((a, b) => b.kwh - a.kwh)
     .slice(0, 3);

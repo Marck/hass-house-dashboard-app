@@ -42,7 +42,12 @@ export const ANCHORS = {
   zone_02: { at: P(6.8, 6.8), chip: [250, 502] },
 };
 
-export function propertyArt(label) {
+/**
+ * The drawing. `shown` are the callouts on it: what a house does not have (a
+ * battery, watering) is not drawn either, and no line leads to nothing.
+ */
+export function propertyArt(label, shown = Object.keys(ANCHORS)) {
+  const has = (key) => shown.includes(key);
   const ground = poly('art-ground-l', [P(0, 10), P(13, 10), P(13, 10, -0.5), P(0, 10, -0.5)])
     + poly('art-ground-r', [P(13, 0), P(13, 10), P(13, 10, -0.5), P(13, 0, -0.5)])
     + poly('art-ground', [P(0, 0), P(13, 0), P(13, 10), P(0, 10)])
@@ -73,20 +78,20 @@ export function propertyArt(label) {
     + poly('art-panel', [P(10.1, 8.7, 1.2), P(11.9, 8.7, 1.2), P(11.9, 7.1, 1.9), P(10.1, 7.1, 1.9)])
     + `<path class="art-panel-grid" d="M${pts([P(10.7, 8.7, 1.2)])}L${pts([P(10.7, 7.1, 1.9)])}M${pts([P(11.3, 8.7, 1.2)])}L${pts([P(11.3, 7.1, 1.9)])}M${pts([P(10.1, 7.9, 1.55)])}L${pts([P(11.9, 7.9, 1.55)])}"/>`;
 
-  const cabinets = box(9.2, 8.1, 9.7, 8.6, 0.9, 'art-battery') + box(8.3, 8.1, 8.9, 8.6, 0.55, 'art-generator');
+  const cabinets = (has('battery') ? box(9.2, 8.1, 9.7, 8.6, 0.9, 'art-battery') : '') + (has('generator') ? box(8.3, 8.1, 8.9, 8.6, 0.55, 'art-generator') : '');
 
   const backTrees = [[0.8, 0.9, 'tall'], [10.6, 1.2, 'round'], [12.1, 2.6, 'tall'], [0.9, 3.2, 'round'], [11.4, 4.4, 'bush']].map((a) => tree(...a)).join('');
   const frontTrees = [[1, 6.4, 'tall'], [12.3, 5.6, 'round'], [5, 9.3, 'bush'], [6.6, 9.4, 'round'], [11.6, 9.6, 'bush'], [2.2, 9.6, 'bush']].map((a) => tree(...a)).join('');
 
-  const water = dotted('art-water', [P(1.2, 8.4), P(4.4, 8.4), P(5.6, 6.9), P(7.8, 6.9)]);
+  const water = has('zone_01') || has('zone_02') ? dotted('art-water', [P(1.2, 8.4), P(4.4, 8.4), P(5.6, 6.9), P(7.8, 6.9)]) : '';
   const [sx, sy] = [850, 96];
   const [px, py] = P(11, 7.9, 1.6);
   const [bx, by] = P(9.45, 8.35, 0.9);
   const sun = `<circle class="art-sun-halo" cx="${sx}" cy="${sy}" r="46"/><circle class="art-sun" cx="${sx}" cy="${sy}" r="22"/>
     <path class="art-sun-rays" d="M${sx},${sy - 34}v-10M${sx},${sy + 34}v10M${sx - 34},${sy}h-10M${sx + 34},${sy}h10M${sx - 24},${sy - 24}l-7,-7M${sx + 24},${sy - 24}l7,-7M${sx - 24},${sy + 24}l-7,7M${sx + 24},${sy + 24}l7,7"/>`;
-  const flows = `<path class="art-flow" d="M${sx},${sy + 28}Q${sx - 10},${(sy + py) / 2} ${px.toFixed(1)},${py.toFixed(1)}"/>
-    <path class="art-flow is-store" d="M${px.toFixed(1)},${py.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}"/>`;
-  const leaders = Object.values(ANCHORS).map(({ at, chip }) => `<path class="art-leader" d="M${at[0].toFixed(1)},${at[1].toFixed(1)}L${chip[0]},${chip[1]}"/><circle class="art-leader-dot" cx="${at[0].toFixed(1)}" cy="${at[1].toFixed(1)}" r="3"/>`).join('');
+  const flows = `${has('solar') ? `<path class="art-flow" d="M${sx},${sy + 28}Q${sx - 10},${(sy + py) / 2} ${px.toFixed(1)},${py.toFixed(1)}"/>` : ''}
+    ${has('solar') && has('battery') ? `<path class="art-flow is-store" d="M${px.toFixed(1)},${py.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}"/>` : ''}`;
+  const leaders = Object.keys(ANCHORS).filter(has).map((key) => ANCHORS[key]).map(({ at, chip }) => `<path class="art-leader" d="M${at[0].toFixed(1)},${at[1].toFixed(1)}L${chip[0]},${chip[1]}"/><circle class="art-leader-dot" cx="${at[0].toFixed(1)}" cy="${at[1].toFixed(1)}" r="3"/>`).join('');
 
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${ground}${water}${backTrees}${house}${wing}${shed}${cabinets}${frontTrees}${flows}${leaders}${sun}</svg>`;
 }

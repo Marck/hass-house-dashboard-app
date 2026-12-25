@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { edit } from '../../app/frontend/js/config.js';
 import { ICON_NAMES, icon } from '../../app/frontend/js/icons.js';
+import { roomSheet } from '../../app/frontend/js/views/room.js';
 import { render, setup, evConfigured, LAYOUTS, viewAll } from './helpers.js';
 import { context } from '../../app/frontend/js/views/app.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
@@ -173,4 +174,14 @@ test('hostile names from Home Assistant, devices and people are escaped in every
     assert.ok(html.includes('&lt;img src=x'), `the hostile names were shown in ${JSON.stringify(state)}`);
     assert.ok(!/&amp;(lt|gt|quot|#39|amp);/.test(html), `escaped twice in ${JSON.stringify(state)}`);
   }
+});
+
+test('an empty room only asks for an area when it has none', () => {
+  const { d, cfg, c } = setup({ state: { room: 'room_01' } });
+  Object.assign(d.rooms.room_01, { lights: [], switches: [], climate: [], cameras: [], scenes: [], speakers: [], motion: null, history: null, missingAreas: [], missingEntities: [] });
+  cfg.rooms.room_01.areas = [];
+  assert.match(roomSheet(c, 'room_01'), /Link a Home Assistant area/);
+  cfg.rooms.room_01.areas = ['area_x'];
+  assert.doesNotMatch(roomSheet(c, 'room_01'), /Link a Home Assistant area/);
+  assert.match(roomSheet(c, 'room_01'), /No lights, switches or other devices/);
 });

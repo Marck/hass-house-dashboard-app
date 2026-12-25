@@ -487,7 +487,7 @@ Step 9 has its own approval, separate from the Phase 2 approval: given 2026-11-2
 - Design: `docs/phase-2-architecture.md`, step 9.
 - [x] Permanent groups (Cast groups) shown as groups. Temporary grouping left out: checked 2026-11-29, no player here reports `join` or `unjoin`, and Home Assistant's cast integration supports neither. Google Cast limits stated plainly in the screen and the docs.
 - [x] Correct room assignment (through the area links) and unavailable speakers shown as such, without controls.
-- [ ] Independent stop and playback per player, chosen by capability: built and sent since step 10. On a real Cast group: pause, play, volume, next and previous (2026-12-25). Open: stop, and two players at once (7.6).
+- [x] Independent stop and playback per player, chosen by capability: built and sent since step 10. On a real Cast group: pause, play, volume, next and previous; on two real speakers playing at once: pausing and stopping one left the other playing (2026-12-25).
 - [x] Test single speakers and groups, missing metadata and speakers that disconnect.
 
 ### 6.9 Sign-in, pairing and setup
@@ -513,7 +513,7 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 
 ### Phase 2 acceptance criteria
 
-- [ ] Approved controls operate intended HA entities through REST/service calls. Lamps, heating, air conditioning and a speaker group: yes, on real devices (2026-12-24 and 25). Open: stop casting.
+- [x] Approved controls operate intended HA entities through REST/service calls. Lamps, heating, air conditioning and a speaker group: yes, on real devices, stop casting included (2026-12-24 and 25).
 - [x] Live state changes arrive through WebSocket without page reload. Tested; running in the preview.
 - [x] No HA credentials are exposed to browser code, storage or network responses. Tests, the allowlist filter and the image scans.
 - [x] Required integration categories work or have documented limitations. Steps 4 to 9, limits in `docs/phase-2-architecture.md`.
@@ -643,7 +643,7 @@ Result
 
 - [x] Room-to-area discovery and live updates work through the in-cluster backend. In production, 2026-12-24 and 25: the rooms and their devices from Home Assistant's areas, and each switched lamp on the screen within a second.
 - [ ] EV charging and the network views are tested against the deployment on the tablet and phone.
-- [ ] Music: several speakers and groups on the tablet and phone, including speakers that disconnect, become unavailable or stop, and proof that stopping or grouping one target leaves the others playing.
+- [ ] Music: several speakers and groups on the tablet and phone, including speakers that disconnect, become unavailable or stop, and proof that stopping or grouping one target leaves the others playing. On a computer, with real speakers: stopping one left the other playing, and unavailable speakers are shown as such (2026-12-25). Open: the tablet and the phone.
 
 ### Phase 3 deliverables
 
@@ -785,14 +785,14 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 |---|---|---|
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
-| Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), 10 are implemented (1 to 9 and 6b), none is verified on a device; step 10 not approved |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.25.1, commands on. Open: the device tests (7.6) |
+| Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.25.2, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.25.1 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.25.2 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -808,7 +808,7 @@ Production runs release v0.25.1 (2026-12-25). Work merged after that is not in p
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
 | 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
-| 10. Commands | Built with commands off (B1 to B5, 2026-12-20): the command module, the lock and household PIN, and the live controls sending to it; on in production since 2026-12-24 | Yes, against a fake Home Assistant, including a browser check of a lamp, the confirmed all lights off and its cancel | No: commands are off in the preview | No |
+| 10. Commands | Built with commands off (B1 to B5, 2026-12-20): the command module, the lock and household PIN, and the live controls sending to it; on in production since 2026-12-24 | Yes, against a fake Home Assistant, including a browser check of a lamp, the confirmed all lights off and its cancel | Yes, in production: lamps, heating, air conditioning, a speaker group and single speakers (2026-12-24 and 25) | No |
 | Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
 | Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
@@ -1092,6 +1092,11 @@ Append an entry whenever meaningful work is completed:
   - Home Assistant's scripts can be buttons too, with the same safeguards as scenes: a person chooses each one, starting asks for a second tap, a tablet needs the scenes right and the household PIN. The button says when the script runs and waits for its end. Risk accepted by the owner: a script can do what the dashboard itself has no command for, such as opening a lock.
   - A tablet learns only of the scripts that have a button.
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
+- Released v0.25.2 (2026-12-25), after two real speakers played at once and a look through every screen with real data:
+  - The biggest users of the day go by the device's name. They were called after the meter, such as "Energy consumed", the same for several devices; the sensors in the energy settings had the same problem.
+  - The drawing on the energy screen leaves out what the house does not have (battery, generator, watering), with the lines that led to no label.
+  - A stream without a title said "Nothing playing" while it played. With nothing playing, the music card no longer shows an unavailable speaker when another one works. A speaker named after its room no longer names the room again.
+  - A room that is linked to Home Assistant but has nothing to operate no longer asks for an area.
 - Later that day: an outside review's findings checked against the code. Fixed with tests: free-text states with an embedded address, coordinates or token; entities hidden in Home Assistant (people and the Energy settings' sensors excepted); a removed tablet clears what it received as soon as its stream is refused; the image is scanned before it is published; plain http to Home Assistant only on a trusted network; a wider privacy check with a history mode. Already accepted: per-client rate limits (7.4). Left for the owner: how much of the household-specific history the public docs keep.
 
 ## 12. Open questions / required inputs

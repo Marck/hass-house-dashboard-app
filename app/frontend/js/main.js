@@ -19,9 +19,9 @@ import {
   normalizeLock, tabletLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
 } from './lock.js';
 import { createConfigSync } from './sync.js';
-import { buildLive, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
+import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
-import { buildEnergy, energySensors } from './energy-live.js';
+import { buildEnergy, deviceNames, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, withTabletChange } from './views/tablet.js';
 import { morphChildren } from './morph.js';
@@ -1591,8 +1591,10 @@ function liveMessage(key) {
 /** The energy screen from the live states and the backend's totals (energy-live.js). */
 function liveEnergy() {
   const entities = (liveState.registry && liveState.registry.entities) || [];
-  const names = Object.fromEntries(entities.map((e) => [e.id, e.name || e.id]));
-  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date()));
+  // By their full name: the registry often only has "Energy consumed", the same for every device.
+  const names = Object.fromEntries(entities.map((e) => [e.id, nameOf(e, liveState.states[e.id])]));
+  const devices = deviceNames(liveState.registry);
+  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices));
   d.energySensors = energySensors(liveState.states, names);
 }
 

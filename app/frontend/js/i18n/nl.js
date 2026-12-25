@@ -586,6 +586,7 @@ export default {
   'edit.roomSettings': 'Instellingen voor {name}',
 
   'room.empty': 'Nog niets te tonen. Koppel een Home Assistant-gebied in de kamerinstellingen.',
+  'room.noDevices': 'Geen lampen, schakelaars of andere apparaten om te bedienen in deze kamer.',
   'room.configWarn.one': '{n} configuratiewaarschuwing',
   'room.configWarn.other': '{n} configuratiewaarschuwingen',
   'roomcfg.open': 'Kamerinstellingen',
@@ -783,6 +784,7 @@ export default {
   'spk.groupUpper': 'Speakers boven',
   'music.tempName': 'Groep {n}',
   'music.nothing': 'Er speelt niets',
+  'music.noTitle': 'Titel onbekend',
   'music.state.playing': 'Speelt',
   'music.state.paused': 'Gepauzeerd',
   'music.state.idle': 'Stil',

@@ -54,10 +54,16 @@ export function managed(d, cfg) {
   };
 }
 
-/** The player shown when nothing chose otherwise: the preferred one, else the first managed. */
+/**
+ * The player shown when nothing chose otherwise: the preferred one, else the
+ * first managed. While that one is unavailable, the first that is not: a card
+ * with only "unavailable" on it hides the speakers that work.
+ */
 export function defaultPlayer(d, cfg) {
   const { list } = managed(d, cfg);
-  return list.includes(cfg.music.preferred) ? cfg.music.preferred : list[0] || null;
+  const usable = (id) => d.speakers[id].state !== 'unavailable';
+  const first = list.includes(cfg.music.preferred) ? cfg.music.preferred : list[0] || null;
+  return first === null || usable(first) ? first : list.find(usable) || first;
 }
 
 /**
