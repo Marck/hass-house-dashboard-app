@@ -19,15 +19,20 @@ function builtInNameRaw(c, id) {
 export const playerNameRaw = (c, id) => c.cfg.music.names[id] || builtInNameRaw(c, id);
 const playerName = (c, id) => esc(playerNameRaw(c, id));
 
-const roomsRaw = (c, id) => playerRooms(c.d, c.cfg, id).map((roomId) => roomNameRaw(c, roomId)).join(', ');
+/** The rooms a player is in. Empty when it is only named after its room: "Kitchen · Kitchen" says nothing. */
+function roomsRaw(c, id) {
+  const rooms = playerRooms(c.d, c.cfg, id).map((roomId) => roomNameRaw(c, roomId)).join(', ');
+  const plain = (name) => String(name).trim().toLowerCase();
+  return plain(rooms) === plain(playerNameRaw(c, id)) ? '' : rooms;
+}
 const membersRaw = (c, tg) => tg.members.map((m) => playerNameRaw(c, m)).join(', ');
 const isActive = (p) => ACTIVE_STATES.includes(p.state);
 
-/** Title and artist, leaving out what the player does not report. */
+/** Title and artist, leaving out what the player does not report. Many radio streams have no title. */
 function media(c, p) {
   const { cfg, t } = c;
-  if (!isActive(p) || !p.titleKey) return { title: t('music.nothing'), artist: '' };
-  return { title: t(p.titleKey), artist: cfg.music.show.includes('artist') && p.artistKey ? t(p.artistKey) : '' };
+  if (!isActive(p)) return { title: t('music.nothing'), artist: '' };
+  return { title: t(p.titleKey || 'music.noTitle'), artist: cfg.music.show.includes('artist') && p.artistKey ? t(p.artistKey) : '' };
 }
 
 function cover(c, tg, cls = '') {

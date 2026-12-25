@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { edit, normalizeConfig, serializeConfig, parseConfig, MUSIC_SHOW } from '../../app/frontend/js/config.js';
-import { sessions, selected, target, managed, playerRooms, playingRooms, groupable, canGroup, can, hasVolume, volumeMembers, musicCommands } from '../../app/frontend/js/music.js';
+import { sessions, selected, target, managed, defaultPlayer, playerRooms, playingRooms, groupable, canGroup, can, hasVolume, volumeMembers, musicCommands } from '../../app/frontend/js/music.js';
 import { isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
+import { musicCard } from '../../app/frontend/js/views/music.js';
 import { LANGS } from '../../app/frontend/js/i18n/index.js';
 import { render, setup, LAYOUTS } from './helpers.js';
 
@@ -320,4 +321,54 @@ test('music screens render in both languages and every layout', () => {
   assert.match(temp, /data-action="music-dissolve" data-arg="temp_01"/);
   assert.deepEqual([...temp.matchAll(/class="member-name">([^<]+)</g)].map((m) => m[1]), ['Group volume', 'Bathroom speaker', 'Dining room speaker']);
   assert.deepEqual(sliders(temp), ['temp_01', 'media_07', 'media_08']);
+});
+
+test('with nothing playing the card shows a speaker that works, not the unavailable one', () => {
+  const { d, cfg, c } = setup();
+  quiet(cfg, d);
+  const [first, second, third] = managed(d, cfg).list;
+  [first, second, third].forEach((id) => { d.speakers[id].state = 'idle'; });
+  assert.equal(defaultPlayer(d, cfg), first);
+  d.speakers[first].state = 'unavailable';
+  assert.equal(defaultPlayer(d, cfg), second);
+  // The household's own choice comes first again as soon as it is back.
+  cfg.music.preferred = third;
+  assert.equal(defaultPlayer(d, cfg), third);
+  d.speakers[third].state = 'unavailable';
+  assert.equal(defaultPlayer(d, cfg), second);
+  assert.ok(!musicCard(c).includes('is unavailable'));
+  // With none left the card says so.
+  managed(d, cfg).list.forEach((id) => { d.speakers[id].state = 'unavailable'; });
+  assert.equal(defaultPlayer(d, cfg), third);
+  assert.match(musicCard(c), /is unavailable/);
+});
+
+test('a speaker that plays something without a title never says nothing is playing', () => {
+  for (const [lang, unknown, nothing] of [['en', 'Title unknown', 'Nothing playing'], ['nl', 'Titel onbekend', 'Er speelt niets']]) {
+    const { d, cfg, c } = setup({ lang });
+    quiet(cfg, d);
+    const [id] = managed(d, cfg).list;
+    Object.assign(d.speakers[id], { titleKey: null, artistKey: null });
+    for (const state of ['playing', 'paused']) {
+      d.speakers[id].state = state;
+      assert.ok(musicCard(c).includes(unknown), `${lang} ${state}`);
+      assert.ok(!musicCard(c).includes(nothing), `${lang} ${state}`);
+    }
+    d.speakers[id].state = 'idle';
+    assert.ok(musicCard(c).includes(nothing), lang);
+  }
+});
+
+test('a speaker named after its room is not followed by that room', () => {
+  const { d, cfg, c } = setup();
+  quiet(cfg, d);
+  const id = managed(d, cfg).list.find((x) => d.speakers[x].kind === 'speaker' && playerRooms(d, cfg, x).length === 1);
+  d.speakers[id].state = 'playing';
+  const [roomId] = playerRooms(d, cfg, id);
+  const meta = () => musicCard(c).match(/class="track-meta">.*?<span>(.*?)<\/span>/)[1].split(' · ');
+  d.rooms[roomId].label = 'Living Room';
+  cfg.music.names[id] = 'Living room';
+  assert.deepEqual(meta(), ['Living room', 'Playing']);
+  cfg.music.names[id] = 'Bookshelf';
+  assert.deepEqual(meta(), ['Bookshelf', 'Living Room', 'Playing']);
 });

@@ -67,7 +67,7 @@ export function kindOf(id, attrs) {
 
 // The name Home Assistant shows (friendly_name: device and entity name together); the registry's own
 // name is often only the part after the device's name ("Indicator 1").
-const nameOf = (entity, state) => (state && state.a && state.a.friendly_name) || entity.name || entity.id;
+export const nameOf = (entity, state) => (state && state.a && state.a.friendly_name) || entity.name || entity.id;
 
 /** The name without its device's name in front, for a tile under that device's heading; null when it has none. */
 export function shortName(full, device) {

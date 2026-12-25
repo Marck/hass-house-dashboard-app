@@ -54,7 +54,7 @@ function hero(c) {
   const items = flowItems(c);
   const art = s.layout === 'phone'
     ? `<div class="flow-grid">${items.map((item) => callout(item, '')).join('')}</div>`
-    : `<div class="property-art">${propertyArt(t('energy.artLabel'))}${items.map((item) => callout(item, chipStyle(item.key))).join('')}</div>`;
+    : `<div class="property-art">${propertyArt(t('energy.artLabel'), items.map((item) => item.key))}${items.map((item) => callout(item, chipStyle(item.key))).join('')}</div>`;
   if (e.live) {
     return `<section class="card hero">
     ${liveStatus(c)}
@@ -204,7 +204,7 @@ function utilitiesCard({ d, t, f }) {
   const flow = u.water && u.water.flow ? `<small>${t('util.flow', { value: f.num(u.water.flow.value, 1), unit: esc(u.water.flow.unit) })}</small>` : '';
   return `<section class="card" id="card-utilities">
     <header class="card-head"><span class="ic-box">${icon('drop')}</span><h2>${t('util.title')}</h2><span class="muted">${t('util.today')}</span></header>
-    <div class="pair">${u.gas ? tile('util.gas', 'bolt', u.gas.today, u.gas.unit) : ''}${u.water ? tile('util.water', 'drop', u.water.today, u.water.unit, flow) : ''}</div>
+    <div class="pair">${u.gas ? tile('util.gas', 'flame', u.gas.today, u.gas.unit) : ''}${u.water ? tile('util.water', 'drop', u.water.today, u.water.unit, flow) : ''}</div>
   </section>`;
 }
 

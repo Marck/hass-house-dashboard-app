@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEnergy, energySensors, reading } from '../../app/frontend/js/energy-live.js';
+import { ANCHORS, propertyArt } from '../../app/frontend/js/art/property.js';
+import { buildEnergy, deviceNames, energySensors, reading } from '../../app/frontend/js/energy-live.js';
 import { acPhase } from '../../app/frontend/js/model.js';
 import { climateStatus } from '../../app/frontend/js/views/room.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
@@ -145,4 +146,48 @@ test('without a power sensor the artwork shows today\'s totals, labelled as toda
     const live = view(withPower);
     assert.ok(!live.html.includes(live.t('energy.solarToday')) && !live.html.includes(live.t('energy.noPower')), 'with power sensors, watts and no hint');
   }
+});
+
+test('the biggest users go by the name of the device, not of its meter', () => {
+  const registry = {
+    deviceNames: { d1: 'Dryer', d2: 'Heat pump' },
+    entities: [
+      { id: 'sensor.a', name: 'Summation delivered', device: 'd1' }, { id: 'sensor.b', name: 'Summation delivered', device: 'd2' },
+      { id: 'sensor.c', name: 'Summation delivered', device: 'd2' }, { id: 'sensor.d', name: 'Old', device: 'gone' }, { id: 'sensor.e', name: 'Loose' },
+    ],
+  };
+  const devices = deviceNames(registry);
+  assert.deepEqual(devices, { 'sensor.a': 'Dryer', 'sensor.b': 'Heat pump', 'sensor.c': 'Heat pump' });
+  assert.deepEqual(deviceNames(null), {});
+  const names = { 'sensor.a': 'Dryer Summation delivered', 'sensor.b': 'Heat pump Day', 'sensor.c': 'Heat pump Night' };
+  const top = (list, today) => buildEnergy({ ...SNAP, devices: list, today }, STATES, AUTO, names, NOW, devices).energy.consumption.top.map((x) => x.name);
+  const dev = (energy, name = null) => ({ energy, power: null, name });
+  assert.deepEqual(top([dev('sensor.a'), dev('sensor.b')], { 'sensor.a': 2, 'sensor.b': 1 }), ['Dryer', 'Heat pump']);
+  assert.deepEqual(top([dev('sensor.a'), dev('sensor.b'), dev('sensor.c')], { 'sensor.a': 3, 'sensor.b': 2, 'sensor.c': 1 }), ['Dryer', 'Heat pump Day', 'Heat pump Night'], 'two meters of one device stay apart');
+  assert.deepEqual(top([dev('sensor.a', 'Laundry')], { 'sensor.a': 3 }), ['Laundry'], 'the name from the Energy settings wins');
+});
+
+test('the drawing has only what the house has, and no line without a label', () => {
+  const count = (html, re) => (html.match(re) || []).length;
+  const all = propertyArt('x');
+  assert.equal(count(all, /class="art-leader"/g), Object.keys(ANCHORS).length, 'the demo has everything');
+  const some = propertyArt('x', ['house', 'solar']);
+  assert.equal(count(some, /class="art-leader"/g), 2);
+  assert.equal(count(some, /class="art-leader-dot"/g), 2);
+  for (const part of ['art-battery', 'art-generator', 'art-water', 'is-store']) {
+    assert.ok(all.includes(part), part);
+    assert.ok(!some.includes(part), part);
+  }
+  assert.ok(some.includes('class="art-flow"'));
+  assert.ok(!propertyArt('x', ['house']).includes('art-flow'), 'no solar panels, no line from the sun');
+  assert.ok(propertyArt('x', ['house', 'solar', 'battery']).includes('is-store'));
+  assert.ok(propertyArt('x', ['zone_02']).includes('art-water'));
+  // On the screen: as many lines as callouts, live and in the demo.
+  const { d, c } = setup({ state: { view: 'energy' } });
+  const lines = () => { const html = viewAll(c); return [count(html, /class="art-leader"/g), count(html, /class="callout[ "]/g)]; };
+  assert.deepEqual(lines(), [6, 6]);
+  Object.assign(d, buildEnergy(SNAP, STATES, AUTO, {}, NOW));
+  const [n, callouts] = lines();
+  assert.ok(callouts > 0 && callouts < 6);
+  assert.equal(n, callouts);
 });

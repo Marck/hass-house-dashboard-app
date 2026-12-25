@@ -586,6 +586,7 @@ export default {
   'edit.roomSettings': 'Settings for {name}',
 
   'room.empty': 'Nothing to show yet. Link a Home Assistant area in the room settings.',
+  'room.noDevices': 'No lights, switches or other devices to operate in this room.',
   'room.configWarn.one': '{n} configuration warning',
   'room.configWarn.other': '{n} configuration warnings',
   'roomcfg.open': 'Room settings',
@@ -783,6 +784,7 @@ export default {
   'spk.groupUpper': 'Upstairs speakers',
   'music.tempName': 'Group {n}',
   'music.nothing': 'Nothing playing',
+  'music.noTitle': 'Title unknown',
   'music.state.playing': 'Playing',
   'music.state.paused': 'Paused',
   'music.state.idle': 'Idle',
