@@ -34,6 +34,18 @@ export function target(d, cfg, id) {
   return { id, kind: p.kind, player: p, members };
 }
 
+/**
+ * The speakers of a group that plays, for a volume of their own. Empty when
+ * nothing plays or when none of them can be set from here.
+ */
+export function volumeMembers(d, t) {
+  if (!t || !isActive(t.player)) return [];
+  return t.members.some((m) => hasVolume(d.speakers[m])) ? t.members : [];
+}
+
+/** Whether a player's volume is known and can be set. Home Assistant leaves the volume out for a player that is off. */
+export const hasVolume = (p) => can(p, 'volume') && p.state !== 'off';
+
 /** Managed players that exist, in the user's order, and the configured ones that do not. */
 export function managed(d, cfg) {
   return {
@@ -163,8 +175,10 @@ export const musicCommands = {
   setVolume(d, cfg, id, value) {
     const t = target(d, cfg, id);
     const v = Math.round(Number(value));
-    if (!t || !Number.isFinite(v)) return false;
-    const ids = (t.kind === 'temp' ? t.members : [t.id]).filter((m) => can(d.speakers[m], 'volume'));
+    // A speaker of a managed group counts, also when it is not managed itself.
+    const member = cfg.music.players.some((g) => (cfg.music.members[g] || []).includes(id));
+    if ((!t && !member) || !Number.isFinite(v)) return false;
+    const ids = (t && t.kind === 'temp' ? t.members : [id]).filter((m) => can(d.speakers[m], 'volume'));
     ids.forEach((m) => {
       d.speakers[m].volume = clamp(v, 0, 100);
     });

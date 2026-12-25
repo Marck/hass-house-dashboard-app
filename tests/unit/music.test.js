@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { edit, normalizeConfig, serializeConfig, parseConfig, MUSIC_SHOW } from '../../app/frontend/js/config.js';
-import { sessions, selected, target, managed, playerRooms, playingRooms, groupable, canGroup, can, musicCommands } from '../../app/frontend/js/music.js';
+import { sessions, selected, target, managed, playerRooms, playingRooms, groupable, canGroup, can, hasVolume, volumeMembers, musicCommands } from '../../app/frontend/js/music.js';
 import { isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
 import { LANGS } from '../../app/frontend/js/i18n/index.js';
 import { render, setup, LAYOUTS } from './helpers.js';
@@ -156,6 +156,49 @@ test('only controls the selected player supports are shown', () => {
   });
 });
 
+const sliders = (html) => [...html.matchAll(/<input type="range"[^>]*data-input="volume" data-arg="([\w.]+)"/g)].map((m) => m[1]);
+
+test('a playing group has a volume per speaker, next to its own; changing one leaves the others alone', () => {
+  const only = (id) => (c) => { c.music.players = [id]; };
+  const { d, cfg } = setup();
+  const members = cfg.music.members.media_06;
+  assert.ok(members.length > 1);
+  const html = render({ tweak: only('media_06') });
+  assert.deepEqual(sliders(html), ['media_06', ...members], 'also for speakers that are not managed themselves');
+  members.forEach((m) => assert.match(html, new RegExp(`value="${d.speakers[m].volume}" aria-label="Volume of [^"]+" data-input="volume" data-arg="${m}"`)));
+  assert.equal(new Set(html.match(/data-bind="volume:[^"]+"/g)).size, members.length + 1, 'each number belongs to one slider');
+  assert.ok(!html.includes('Speakers: '), 'the lines name the speakers, so they are not named twice');
+  assert.deepEqual(sliders(render({ tweak: only('media_02') })), ['media_02'], 'a single speaker has one volume');
+
+  const before = Object.fromEntries(Object.keys(d.speakers).map((x) => [x, d.speakers[x].volume]));
+  cfg.music.players = ['media_06'];
+  assert.equal(musicCommands.setVolume(d, cfg, members[0], 77), true);
+  Object.keys(before).forEach((x) => assert.equal(d.speakers[x].volume, x === members[0] ? 77 : before[x], x));
+  assert.equal(musicCommands.setVolume(d, cfg, 'media_01', 77), false, 'neither managed nor in a managed group');
+  assert.equal(isBlocked({ ...defaultLock(), enabled: true }, true, 'volume'), true, 'the child lock covers them like any volume');
+});
+
+test('a speaker without a known volume says why, and a group that is silent shows only the names', () => {
+  const group = (change) => (c, d) => {
+    c.music.players = ['media_06'];
+    change(d.speakers);
+  };
+  const [one, two] = setup().cfg.music.members.media_06;
+  for (const [state, word] of [['off', 'Off'], ['unavailable', 'Unavailable']]) {
+    const html = render({ tweak: group((sp) => { sp[one].state = state; }) });
+    assert.deepEqual(sliders(html), ['media_06', two], state);
+    assert.match(html, new RegExp(`class="member-name">[^<]+</span><small>${word}</small>`));
+  }
+  const none = render({ tweak: group((sp) => { [one, two].forEach((m) => { sp[m].features = ['play']; }); }) });
+  assert.deepEqual(sliders(none), ['media_06'], 'no speaker can be set: no lines');
+  assert.match(none, /Speakers: /);
+  const silent = render({ tweak: group((sp) => { sp.media_06.state = 'idle'; }) });
+  assert.deepEqual(sliders(silent), ['media_06']);
+  assert.match(silent, /Speakers: /);
+  assert.equal(hasVolume({ state: 'off', features: ['volume'] }), false);
+  assert.deepEqual(volumeMembers(setup().d, null), []);
+});
+
 test('temporary groups take only speakers that report grouping, and never change a permanent group', () => {
   const { d, cfg } = setup();
   const options = groupable(d, cfg);
@@ -275,5 +318,6 @@ test('music screens render in both languages and every layout', () => {
   const temp = render({ tweak: grouped, state: { musicSel: 'temp_01' } });
   assert.match(temp, /Group 1/);
   assert.match(temp, /data-action="music-dissolve" data-arg="temp_01"/);
-  assert.match(temp, /Speakers: Bathroom speaker, Dining room speaker/);
+  assert.deepEqual([...temp.matchAll(/class="member-name">([^<]+)</g)].map((m) => m[1]), ['Bathroom speaker', 'Dining room speaker']);
+  assert.deepEqual(sliders(temp), ['temp_01', 'media_07', 'media_08']);
 });

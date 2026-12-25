@@ -775,6 +775,8 @@ export default {
   'music.state.unavailable': 'Niet beschikbaar',
   'music.unavailable': '{name} is niet beschikbaar.',
   'music.groupVolume': 'Groepsvolume',
+  'music.volumeOf': 'Volume van {name}',
+  'music.memberVolumes': 'Volume per speaker',
   'music.stop': 'Stop casten naar {name}',
   'music.stopCast': 'Stop casten',
   'music.overview': 'Speelt nu',
