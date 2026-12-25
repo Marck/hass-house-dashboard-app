@@ -34,13 +34,16 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
   /** Send this browser's configuration; one save at a time, the last one wins. */
   function push() {
     if (!server.on || !canWrite()) return Promise.resolve();
+    // Kept from the moment it is made: a rebuild from config() while it is on its way, or after its save
+    // failed, must not bring back the version before it.
+    const sent = JSON.stringify(current());
+    server.config = JSON.parse(sent);
     if (server.pushing) {
       server.again = true;
       return Promise.resolve();
     }
     server.pushing = true;
     server.saves += 1;
-    const sent = JSON.stringify(current());
     return fetch('/api/config', {
       method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: `{"revision":${JSON.stringify(server.revision)},"config":${sent}}`,
@@ -48,9 +51,7 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
       .then(async (res) => {
         const body = await res.json().catch(() => null);
         if (res.ok && body) {
-          // What the backend now holds is what was sent: a rebuild from config() must not bring back the old one.
           server.revision = body.revision;
-          server.config = JSON.parse(sent);
           server.failed = false;
         }
         else if (res.status === 409) {
@@ -97,7 +98,7 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
     on: () => server.on,
     /** True while an edit is on its way, or only here because its save failed. */
     unsaved: () => server.pushing || server.failed,
-    /** The household's configuration as last received or saved, or null. */
+    /** The household's configuration as last received or edited here, or null. */
     config: () => server.config,
   };
 }

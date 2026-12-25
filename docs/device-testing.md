@@ -16,7 +16,7 @@ This serves the demo, which holds synthetic data only.
 
 **Do not serve a live backend this way.** Without a login in front of it, anyone on the network could control the house. The live application reaches a tablet through the cluster deployment behind the identity provider, described in [deployment.md](deployment.md).
 
-**From the cluster:** open the preview's address and sign in, or pair the device. The preview shows live data, read-only.
+**From the cluster:** open the dashboard's address and sign in, or pair the device. It shows live data, and what you tap really switches.
 
 ## What the dashboard tells you
 
@@ -49,7 +49,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Floor plan | Every room responds to the first tap; no tap lands on a neighbour. Pinch and scroll do not move the page sideways. |
 | Sheets and scrolling | Long sheets scroll inside; the page behind does not. Pull to close as above. |
 | Themes | Light, Dark and Automatic in the settings; the choice survives a reload and a Safari restart. Floor plan labels, error bar, dialogs and settings are readable in both themes. |
-| Performance | Over the hour, Safari never reloads the tab by itself and taps answer without delay. |
+| Performance | Over the hour, Safari never reloads the tab by itself (a new release reloads it once) and taps answer without delay. |
 | Automatic theme | In live mode, Automatic follows Home Assistant's sun: it turns dark when the sun sets and light when it rises, without a reload. With the sun entity unavailable it stays light. A chosen Light or Dark is never changed by the sun. |
 | Theme readability | In both themes: charts, the network map, person pictures, overlays, dialogs, warnings and disabled controls stay readable. |
 | Live screens | Energy and the network show the house's real values; parts Home Assistant does not have are left out, never shown as 0, NaN or a dash where a value belongs. |
@@ -65,9 +65,9 @@ The full checklist is above; this order finds the most in about 30 minutes. Note
 1. **Tablet, 15 minutes.** Open the dashboard, then Settings, Maintenance, Diagnostics: everything passes, and About shows the expected version. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Set a child lock PIN, lock, try a wrong PIN, unlock.
 2. **Tablet, pairing, 5 minutes.** Pair it from the phone, close Safari and restart the tablet: still paired. Set the household PIN on the phone; the Week card and the Network tab open with it and close by themselves.
 3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on.
-4. **Overnight.** Leave the tablet on the wall for 24 hours: no reload by itself, the live view still follows.
+4. **Overnight.** Leave the tablet on the wall for 24 hours: no reload by itself except for a new release, the live view still follows.
 
-Only when 1 to 4 pass do the command tests start, with the owner present: one lamp and one speaker first.
+Commands are on in production since 2026-12-24 (the owner's go, tested from a computer), so a tap on the tablet or the phone is a real one.
 
 ## Performance budgets
 
@@ -81,7 +81,7 @@ Measured on the devices themselves, live mode, signed in, over the LAN. A budget
 | A state change in Home Assistant shown | 2 s | 2 s |
 | Back to live after Wi-Fi off and on, or a wake from sleep | 15 s | 15 s |
 | Page memory after an hour (Safari, Develop menu or a reload never happening by itself) | under 150 MB, no growth after the first 10 minutes | under 150 MB, no growth after the first 10 minutes |
-| Endurance | 24 hours on the wall: no reload by itself, no frozen live view | 1 hour |
+| Endurance | 24 hours on the wall: no reload by itself except for a new release, no frozen live view | 1 hour |
 
 ## A wall tablet
 

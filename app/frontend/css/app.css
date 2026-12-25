@@ -127,6 +127,8 @@ h2 { font-size: 19px; font-weight: 600; }
 .pick-box .ic { width: 18px; height: 18px; }
 
 .toggle { position: relative; width: 62px; height: 36px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18) inset; transition: background-color 0.15s; }
+/* Drawn 36 px high, touched 44 px high. */
+.toggle::before { content: ""; position: absolute; inset: -4px 0; }
 .toggle-knob { position: absolute; left: 3px; top: 3px; width: 30px; height: 30px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
 .toggle[aria-checked="true"] { background: var(--teal-fill); }
 .toggle[aria-checked="true"] .toggle-knob { transform: translateX(26px); }

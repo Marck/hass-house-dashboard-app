@@ -19,30 +19,30 @@ Status: approved 2026-11-17. The owner gave the go for Phase 2 and decided: OIDC
 
 ## Environments
 
-Checked 2026-11-23: the code, the chart on the Helm repository's main branch, and the running deployment (read-only).
+Checked 2026-11-23, and the last column 2026-12-25: the code, the chart on the Helm repository's main branch, and the running deployment.
 
-| | Local demo | Local live | Cluster preview | Production |
+| | Local demo | Local live | Cluster preview (until 2026-12-21) | Production |
 |---|---|---|---|---|
-| Exists | Yes, on demand | Yes, on demand | Yes, since 2026-11-16 | No |
+| Exists | Yes, on demand | Yes, on demand | Became production | Yes, since 2026-12-21 |
 | Data | Synthetic, in the frontend | Live Home Assistant, read-only | Live Home Assistant, read-only (since 2026-11-18) | Live, with commands |
-| Backend runs | Developer's machine (`node app/backend/main.js` or `scripts/serve.py`) | Developer's machine, loopback only | Its own namespace in the cluster | Its own namespace (A8) |
+| Backend runs | Developer's machine (`node app/backend/main.js` or `scripts/serve.py`) | Developer's machine, loopback only | Its own namespace in the cluster | The same namespace (A8) |
 | Home Assistant credential | None; the backend refuses to start with any Home Assistant setting | Token file outside the repository | Sealed Secret in the dashboard namespace, mounted as a file | Sealed Secret |
-| Sign-in | None | None; refused unless it listens on loopback | OIDC, plus pairing | OIDC or Home Assistant account, plus pairing |
-| Reachable from | The machine, or the LAN with `serve.py` | The machine only | LAN and VPN only: not published outside the LAN, and an IP allow-list on its route | To be approved |
-| Commands | Simulated | None | None (no service call exists in the code) | Step 10, after approval |
+| Sign-in | None | None; refused unless it listens on loopback | OIDC, plus pairing | OIDC, plus pairing |
+| Reachable from | The machine, or the LAN with `serve.py` | The machine only | LAN and VPN only: not published outside the LAN, and an IP allow-list on its route | The same |
+| Commands | Simulated | None | None | On since 2026-12-24 (step 10), each one authorized by the backend |
 
 Terms, used the same way in every document:
 
 - **Demo:** the backend in demo mode, locally or from the public image. Synthetic data only.
-- **Preview:** the one cluster deployment. Live and read-only since 2026-11-18, behind sign-in. It is not a demo.
+- **Preview:** the one cluster deployment as it was from 2026-11-16 to 2026-12-21, live and read-only since 2026-11-18. It is production now.
 
 What this means:
 
 - **There is no public hosted demo.** The public artifacts are this repository and the image. The image starts in demo mode by default.
 - **The image is the same for demo and live.** It contains the read-only Home Assistant client; the mode is chosen at startup. A demo cannot reach Home Assistant because the backend refuses to start with any `HASS_` or `HOME_ASSISTANT_` setting (tested), and without a token and a network path there is nothing to connect with. Anyone running the public image would need their own token and network access to a Home Assistant to get live data. Proof and test: `docs/security-and-privacy.md`, Demo isolation.
 - **Development and production share one Home Assistant.** There is no separate development instance. Local live runs read the same house, read-only. Separation is by token and by the backend's read-only command list, not by instance.
-- **The cluster preview is the live environment.** It is not a demo any more, and it is not production: it has no commands and no production approval.
-- The preview uses the dashboard's own non-admin token since 2026-11-27 (A3).
+- **There is one deployment.** The preview became production on 2026-12-21; there is no separate preview any more.
+- It uses the dashboard's own non-admin token since 2026-11-27 (A3).
 
 ## Authentication
 
@@ -75,7 +75,7 @@ The one authoritative decision, confirmed by the owner on 2026-11-23. It describ
 
 Why its own namespace and not Home Assistant's: every application gets its own default-deny namespace. Inside Home Assistant's namespace the dashboard would share that namespace's rules; in its own namespace it reaches one port, by an explicit rule on both sides.
 
-Verified 2026-11-23: the policies above in the chart; host networking off; the dashboard is not published outside the LAN. Reported, not re-verified: that the cluster enforces NetworkPolicy (checked 2026-11-01; proving it needs a test pod, which is a cluster change and part of the security review, plan 7.4).
+Verified 2026-11-23: the policies above in the chart; host networking off; the dashboard is not published outside the LAN. Verified 2026-12-25 from the running pod: the cluster enforces the outbound rules (only the Home Assistant API port opens). Inbound: reported 2026-11-01, not re-verified; proving it needs a test pod, which has its own go (plan 7.4).
 
 Done 2026-11-23: an IP allow-list for the LAN and VPN on the dashboard's route, so the restriction does not rest on DNS alone. That it holds for traffic from outside is checked in the security review (plan 7.4).
 

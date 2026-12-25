@@ -1,6 +1,6 @@
 # Home Assistant Dashboard: Project Plan
 
-**Status:** Phase 2 in progress. Read-only live integration built (steps 1 to 9; music read-only); device commands (step 10): on in production since 2026-12-24. Details in section 11.  
+**Status:** In production since 2026-12-21, with live data; device commands on since 2026-12-24. Open: the checks on the real tablet and phone (`docs/device-testing.md`). Details in section 11.  
 **Delivery model:** Approval-gated. No implementation phase begins without explicit approval.  
 **Repository visibility:** Public from day one. Treat every committed byte, Git history entry, build log, artifact, issue, screenshot, and test fixture as public.
 
@@ -334,8 +334,8 @@ Closed: the owner moved on to Phase 2 on 2026-11-15. Open items below need the o
 ### 5.5 Responsive and performance
 
 - [x] Define tablet/desktop and narrow-phone layouts.
-- [ ] Test the tablet's and the phone's logical viewport sizes.
-- [ ] Test iPad portrait/landscape and iPhone portrait.
+- [x] Test the tablet's and the phone's logical viewport sizes. With live data in a desktop browser, 2026-12-25: 1024 x 768, 768 x 1024, 390 x 844 and 844 x 390, every screen; nothing cut off, nothing scrolls sideways.
+- [ ] Test iPad portrait/landscape and iPhone portrait. iPad: both, in Safari on a simulated one (2026-12-25), with holding to unlock, dimming, pulling a sheet closed and following a new release. Open: the real tablet with its older Safari, and the phone.
 - [x] Avoid unnecessary animation and respect reduced-motion preferences.
 - [x] Keep charts/artwork lightweight and avoid large runtime bundles.
 - [x] Check keyboard navigation, visible focus, accessible names and touch targets.
@@ -408,7 +408,7 @@ Accepted when: the tabs and the overview follow playback without a reload; a gro
 - [x] Heating target temperature can be set the same way as the AC. (Unit tests; browser check.)
 - [x] Using only the UI, a floor named "Attic" can be added and a room moved onto it; both survive a reload. (Browser check.)
 - [x] Cards can be reordered, removed, restored and reset; the result survives a reload. (Unit test; browser check.)
-- [ ] All edit actions work by touch and by keyboard without dragging. (Every control is a button, select or text field and nothing needs dragging; keyboard checked in the browser; not yet checked on a touch device.)
+- [x] All edit actions work by touch and by keyboard without dragging. (Every control is a button, select or text field and nothing needs dragging; keyboard checked in the browser. By touch in Safari on a simulated iPad, 2026-12-25: cards moved, hidden and put back; a room moved up and to another floor; a floor added, named and removed.)
 - [x] A room can be linked to two mock areas and its entity list follows; a deleted mock area shows a warning. (Unit tests; browser check.)
 - [x] The EV card is off by default; after enabling and mapping entities it shows only the mapped statistics. (Unit tests; browser check.)
 - [x] Network views follow the configured sources; with neither source the network screen is hidden. (Unit tests; browser check.)
@@ -460,7 +460,8 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 - [x] Initial loading, live updates and reconnection, against the fake Home Assistant.
 - [x] Browser traffic goes to the dashboard backend only (`connect-src 'self'` in the page's policy).
 - [x] Each control and its failure path: step 10. Every control tapped against a fake Home Assistant; on real devices lamps, heating, air conditioning and a speaker group (2026-12-24 and 25).
-- [ ] English, Dutch and every theme with live data on the preview, and the tablet and phone: `docs/device-testing.md`.
+- [x] English, Dutch, Light and Dark with live data: every screen in production, in a desktop browser (2026-12-25). Automatic follows the sun state.
+- [ ] The same on the tablet and the phone: `docs/device-testing.md`.
 - [ ] Load time, memory, latency and long-session stability on the devices: `docs/device-testing.md`.
 
 ### 6.6 Configurable layout and controls
@@ -518,10 +519,10 @@ Built (milestones 2, 3 and 5); verification status in the milestone tracker.
 - [x] No HA credentials are exposed to browser code, storage or network responses. Tests, the allowlist filter and the image scans.
 - [x] Required integration categories work or have documented limitations. Steps 4 to 9, limits in `docs/phase-2-architecture.md`.
 - [ ] Tablet and phone usability/performance tests pass.
-- [ ] Language and theme behavior pass with live state.
+- [x] Language and theme behavior pass with live state. Checked in production, 2026-12-25; on the tablet and phone in section 6.5.
 - [x] Local setup is repeatable without committing secrets. `README.md`, `docs/deployment.md`.
 - [x] Public-repository privacy review passes. Audit 2026-11-23, images rescanned 2026-11-29.
-- [ ] User explicitly approves Phase 2 before Phase 3.
+- [ ] User explicitly approves Phase 2 before Phase 3. Overtaken: the owner approved Phase 3 and the production rollout on 2026-12-21 (approval log), with the device checks still open.
 
 ## 7. Phase 3: Kubernetes/k3s cluster deployment
 
@@ -677,7 +678,7 @@ Result
 - [x] Secret scanning and dependency scanning pass. Privacy check in every verify; `npm audit` 0 vulnerabilities on 2026-11-30.
 - [x] Public fixtures/screenshots are synthetic and sanitized.
 - [x] Browser never receives HA credentials. Tested.
-- [ ] Access boundaries match approved architecture.
+- [x] Access boundaries match approved architecture. Checked in production, 2026-12-25: without a session every API route answers 401 and every page leads to the sign-in; a paired tablet gets 403 for managing devices, changing settings and what waits for the household PIN; from the running pod only the Home Assistant API port opens, while the internet, the Kubernetes API and another application are refused, so the cluster does enforce the NetworkPolicy.
 
 ### Accessibility and usability
 
@@ -786,13 +787,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.26.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.26.1, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.26.0 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.26.1 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -814,6 +815,8 @@ Production runs release v0.26.0 (2026-12-25). Work merged after that is not in p
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
 | Security review (7.4) | Review done 2026-12-20 (code and the running preview, no test pod); its fixes are merged (#101 to #110) and in v0.16.0; approved by the owner 2026-12-21. The outside review's fixes (#115) are in v0.17.0 | | | |
+
+On 2026-12-25 every screen was opened in production with live data (tablet and phone sizes, English and Dutch, Light and Dark), which covers the "not inspected" notes above for rooms, energy and music; the Network tab waits for the household PIN and was checked only up to that question.
 
 Explicitly outstanding until tested on the hardware: **Safari 15 cookie persistence on the tablet**, and **all phone acceptance** (`docs/device-testing.md`). Neither may be marked done from an emulator or a desktop browser.
 
@@ -856,14 +859,14 @@ Explicitly outstanding until tested on the hardware: **Safari 15 cookie persiste
 | Releases (merge, version, tag, image, image pin in the dashboard's chart) | Standing permission: preview since 2026-11-29, production since 2026-12-24, within that scope |
 | Security review test pod | Separate approval required |
 | Other cluster or infrastructure changes | Separate approval required |
-| Full Phase 3 and production | Approved 2026-12-21, commands off |
+| Full Phase 3 and production | Approved 2026-12-21, commands off; commands on since 2026-12-24 |
 
 
 - Phase 0 and Phase 1: approved and closed.
-- Phase 2: approved, being built. Read-only until step 10 is built, reviewed, tested on the devices and turned on by the owner.
-- Phase 3: approved, in production since 2026-12-21, read-only.
+- Phase 2: approved and built. Commands (step 10) turned on by the owner 2026-12-24; the tests on the tablet and phone are open.
+- Phase 3: approved, in production since 2026-12-21.
 - Standing permission: merging pull requests in this repository and releasing them (version, tag, image, and the image pin in the dashboard's chart), each after the local checks and CI pass. To the preview since 2026-11-29, to production since 2026-12-24.
-- Each of these still needs the owner's explicit go, even inside an approved phase: turning on commands (step 10), other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
+- Each of these still needs the owner's explicit go, even inside an approved phase: a new kind of command, other cluster or chart changes, giving the cluster a new Home Assistant credential, and building a design that is waiting for approval.
 - Merging a pull request in this repository changes neither the image nor the cluster.
 
 ### External review
@@ -1093,6 +1096,7 @@ Append an entry whenever meaningful work is completed:
   - A tablet learns only of the scripts that have a button.
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
+- Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
 - Released v0.25.3 (2026-12-25): the music card shows no volume for a speaker that is off. It showed 0, but Home Assistant does not say the volume of a speaker that is off; a room's sheet already left it out.
 - Released v0.25.2 (2026-12-25), after two real speakers played at once and a look through every screen with real data:
   - The biggest users of the day go by the device's name. They were called after the meter, such as "Energy consumed", the same for several devices; the sensors in the energy settings had the same problem.

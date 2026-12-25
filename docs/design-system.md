@@ -36,7 +36,7 @@ On a landscape tablet and a computer a card moves within its own group (beside t
 
 ## Components
 
-Card, tile, chip, button (default, solid, gold, dashed, danger), icon button, segmented control, toggle, range, text field, select, banner, sheet, menu, toast. Buttons, fields and list rows are at least 44 px high; a toggle is 62 x 36 px.
+Card, tile, chip, button (default, solid, gold, dashed, danger), icon button, segmented control, toggle, range, text field, select, banner, sheet, menu, toast. Buttons, fields and list rows are at least 44 px high; a toggle is drawn 62 x 36 px and can be touched 44 px high.
 
 Every card starts with the same header: an icon in a circle and a title; the small capitals are for sections inside a sheet. A segmented control picks one of a few short choices and wraps instead of scrolling sideways; where several can be on, use chips with a check mark. A button that hides something says hide, not remove. Colour never carries a state alone: add a word, a mark or a pattern.
 

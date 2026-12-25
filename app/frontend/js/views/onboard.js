@@ -32,8 +32,11 @@ function liveConnection({ s, t, f }) {
   const text = ok && h.loaded ? t('onboard.connection.live', { areas: f.num(h.areas), entities: f.num(h.entities) })
     : t(`onboard.connection.${{ connected: 'connecting', auth_failed: 'authFailed' }[h.state] || h.state}`);
   const dot = ok ? 'is-ok' : h.state === 'connecting' ? 'is-warn' : 'is-off';
+  // Whether a tap switches anything: the backend's own answer; until it is there, neither is claimed.
+  const commands = s.tablet && s.tablet.commands;
+  const help = commands ? ` ${t(commands === 'on' ? 'onboard.connection.commandsOn' : 'onboard.connection.commandsOff')}` : '';
   return `${row('home', t('onboard.connection.name'), `<i class="dot ${dot}"></i> ${text}`, '')}
-    <p class="muted ed-gap">${t('onboard.connection.liveHelp')}</p>`;
+    <p class="muted ed-gap">${t('onboard.connection.liveHelp')}${help}</p>`;
 }
 
 function connection({ s, d, t, f }) {

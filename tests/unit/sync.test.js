@@ -251,3 +251,39 @@ test('a tablet takes the full configuration when its household window opens, at 
   await tablet.sync.pull();
   assert.equal(tablet.config.people, undefined, 'and dropped again when it closes');
 });
+
+test('a rebuild while a save is on its way, or after it failed, keeps the newest edit', async () => {
+  const api = backend({ version: 1, floors: ['ground'] });
+  let broken = false;
+  const phone = device({ fetch: (...args) => (broken ? Promise.reject(new Error('offline')) : api.fetch(...args)) });
+  await phone.sync.pull();
+  const rebuild = () => { phone.config = JSON.parse(JSON.stringify(phone.sync.config())); }; // main.js, when every state comes in again
+  const add = (floor) => { phone.config = { version: 1, floors: [...phone.config.floors, floor] }; return phone.sync.push(); };
+  const waits = []; // each save is answered when the test says so
+  const slow = () => { api.server.delay = new Promise((done) => { waits.push(done); }); };
+  slow();
+  const first = add('first');
+  rebuild();
+  assert.deepEqual(phone.config.floors, ['ground', 'first'], 'during the first save');
+  add('second');
+  rebuild();
+  assert.deepEqual(phone.config.floors, ['ground', 'first', 'second'], 'queued behind the first save');
+  slow();
+  waits[0]();
+  while (api.server.puts < 2) await new Promise((done) => { setImmediate(done); });
+  rebuild();
+  assert.deepEqual(phone.config.floors, ['ground', 'first', 'second'], 'the first save done, the second on its way');
+  waits[1]();
+  await first;
+  rebuild();
+  assert.deepEqual(phone.config.floors, ['ground', 'first', 'second']);
+  assert.deepEqual(api.server.config.floors, ['ground', 'first', 'second']);
+  api.server.delay = null;
+  broken = true;
+  await add('third');
+  rebuild();
+  assert.deepEqual(phone.config.floors, ['ground', 'first', 'second', 'third'], 'the save failed, the edit stays');
+  broken = false;
+  await add('fourth');
+  assert.deepEqual(api.server.config.floors, ['ground', 'first', 'second', 'third', 'fourth'], 'and goes along with the next save');
+});
