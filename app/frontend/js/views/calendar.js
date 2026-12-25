@@ -44,7 +44,7 @@ function chip(c, ev, day, monday) {
   // The demo's titles are translation keys; a live title is the calendar's own text.
   const text = ev.title ? (c.d.live ? esc(ev.title) : t(ev.title)) : t('cal.untitled');
   const title = ev.private ? `${icon('lock')}<span>${t('cal.private')}</span>` : `<span>${text}</span>`;
-  return `<li class="cal-ev cal-${colour}${ev.private ? ' is-private' : ''}"><small>${when}</small><b>${title}</b></li>`;
+  return `<li class="cal-ev cal-${colour}${ev.private ? ' is-private' : ''}"><small>${when}</small><b${ev.private || /\s/.test(text) ? '' : ' class="is-word"'}>${title}</b></li>`;
 }
 
 /**

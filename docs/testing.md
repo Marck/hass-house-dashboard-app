@@ -27,6 +27,8 @@ The views are string renderers, so the tests render the whole UI in Node.
 | `layout.test.js` | The generated floor plan and the network map never overlap, including 200 random floors |
 | `render.test.js` | No artwork on phones; button positions; "not configured is hidden, missing is an error"; card editing; network sources; typed names are escaped; every action the views emit has a handler |
 | `home-layout.test.js` | The home screen per layout: which cards sit beside the floor plan, moving cards within a column, chips and people that wrap, the phone's title and one line of facts, one theme choice everywhere |
+| `dimming.test.js` | Which lamps can dim, one command per slider within 1 to 100, the picked value stays until it is answered, only the newest value of a slider is sent, no slider inside a button |
+| `scenes.test.js` | A scene reaches the browser without when it ran, is a button only once a person chose it, and shows in its room; which speakers a room plays, through their group or on their own |
 | `review-high.test.js` | The design review's other high findings: the status before the artwork on Energy, no state word on a button, one data state (demo, live, offline since), exactly the blocked controls marked while locked, the setup's buttons |
 | `contrast.test.js` | WCAG AA contrast of text pairs in both themes |
 | `lock.test.js` | Child lock: what each level blocks, unknown actions are blocked, every action the app emits is classified, PIN handling, the locked top bar, the lock is not in the exported configuration; diagnostics; build information |

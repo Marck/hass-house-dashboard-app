@@ -54,6 +54,7 @@ function buildRegistry(seed) {
     (a.switches || []).forEach((id) => viaDevice(id, 'switch'));
     (a.climate || []).forEach((id) => viaDevice(id, 'climate'));
     (a.speakers || []).forEach((id) => viaDevice(id, 'speaker'));
+    (a.scenes || []).forEach((id) => { entities[id] = { kind: 'scene', area: areaId }; });
     if (a.door) entities[`door_${num}`] = { kind: 'door', area: areaId, door: a.door };
     if (a.history) entities[`motion_${num}`] = { kind: 'motion', area: areaId, motion: a.motion || null, history: a.history };
     if (a.temp !== undefined) entities[`temp_${num}`] = { kind: 'temp', area: areaId, temp: a.temp };
@@ -131,7 +132,7 @@ export function createFixture() {
     ha: buildRegistry({
       area_01: {
         nameKey: 'room.living', temp: 21, motion: 'now', history: motionHistory(11, 2), door: { nameKey: 'door.patio', open: false, battery: 42 },
-        climate: ['climate_01', 'climate_02'], lights: ['light_01', 'light_02', 'light_03'], switches: ['switch_01'], speakers: ['media_01'],
+        climate: ['climate_01', 'climate_02'], lights: ['light_01', 'light_02', 'light_03'], switches: ['switch_01'], speakers: ['media_01'], scenes: ['scene_01'],
       },
       area_02: { nameKey: 'room.kitchen', temp: 20, motion: null, history: motionHistory(12, 0), lights: ['light_04', 'light_05'], switches: ['switch_02'], speakers: ['media_02'] },
       area_03: { nameKey: 'room.dining', temp: 18, motion: 'now', history: motionHistory(13, 3), door: { nameKey: 'door.side', open: true, battery: 88 }, lights: ['light_06'], speakers: ['media_08'] },
@@ -140,7 +141,7 @@ export function createFixture() {
       area_06: { nameKey: 'area.laundry', switches: ['switch_03'] },
       area_07: { nameKey: 'room.bedroom1', temp: 19, motion: null, history: motionHistory(17, 0), lights: ['light_09', 'light_10'], climate: ['climate_04'], speakers: ['media_03'] },
       area_08: { nameKey: 'room.bedroom2', temp: 19, motion: null, history: motionHistory(18, 0), lights: ['light_11'] },
-      area_09: { nameKey: 'room.office', temp: 20, motion: 'recent', history: motionHistory(19, 0), lights: ['light_12'], switches: ['switch_04'], speakers: ['media_04'] },
+      area_09: { nameKey: 'room.office', temp: 20, motion: 'recent', history: motionHistory(19, 0), lights: ['light_12'], switches: ['switch_04'], speakers: ['media_04'], scenes: ['scene_02'] },
       area_10: { nameKey: 'room.landing', temp: 20, lights: ['light_13'] },
       area_11: { nameKey: 'room.bath2', temp: 20, motion: null, history: motionHistory(21, 0), lights: ['light_14'] },
       area_12: { nameKey: 'room.patio', motion: 'recent', history: motionHistory(22, 0), lights: ['light_15', 'light_16'], speakers: ['media_05'] },
@@ -157,8 +158,8 @@ export function createFixture() {
       light_01: light('light.left', { feed: 'switch_01' }),
       light_02: light('light.right', { feed: 'switch_01' }),
       light_03: light('light.accent', { feed: 'switch_01' }),
-      light_04: light('light.ceiling'),
-      light_05: light('light.counter'),
+      light_04: light('light.ceiling', { dims: true, brightness: null }),
+      light_05: light('light.counter', { dims: true, brightness: null }),
       light_06: light('light.table'),
       light_07: light('light.ceiling'),
       light_08: light('light.mirror'),
@@ -212,6 +213,10 @@ export function createFixture() {
       media_06: { kind: 'group', nameKey: 'spk.groupUpper', members: ['media_03', 'media_04'], state: 'playing', titleKey: 'music.track2', artistKey: 'music.artist2', art: 'b', volume: 20, features: ['play', 'prev', 'next', 'volume', 'stop'] },
       media_07: { kind: 'speaker', nameKey: 'spk.bath', state: 'idle', titleKey: 'music.track3', artistKey: 'music.artist3', art: 'c', volume: 25, features: ['play', 'prev', 'next', 'volume', 'stop', 'group'] },
       media_08: { kind: 'speaker', nameKey: 'spk.dining', state: 'idle', titleKey: 'music.track3', artistKey: 'music.artist3', art: 'c', volume: 28, features: ['play', 'prev', 'next', 'volume', 'stop', 'group'] },
+    },
+    scenes: {
+      scene_01: { nameKey: 'scene.movie', reachable: true },
+      scene_02: { nameKey: 'scene.focus', reachable: true },
     },
     tempGroups: [], // temporary groups made in the dashboard: [{ id, members }]
 

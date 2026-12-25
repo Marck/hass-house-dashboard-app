@@ -196,12 +196,12 @@ test('live states: loaded, kept current, and never with a credential or who did 
   assert.deepEqual(all['camera.door_one'].a, {}, 'a camera\'s state only: never its picture URL or access token');
   assert.equal(ha.status().states, 2);
   await until(() => changes.some((c) => c.reset));
-  fake.pushStates({ c: { 'light.lamp_one': { '+': { s: 'off', a: { brightness: 0 }, lc: 3 }, '-': { a: ['friendly_name'] } } } });
+  fake.pushStates({ c: { 'light.lamp_one': { '+': { s: 'off', a: { brightness: 0, effect: 'x' }, lc: 3 }, '-': { a: ['friendly_name'] } } } });
   fake.pushStates({ a: { 'sensor.new_one': { s: '21', a: {}, lc: 4 } }, r: ['camera.door_one'] });
   await until(() => changes.some((c) => c.set && 'sensor.new_one' in c.set));
   const last = changes.filter((c) => !c.reset);
   const set = Object.assign({}, ...last.map((c) => c.set));
-  assert.deepEqual(set['light.lamp_one'], { s: 'off', a: {}, lc: 3 }, 'brightness is not on the allowlist (the dashboard does not read it)');
+  assert.deepEqual(set['light.lamp_one'], { s: 'off', a: { brightness: 0 }, lc: 3 }, 'the brightness, for the slider, and no other new attribute');
   assert.deepEqual(set['sensor.new_one'], { s: '21', a: {}, lc: 4 });
   assert.ok(last.some((c) => c.remove.includes('camera.door_one')), 'its removal is announced');
   assert.ok(!ha.states()['camera.door_one']);

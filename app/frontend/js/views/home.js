@@ -1,6 +1,6 @@
 // Screen D: whole-home overview.
 import { weekCard } from './calendar.js';
-import { personHidden, HOME_SIDE } from '../config.js';
+import { personHidden, homePlace, planBeside } from '../config.js';
 import { icon } from '../icons.js';
 import { homeSummary, roomSummary, outsideLights } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
@@ -8,6 +8,7 @@ import { sunArc } from '../charts.js';
 import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
+import { homeScenes } from './scenes.js';
 import { householdOpen, needsHousehold } from './tablet.js';
 
 function roomList(c, floor) {
@@ -53,6 +54,7 @@ function lightsCard(c) {
       <button type="button" class="btn btn-solid" ${act('scene', 'all-off')}>${icon('power')}<span>${t('home.btn.allOff')}</span></button>
       ${outsideLights(c.d).length ? `<button type="button" class="btn btn-gold" ${act('scene', 'evening')}>${icon('sun')}<span>${t('home.btn.evening')}</span></button>` : ''}
     </div>
+    ${homeScenes(c)}
   </section>`;
 }
 
@@ -158,10 +160,11 @@ export function homeView(c) {
       ${s.planEdit && !s.locked ? planEditor(c) : ''}
     </section>`;
 
-  // Landscape tablet: the cards for daily use sit beside the floor plan, on the first screen.
-  const beside = (id) => HOME_SIDE.includes(id);
-  const side = landscape ? cardGrid(c, 'home', HOME_CARDS, 'home-side', beside) : '';
+  // Landscape tablet and computer: the cards for daily use sit beside the floor plan, on the first screen.
+  const at = (place) => (id) => homePlace(id) === place;
+  const side = planBeside(s.layout) ? cardGrid(c, 'home', HOME_CARDS, 'home-side', at('side')) : '';
   if (!side.includes('card-slot')) return `${main}${cardGrid(c, 'home', HOME_CARDS, 'grid-home')}`;
-  return `<div class="home-split"><div class="home-main">${main}</div>${side}</div>
-    ${cardGrid(c, 'home', HOME_CARDS, 'grid-home', (id) => !beside(id))}`;
+  const under = cardGrid(c, 'home', HOME_CARDS, 'home-under', at('under'));
+  return `<div class="home-split"><div class="home-main">${main}${under.includes('card-slot') ? under : ''}</div>${side}</div>
+    ${cardGrid(c, 'home', HOME_CARDS, 'grid-home', at('below'))}`;
 }

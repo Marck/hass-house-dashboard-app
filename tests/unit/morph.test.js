@@ -149,6 +149,6 @@ test('background renders patch; a tap still draws afresh', () => {
   const body = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)));
   assert.match(body('liveRefresh'), /render\(\{ patch: true \}\)/);
   assert.match(body('renderWhenQuiet'), /render\(\{ patch: true \}\)/);
-  assert.match(body('render'), /morphChildren\(root, fresh\.content, active\)/);
+  assert.match(body('render'), /morphChildren\(root, fresh\.content, active && isField\(active\) \? active : null\)/);
   assert.equal(src.split('render({ patch: true })').length - 1, 2, 'only the two background paths patch');
 });

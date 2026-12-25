@@ -4,6 +4,8 @@ import { esc } from '../util.js';
 import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from '../model.js';
 import { thermoScale } from '../charts.js';
 import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar, dataState } from './parts.js';
+import { roomMusic } from './music.js';
+import { roomScenes } from './scenes.js';
 
 const MODE_ICONS = { auto: 'auto', heat_cool: 'auto', cool: 'snow', dry: 'drop', heat: 'flame', fan: 'fan' };
 const DEMO_MODES = ['auto', 'cool', 'dry', 'heat', 'fan'];
@@ -147,6 +149,13 @@ function switchTile(c, sw, short) {
 /** The room's switches that power its lights: shown with the lights, where their effect is. */
 const feedersOf = (d, room) => room.switches.filter((sw) => room.lights.some((lid) => d.lights[lid].feed === sw));
 
+/** The brightness of a lamp that can dim. Moving it switches a lamp on that is off. */
+function dimmer(c, lid, name, state) {
+  const { brightness, dims } = c.d.lights[lid];
+  if (!dims || state === 'unavailable') return '';
+  return `<div class="dimmer"><input type="range" class="range" min="1" max="100" step="1" value="${brightness || 1}" aria-label="${c.t('light.brightness', { name })}" aria-valuetext="${brightness ? c.f.pct(brightness) : c.t('light.state.off')}" data-input="dim" data-arg="${esc(lid)}" data-fid="dim:${esc(lid)}"></div>`;
+}
+
 function lightsSection(c, id, sum, missing) {
   const { d, t, tx, f } = c;
   const room = d.rooms[id];
@@ -156,8 +165,9 @@ function lightsSection(c, id, sum, missing) {
     const name = short || d.lights[lid].nameKey;
     const quiet = state === 'unavailable' && ignoredOffline(d, lid) ? ' is-quiet' : '';
     if (readOnlyEntity(d, lid)) return `<li>${lockedTile(c, 'bulb', name, t(`light.state.${state}`), `light is-${state}${quiet}`)}</li>`;
-    return `<li><button type="button" class="tile light is-${state}${quiet}" aria-pressed="${state === 'on'}"${state === 'unavailable' ? ' aria-disabled="true"' : ''} ${act('light', lid)}>
-      <span class="ic-box">${icon('bulb')}</span><b>${t(name)}</b><small>${t(`light.state.${state}`)}</small></button></li>`;
+    const slider = dimmer(c, lid, tx(name), state);
+    return `<li${slider ? ' class="light-cell"' : ''}><button type="button" class="tile light is-${state}${quiet}" aria-pressed="${state === 'on'}"${state === 'unavailable' ? ' aria-disabled="true"' : ''} ${act('light', lid)}>
+      <span class="ic-box">${icon('bulb')}</span><b>${t(name)}</b><small>${t(`light.state.${state}`)}${slider ? `<span data-bind="dim:${esc(lid)}">${d.lights[lid].brightness ? ` · ${f.pct(d.lights[lid].brightness)}` : ''}</span>` : ''}</small></button>${slider}</li>`;
   });
   const feeds = [...new Set(room.lights.map((lid) => d.lights[lid].feed).filter((sw) => sw && !d.switches[sw].on))];
   const banner = feeds.map((sw) => `<div class="banner is-warn" role="status"><p>${t('room.switchOff', { name: tx(d.switches[sw].nameKey) })}</p>
@@ -233,7 +243,7 @@ export function roomSheet(c, id) {
 
   const missing = (kind) => room.missingEntities.filter((eid) => kindOf(eid) === kind);
   const others = room.missingEntities.filter((eid) => !['light', 'switch', 'climate'].includes(kindOf(eid)));
-  const body = cameraSection(c, id) + climateSection(c, id, missing('climate')) + lightsSection(c, id, sum, missing('light')) + motionSection(c, id) + powerSection(c, id, missing('switch'));
+  const body = cameraSection(c, id) + climateSection(c, id, missing('climate')) + lightsSection(c, id, sum, missing('light')) + roomScenes(c, id) + roomMusic(c, id) + motionSection(c, id) + powerSection(c, id, missing('switch'));
 
   return `<div class="sheet-backdrop" data-action="close-sheet"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">

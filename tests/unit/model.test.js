@@ -38,7 +38,8 @@ test('a room shows the entities of its linked areas, directly and through device
   assert.equal(by.light_01.via, 'device');
   assert.equal(by.door_01.via, 'area');
   assert.equal(by.media_01.via, 'device', 'a speaker belongs to a room like any other entity');
-  assert.equal(living.list.length, 10);
+  assert.equal(by.scene_01.via, 'area');
+  assert.equal(living.list.length, 11);
   assert.equal(living.filtered, 3, 'one diagnostic entity per light is left out');
   assert.ok(!living.list.some((e) => e.kind === 'signal'));
   assert.deepEqual(living.missingAreas, []);
