@@ -88,7 +88,7 @@ function controls(c, tg) {
   if (p.state === 'unavailable') return `<p class="menu-note is-warn">${t('music.unavailable', { name })}</p>`;
   const members = memberVolumes(c, tg);
   // Above the speakers of a group its own volume has a name, like theirs.
-  const volume = can(p, 'volume') ? `<div class="volume">${members ? `<span class="member-name">${t('music.groupVolume')}</span>` : icon('volume')}
+  const volume = hasVolume(p) ? `<div class="volume">${members ? `<span class="member-name">${t('music.groupVolume')}</span>` : icon('volume')}
       ${volumeSlider(c, id, p.volume, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}</div>` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
