@@ -29,8 +29,10 @@ const RAW = [
   { entity_id: 'light.other', device_id: 'other' },
   { entity_id: 'media_player.speaker', device_id: 'spk' },
   { entity_id: 'light.no_device', device_id: null },
+  { entity_id: 'script.cinema', device_id: null },
+  { entity_id: 'script.report', device_id: null },
 ];
-const PRIVATE = ['alarm_control_panel.house', 'binary_sensor.house_ready', 'binary_sensor.nursery_person', 'camera.nursery', 'light.nursery_indicator', 'lock.front', 'sensor.front_last_opened_by', 'switch.nursery_privacy_mode'];
+const PRIVATE = ['alarm_control_panel.house', 'binary_sensor.house_ready', 'binary_sensor.nursery_person', 'camera.nursery', 'light.nursery_indicator', 'lock.front', 'script.cinema', 'script.report', 'sensor.front_last_opened_by', 'switch.nursery_privacy_mode'];
 const CAMERA_PARTS = ['binary_sensor.nursery_person', 'camera.nursery', 'light.nursery_indicator', 'switch.nursery_privacy_mode'];
 const ALL = RAW.map((e) => e.entity_id).sort();
 const VISIBLE = ALL.filter((id) => !PRIVATE.includes(id));
@@ -153,6 +155,20 @@ test('a camera made visible to guests takes its own parts along, and nothing els
     await h.ask('PUT', '/api/config', 'person', { revision: 0, config: { version: 1, entities: { 'camera.nursery': { guest: true } } } });
     const seen = keys(await h.ask('GET', '/api/ha/states', 'tablet'));
     assert.deepEqual(seen, [...VISIBLE, ...CAMERA_PARTS].sort());
+  } finally {
+    h.close();
+  }
+});
+
+test('a tablet learns of a script only when a person made a button of it', async () => {
+  const h = await house();
+  try {
+    const save = (revision, entities) => h.ask('PUT', '/api/config', 'person', { revision, config: { version: 1, entities } });
+    await save(0, { 'script.cinema': { commands: true }, 'script.report': { ignoreOffline: true, guest: true } });
+    assert.deepEqual(keys(await h.ask('GET', '/api/ha/states', 'tablet')), [...VISIBLE, 'script.cinema'].sort());
+    for (const path of ['/api/ha/registry', '/api/config']) assert.deepEqual(named((await h.ask('GET', path, 'tablet')).text, PRIVATE), ['script.cinema'], path);
+    await save(1, { 'script.cinema': { commands: false } });
+    assert.deepEqual(keys(await h.ask('GET', '/api/ha/states', 'tablet')), VISIBLE);
   } finally {
     h.close();
   }

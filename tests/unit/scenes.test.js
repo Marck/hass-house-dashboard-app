@@ -15,12 +15,14 @@ const REGISTRY = {
   floors: [{ id: 'g', name: 'Ground', level: 0 }], areas: AREAS, devices: 0,
   entities: [
     entity('scene.reading', 'Study - Reading'), entity('scene.film', 'Lounge room - Film'), entity('scene.party', 'Party <b>'), entity('scene.gone', 'Study - Old', 'lounge'),
+    entity('script.cinema', 'Lounge room - Cinema'), entity('script.busy', 'Clean up'),
     entity('media_player.study', 'Study'), entity('media_player.all', 'Study speakers'), entity('light.x', 'Study'),
   ],
 };
 const speaker = (s, title) => ({ s, a: { device_class: 'speaker', supported_features: 16389, volume_level: 0.4, ...(title ? { media_title: title } : {}) }, lc: 1 });
 const STATES = {
   'scene.reading': { s: 'ready', a: {}, lc: null }, 'scene.film': { s: 'ready', a: {}, lc: null }, 'scene.party': { s: 'ready', a: {}, lc: null }, 'scene.gone': { s: 'unavailable', a: {}, lc: null },
+  'script.cinema': { s: 'ready', a: {}, lc: null }, 'script.busy': { s: 'running', a: {}, lc: null },
   'media_player.study': speaker('paused', 'Song'), 'media_player.all': speaker('idle'), 'light.x': { s: 'off', a: {}, lc: 1 },
 };
 function live(tweak) {
@@ -52,7 +54,7 @@ test('a speaker or scene without an area belongs to the room it is named after, 
   const { d, cfg } = live();
   const study = roomEntities(d, cfg.rooms.study).list;
   assert.deepEqual(study.map((e) => [e.id, e.via]), [['scene.reading', 'name'], ['media_player.study', 'name']]);
-  assert.deepEqual([...d.rooms.lounge.scenes].sort(), ['scene.film', 'scene.gone'], 'an area in Home Assistant wins');
+  assert.deepEqual([...d.rooms.lounge.scenes].sort(), ['scene.film', 'scene.gone', 'script.cinema'], 'an area in Home Assistant wins');
 });
 
 test('no scene is a button until a person chose it; the demo shows its own', () => {
@@ -71,19 +73,23 @@ test('a scene button is one command for that scene, and none when it is unavaila
 
 test('home shows every chosen scene, a room its own without the room name', () => {
   const buttons = (html) => [...html.matchAll(/data-action="ha-scene" data-arg="([^"]+)"[^>]*>.*?<span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]);
-  LAYOUTS.forEach((layout) => assert.deepEqual(buttons(render({ state: { layout } })), [['scene_01', 'Movie night'], ['scene_02', 'Focus']], layout));
+  LAYOUTS.forEach((layout) => assert.deepEqual(buttons(render({ state: { layout } })), [['scene_02', 'Focus'], ['scene_01', 'Movie night']], layout));
   const sheet = (html) => html.slice(html.indexOf('class="sheet"'));
   const named = { tweak: (cfg, d) => { Object.assign(d.scenes.scene_01, { nameKey: { text: 'Lounge - TV <i>' }, shortKey: { text: 'TV <i>' } }); } };
   assert.deepEqual(buttons(sheet(render({ ...named, state: { room: 'room_01' } }))), [['scene_01', 'TV &lt;i&gt;']]);
   assert.deepEqual(buttons(sheet(render({ state: { room: 'room_02' } }))), []);
 });
 
-test('the settings list every scene; turning one on takes a second tap', () => {
-  const html = (state) => render({ state: { settings: true, settingsTab: 'household', ...state }, tweak: (cfg) => { cfg.entities = { scene_01: { commands: true } }; } });
-  const row = (text, id) => text.match(new RegExp(`aria-checked="(\\w+)"[^>]*data-action="entity-commands" data-arg="${id}"`))[1];
-  const plain = html({});
-  assert.deepEqual([row(plain, 'scene_01'), row(plain, 'scene_02')], ['true', 'false']);
-  assert.ok(!plain.includes('A scene can switch anything') && html({ confirm: 'cmd:scene_02' }).includes('A scene can switch anything'));
+test('the settings list every scene and script with its kind, and choosing one is one tap', () => {
+  const html = (state) => render({ state: { settings: true, settingsTab: 'household', ...state }, tweak: (cfg, d) => {
+    d.scenes['script.cinema'] = { nameKey: { text: 'A cinema <i>' }, shortKey: null, reachable: true, running: false };
+    cfg.entities = { scene_01: { commands: true } };
+  } });
+  const rows = [...html({}).matchAll(/<b>([^<]*)<\/b><small>(Scene|Script) ·.*?aria-checked="(\w+)"[^>]*data-action="entity-commands" data-arg="([^"]+)"/gs)].map((m) => m.slice(1).join(' | '));
+  assert.deepEqual(rows, ['Focus | Scene | false | scene_02', 'Movie night | Scene | true | scene_01', 'A cinema &lt;i&gt; | Script | false | script.cinema']);
+  assert.equal(html({ confirm: 'cmd:scene_02' }), html({}), 'nothing on the screen waits for a second tap');
+  assert.ok(html({}).includes('A script can do anything in Home Assistant'));
+  assert.ok(!render({ state: { settings: true, settingsTab: 'household' } }).includes('A script can do anything'), 'no scripts, no warning about them');
 });
 
 test('a room plays its own speakers; one that plays along with a group is played through the group', () => {
@@ -114,4 +120,29 @@ test('the music of a room: its title, buttons for the target and a volume for th
   const gone = render({ state: { room: 'room_01' }, tweak: (cfg, d) => { d.speakers.media_01.state = 'unavailable'; } });
   const sheet = gone.slice(gone.indexOf('class="room-music"'));
   assert.ok(sheet.includes('is unavailable') && !sheet.slice(0, sheet.indexOf('</ul>')).includes('data-action="music"'));
+});
+
+test('a script is a button like a scene: it says when it runs, never when it last ran', () => {
+  const clean = (s) => cleanState({ s, a: { friendly_name: 'Cinema', last_triggered: '2026-10-28T17:53:31+00:00', current: 1 }, lc: 5 }, 'script.cinema');
+  assert.deepEqual(clean('off'), { s: 'ready', a: { friendly_name: 'Cinema' }, lc: null });
+  assert.deepEqual(clean('on'), { s: 'running', a: { friendly_name: 'Cinema' }, lc: null });
+  assert.equal(clean('unavailable').s, 'unavailable');
+  const { d } = live((cfg) => { cfg.entities = { 'script.cinema': { commands: true }, 'script.busy': { commands: true } }; });
+  assert.deepEqual(chosenScenes(d), ['script.cinema', 'script.busy']);
+  assert.deepEqual(toCommand('ha-scene', 'script.cinema', '', d), { command: 'script.turn_on', entity: 'script.cinema' });
+  assert.equal(toCommand('ha-scene', 'script.busy', '', d), null, 'a running script is not started again');
+});
+
+test('a running script shows that it runs and waits for its end', () => {
+  const button = (running) => {
+    const html = render({ tweak: (cfg, d) => {
+      d.scenes['script.cinema'] = { nameKey: { text: 'Cinema <i>' }, shortKey: null, reachable: true, running };
+      cfg.entities = { 'script.cinema': { commands: true } };
+    } });
+    return html.match(/<button[^>]*data-arg="script\.cinema"[^>]*>.*?<span>([^<]*)<\/span>/);
+  };
+  assert.equal(button(false)[1], 'Cinema &lt;i&gt;');
+  assert.ok(!button(false)[0].includes('disabled'));
+  assert.equal(button(true)[1], 'Cinema &lt;i&gt;, running');
+  assert.ok(button(true)[0].includes(' disabled'));
 });

@@ -5,7 +5,7 @@ import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './theme.js';
-import { commands, applyConfig, readOnlyEntity } from './model.js';
+import { commands, applyConfig, isScript, readOnlyEntity } from './model.js';
 import { musicCommands, groupable, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
 import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, planBeside } from './config.js';
@@ -756,7 +756,7 @@ const actions = {
     }
   },
   // Live it is a command (sendCommand); the demo has nothing to change.
-  'ha-scene': () => toast('toast.sceneStarted'),
+  'ha-scene': (id) => toast(startedToast(id)),
   'ev-period'(arg) {
     if (EV_PERIODS.includes(arg)) s.evPeriod = arg;
   },
@@ -847,10 +847,10 @@ const actions = {
     if (!on && !confirmed(`guest:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'guest', !on)) commit();
   },
-  // Enabling a switch for commands needs a second tap; disabling is one.
+  // Enabling a switch for commands needs a second tap; disabling is one. A scene or script asks when it is started.
   'entity-commands'(entityId) {
     const on = entityOption(cfg, entityId, 'commands');
-    if (!on && !confirmed(`cmd:${entityId}`)) return;
+    if (!on && !(d.scenes && d.scenes[entityId]) && !confirmed(`cmd:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'commands', !on)) commit();
   },
   'cal-week'(dir) {
@@ -1524,6 +1524,7 @@ function setSun(state) {
 // Step 10: a live control asks the backend (POST /api/command), which checks
 // everything again and refuses while commands are off. Nothing is switched here:
 // the new state comes back through the stream.
+const startedToast = (id) => (isScript(id) ? 'toast.scriptStarted' : 'toast.sceneStarted');
 let cmdConfirm = null; // { key, id, until }: the confirmation the backend asked for
 
 const pace = createPacer();
@@ -1549,7 +1550,7 @@ function sendCommand(name, arg, val, armed) {
       loadTablet();
       lockedHint();
     } else if (a.toast) toast(a.toast);
-    else if (name === 'ha-scene') toast('toast.sceneStarted'); // nothing on the screen shows that it ran
+    else if (name === 'ha-scene') toast(startedToast(arg)); // nothing on the screen shows that it ran
     renderSoon();
   });
   if (SLIDERS.includes(name)) {

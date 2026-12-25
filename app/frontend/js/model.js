@@ -110,7 +110,9 @@ const coldInside = (id, e) => Number.isFinite(e.temp) && e.temp < 10 && COLD.tes
 /** The lights of every room that is outside. */
 export const outsideLights = (d) => Object.values(d.rooms || {}).filter((room) => room.outdoor).flatMap((room) => room.lights);
 export const readOnlyEntity = (d, id) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id].readOnly);
-/** The scenes a person made a button of (settings, Scenes): all of them, or those of a room. */
+/** A script of Home Assistant; it is shown and started like a scene. */
+export const isScript = (id) => String(id).startsWith('script.');
+/** The scenes and scripts a person made a button of (settings): all of them, or those of a room. */
 export const chosenScenes = (d, ids = Object.keys(d.scenes || {})) => ids
   .filter((id) => d.scenes && d.scenes[id] && d.entityOptions && d.entityOptions[id] && d.entityOptions[id].commands && !readOnlyEntity(d, id));
 
