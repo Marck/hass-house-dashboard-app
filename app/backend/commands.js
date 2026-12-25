@@ -21,6 +21,7 @@
 // A caller is what auth.session() returns: null, { kind: 'person', sub, signedIn, key }
 // or { kind: 'device', id }. Every method that acts answers { status, body }:
 //   run(caller, { command, entity, params?, confirm? })
+//   run(caller, { command, entities: [id, ...], params? })   one tap for several devices, `many` commands only
 //   lock(caller, { action: 'unlock', method: 'hold' } | { action: 'unlock', pin } | { action: 'household', pin }
 //                | { action: 'active' } | { action: 'lock', device? })   a person may lock any tablet (device: its id)
 //   rights(caller, deviceId, rights)           a person with a sign-in within 10 minutes
@@ -37,6 +38,7 @@ import { PRIVATE_DOMAINS } from './ha.js';
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
 export const HOUSEHOLD_IDLE_MS = 5 * 60_000;
 export const BODY_MAX = 2048;
+export const MANY_MAX = 30; // devices in one tap
 export const CATEGORIES = Object.freeze(['lights', 'music', 'climate', 'switches', 'scenes', 'watering']);
 export const DEFAULT_RIGHTS = Object.freeze({ lights: true, music: true });
 export const IDLE_MINUTES = Object.freeze([1, 2, 5, 10]); // as the child lock's own setting (lock.js)
@@ -67,12 +69,13 @@ const bound = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const EVERYDAY = 'everyday';
 const ELEVATED = 'elevated';
 // params: each allowed key with its type, bounds or list; needs: a capability the entity must have now;
+// many: one request may name several entities, each checked as if it came alone.
 // enable: the household must have enabled the entity for commands; group: no entity, every one of a domain.
 const media = (bit) => ({ category: 'music', class: EVERYDAY, needs: supports(bit), params: {} });
-const mode = (key, list) => ({ category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } } });
+const mode = (key, list, more = {}) => ({ ...more, category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } } });
 export const COMMANDS = Object.freeze({
-  'light.turn_on': { category: 'lights', class: EVERYDAY, params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
-  'light.turn_off': { category: 'lights', class: EVERYDAY, params: {} },
+  'light.turn_on': { category: 'lights', class: EVERYDAY, many: true, params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
+  'light.turn_off': { category: 'lights', class: EVERYDAY, many: true, params: {} },
   'light.all_off': { category: 'lights', class: ELEVATED, confirm: true, group: 'light', params: {} },
   'media_player.media_play': media(FEATURE.PLAY),
   'media_player.media_pause': media(FEATURE.PAUSE),
@@ -84,7 +87,7 @@ export const COMMANDS = Object.freeze({
     category: 'climate', class: EVERYDAY,
     params: { temperature: { type: 'number', required: true, range: (st) => [bound(st.a && st.a.min_temp), bound(st.a && st.a.max_temp)] } },
   },
-  'climate.set_hvac_mode': mode('hvac_mode', 'hvac_modes'),
+  'climate.set_hvac_mode': mode('hvac_mode', 'hvac_modes', { many: true }),
   'climate.set_fan_mode': mode('fan_mode', 'fan_modes'),
   'climate.set_preset_mode': mode('preset_mode', 'preset_modes'),
   'switch.turn_on': { category: 'switches', class: ELEVATED, enable: true, params: {} },
@@ -138,7 +141,7 @@ export function openedEntities(text) {
   if (list.length === 1 && list[0] === '*') return null;
   return new Set(list.every((id) => ENTITY_ID.test(id)) ? list : []);
 }
-const REQUEST_KEYS = ['command', 'entity', 'params', 'confirm'];
+const REQUEST_KEYS = ['command', 'entity', 'entities', 'params', 'confirm'];
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 
 const answer = (status, error) => ({ status, body: { error } });
@@ -404,11 +407,14 @@ export function createCommands({
     if (!command) return answer(400, 'unknown command');
     const spec = COMMANDS[command];
     const [domain, service] = command.split('.');
-    if (spec.group) {
-      if ('entity' in request) return answer(400, 'unknown property');
-    } else {
-      if (typeof request.entity !== 'string' || !ENTITY_ID.test(request.entity)) return answer(400, 'not an entity id');
-      if (request.entity.split('.')[0] !== domain) return answer(400, 'command and entity domain differ');
+    const several = 'entities' in request;
+    if (several && (!spec.many || 'entity' in request)) return answer(400, 'unknown property');
+    if (spec.group && 'entity' in request) return answer(400, 'unknown property');
+    const asked = several ? request.entities : [request.entity];
+    if (!spec.group) {
+      if (!Array.isArray(asked) || !asked.length || asked.length > MANY_MAX || new Set(asked).size !== asked.length) return answer(400, 'not a list of entities');
+      if (asked.some((id) => typeof id !== 'string' || !ENTITY_ID.test(id))) return answer(400, 'not an entity id');
+      if (asked.some((id) => id.split('.')[0] !== domain)) return answer(400, 'command and entity domain differ');
     }
     if ('confirm' in request && (typeof request.confirm !== 'string' || request.confirm.length > 64)) return answer(400, 'wrong type');
     if (tablet(caller)) {
@@ -424,6 +430,7 @@ export function createCommands({
     if (!ha || !call || !ha.connected()) return answer(503, 'Home Assistant not connected');
     const params = { ...(request.params || {}) };
     let targets;
+    let left = 0; // of several, those that may not or cannot be switched: not sent, and not called done
     if (spec.group) {
       if (only) return NOT_OPENED; // "all" would be a lie while only some may be switched
       const options = (household() || {}).entities || {};
@@ -432,11 +439,13 @@ export function createCommands({
         .filter((e) => { const st = ha.rawState(e.id); return st && st.s === 'on'; })
         .map((e) => e.id);
     } else {
-      const { refused, st } = checkEntity(caller, request.entity, spec);
-      if (refused) return refused;
-      const bad = checkAgainst(spec, params, st);
-      if (bad) return bad;
-      targets = [request.entity];
+      const refusals = asked.map((id) => {
+        const { refused, st } = checkEntity(caller, id, spec);
+        return refused || checkAgainst(spec, params, st);
+      });
+      targets = asked.filter((id, i) => !refusals[i]);
+      left = asked.length - targets.length;
+      if (!targets.length) return refusals[0];
     }
     const who = tablet(caller) ? `d:${caller.id}` : `s:${caller.key}`;
     const entityKey = spec.group ? `all:${spec.group}` : request.entity;
@@ -460,16 +469,13 @@ export function createCommands({
     inFlight += 1;
     targets.forEach((e) => pendingEntities.add(e));
     try {
-      const outcomes = [];
-      for (const entity of targets) {
-        const callService = spec.group ? 'turn_off' : service;
-        outcomes.push(await send(domain, callService, spec.group ? {} : params, entity));
-      }
+      // All at once: one after the other, each waiting for its state, ten lamps took 15 seconds.
+      const outcomes = await Promise.all(targets.map((entity) => send(domain, spec.group ? 'turn_off' : service, spec.group ? {} : params, entity)));
       let outcome = 'done';
-      if (outcomes.includes('failed')) outcome = 'failed';
+      if (outcomes.includes('failed') || left) outcome = 'failed';
       else if (outcomes.includes('unknown')) outcome = 'unknown';
       else if (outcomes.includes('accepted')) outcome = 'accepted';
-      return { status: 200, body: { outcome, ...(spec.group ? { count: targets.length } : {}) } };
+      return { status: 200, body: { outcome, ...(spec.group || several ? { count: targets.length } : {}) } };
     } finally {
       inFlight -= 1;
       targets.forEach((e) => pendingEntities.delete(e));

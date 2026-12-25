@@ -3,7 +3,7 @@
 // switched in the browser: the state comes back from Home Assistant.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toCommand, toCommands, answerOf } from '../../app/frontend/js/command.js';
+import { toCommand, tapCommand, NOTHING, answerOf } from '../../app/frontend/js/command.js';
 import { COMMANDS } from '../../app/backend/commands.js';
 import { dictionaries } from '../../app/frontend/js/i18n/index.js';
 
@@ -60,7 +60,7 @@ test('every command the browser can ask for is one the backend knows', () => {
 test('what has no command in step 10 stays unsent', () => {
   const none = [
     ['zone', 'zone.a', ''], // watering: no device yet
-    ['lights-all', 'room', ''], // several devices: toCommands
+    ['lights-all', 'room', ''], // several devices: tapCommand
     ['scene', 'evening', ''], ['scene', 'ac-off', ''], ['scene', 'string-lights', ''],
     ['music', 'loudness', 'media_player.a'], ['music', 'toggle', 'temp:1'], ['music-group', '', ''],
     ['ac-preset', 'climate.a', 'eco'],
@@ -72,25 +72,26 @@ test('what has no command in step 10 stays unsent', () => {
   for (const [name, arg, val] of none) assert.equal(toCommand(name, arg, val, house()), null, `${name} ${arg} ${val}`);
 });
 
-test('a tap for several devices is one command per device that would change, and never a read-only one', () => {
-  const h = { ...house(), rooms: { room: { lights: ['light.a', 'light.b', 'light.c'] }, dark: { lights: ['light.b', 'light.c'] }, out: { outdoor: true, lights: ['light.b', 'light.d'] } } };
+test('a tap for several devices is one command with the devices that would change, and never a read-only one', () => {
+  const h = { ...house(), rooms: { room: { lights: ['light.a', 'light.b', 'light.c'] }, dark: { lights: ['light.b', 'light.c', 'light.e'] }, out: { outdoor: true, lights: ['light.b', 'light.d', 'light.e'] } } };
   h.lights['light.d'] = { on: true, reachable: true };
-  h.climate['climate.a'].kind = 'ac';
+  h.lights['light.e'] = { on: false, reachable: true };
+  h.climate['climate.a'].kind = 'heating';
   h.climate['climate.b'].kind = 'heating';
   h.climate['climate.c'].kind = 'heating';
-  const sent = (name, arg) => { const cmds = toCommands(name, arg, '', h); return cmds && cmds.map((c) => `${c.command} ${c.entity}`); };
-  assert.deepEqual(sent('lights-all', 'room'), ['light.turn_off light.a'], 'any on: off');
-  assert.deepEqual(sent('lights-all', 'dark'), ['light.turn_on light.b'], 'none on: on, not the unreachable one');
-  assert.deepEqual(sent('scene', 'outside-on'), ['light.turn_on light.b']);
-  assert.deepEqual(sent('scene', 'evening'), ['light.turn_on light.b']);
-  assert.deepEqual(sent('scene', 'outside-off'), ['light.turn_off light.d']);
-  assert.deepEqual(toCommands('scene', 'ac-off', '', h), [{ command: 'climate.set_hvac_mode', entity: 'climate.a', params: { hvac_mode: 'off' } }]);
-  assert.deepEqual(sent('scene', 'heating-off'), ['climate.set_hvac_mode climate.c'], 'only what is on');
-  assert.deepEqual(sent('light', 'light.a'), ['light.turn_off light.a'], 'one device stays one command');
-  assert.deepEqual(toCommands('scene', 'all-off', '', h), [{ command: 'light.all_off' }]);
-  h.entityOptions = { 'light.b': { readOnly: true }, 'climate.a': { readOnly: true } };
-  assert.deepEqual([sent('lights-all', 'dark'), sent('scene', 'outside-on'), sent('scene', 'ac-off')], [[], [], []], 'nothing to switch');
-  assert.deepEqual([sent('zone', 'zone.a'), sent('scene', 'string-lights'), sent('lights-all', 'missing')], [null, null, null], 'no command at all');
+  const tap = (name, arg) => tapCommand(name, arg, '', h);
+  assert.deepEqual(tap('lights-all', 'room'), { command: 'light.turn_off', entity: 'light.a' }, 'any on: off, and one device is a plain command');
+  assert.deepEqual(tap('lights-all', 'dark'), { command: 'light.turn_on', entities: ['light.b', 'light.e'] }, 'none on: on, not the unreachable one');
+  assert.deepEqual(tap('scene', 'outside-on'), { command: 'light.turn_on', entities: ['light.b', 'light.e'] });
+  assert.deepEqual(tap('scene', 'evening'), tap('scene', 'outside-on'));
+  assert.deepEqual(tap('scene', 'outside-off'), { command: 'light.turn_off', entity: 'light.d' });
+  assert.deepEqual(tap('scene', 'heating-off'), { command: 'climate.set_hvac_mode', entities: ['climate.a', 'climate.c'], params: { hvac_mode: 'off' } }, 'only what is on');
+  assert.equal(tap('scene', 'ac-off'), NOTHING);
+  assert.deepEqual(tap('scene', 'all-off'), { command: 'light.all_off' });
+  for (const cmd of [tap('lights-all', 'dark'), tap('scene', 'heating-off')]) assert.equal(COMMANDS[cmd.command].many, true, 'the backend takes several for it');
+  h.entityOptions = { 'light.b': { readOnly: true }, 'light.e': { readOnly: true } };
+  assert.deepEqual([tap('lights-all', 'dark'), tap('scene', 'outside-on')], [NOTHING, NOTHING], 'nothing to switch');
+  assert.deepEqual([tap('zone', 'zone.a'), tap('scene', 'string-lights'), tap('lights-all', 'missing')], [null, null, null], 'no command at all');
 });
 
 test('an unreachable light is not sent', () => {

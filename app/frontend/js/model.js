@@ -67,7 +67,7 @@ export function applyConfig(d, cfg) {
       };
       const door = first('door');
       const motion = roomMotion(d, shown);
-      const temp = first('temp');
+      const temp = refs('temp').filter((ref) => !coldInside(ref, d.ha.entities[ref])).map((ref) => d.ha.entities[ref])[0];
       d.rooms[id] = {
         icon: 'door',
         size: [3, 3],
@@ -102,6 +102,10 @@ export function lightState(d, id) {
 /** An entity the household chose to ignore while it is unavailable: shown greyed, never a warning. */
 export const ignoredOffline = (d, id) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id].ignoreOffline);
 /** An entity that is shown but never switched from the dashboard. */
+const COLD = /freezer|fridge|refrigerator|vriezer|vrieskist|koelkast|koeling/i;
+/** A sensor in a freezer or fridge, by its id or name and a reading no room has: not the temperature of the room it stands in. */
+const coldInside = (id, e) => Number.isFinite(e.temp) && e.temp < 10 && COLD.test(`${id} ${(e.name && e.name.text) || e.name || ''}`);
+
 /** The lights of every room that is outside. */
 export const outsideLights = (d) => Object.values(d.rooms || {}).filter((room) => room.outdoor).flatMap((room) => room.lights);
 export const readOnlyEntity = (d, id) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id].readOnly);

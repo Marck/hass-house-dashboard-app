@@ -20,7 +20,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
-import { toCommand, toCommands, answerOf } from './command.js';
+import { toCommand, tapCommand, NOTHING, answerOf } from './command.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, withTabletChange } from './views/tablet.js';
@@ -1496,28 +1496,23 @@ function setSun(state) {
 let cmdConfirm = null; // { key, id, until }: the confirmation the backend asked for
 
 function sendCommand(name, arg, val, armed) {
-  const cmds = toCommands(name, arg, val, d);
-  if (!cmds || !cmds.length) {
-    toast(cmds ? 'toast.cmdNothing' : 'toast.cmdNotYet');
+  const cmd = tapCommand(name, arg, val, d);
+  if (!cmd || cmd === NOTHING) {
+    toast(cmd ? 'toast.cmdNothing' : 'toast.cmdNotYet');
     return;
   }
-  const key = JSON.stringify(cmds);
+  const key = JSON.stringify(cmd);
   const confirm = armed && armed.key === key && armed.until > Date.now() ? armed.id : null;
-  // Several devices go one after the other (the backend limits how many at once); what went wrong first is what the screen says.
-  const send = (i, wrong) => api('POST', '/api/command', confirm ? { ...cmds[i], confirm } : cmds[i]).then(({ status, body }) => {
+  api('POST', '/api/command', confirm ? { ...cmd, confirm } : cmd).then(({ status, body }) => {
     const a = answerOf(status, body);
     if (a.confirm) cmdConfirm = { key, id: a.confirm, until: Date.now() + a.expires * 1000 };
-    const first = wrong || (a.toast || a.locked ? a : null);
-    if (i + 1 < cmds.length && !a.locked) return send(i + 1, first);
-    if (first) applyStates(d, liveState.states); // undo a slider moved for nothing
-    if (first && first.locked) {
+    if (a.toast || a.locked) applyStates(d, liveState.states); // undo a slider moved for nothing
+    if (a.locked) {
       loadTablet();
       lockedHint();
-    } else if (first) toast(first.toast);
+    } else if (a.toast) toast(a.toast);
     renderSoon();
-    return undefined;
   });
-  send(0, null);
 }
 
 // Why the screen is not live: the stream is gone ("stream"), or the backend lost Home Assistant ("ha").
