@@ -795,28 +795,28 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 
 Production runs release v0.27.0 (2026-12-25). Work merged after that is not in production yet.
 
-| Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
+| Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
 | 1. Backend skeleton | Yes | Yes | Yes: health and sign-in redirect answer (2026-11-23) | n/a |
-| 2. OIDC sign-in | Yes | Yes | Partly: the redirect to sign-in answers; a full sign-in is reported by the owner | **Not tested:** Safari 15 cookie persistence after closing Safari and after a restart |
-| 3. Pairing | Yes | Yes, including that removing a device ends its live stream | No | **Not tested:** pairing on the tablet after a Safari restart and after 7 days in use, and the wipe after 3 days switched off |
+| 2. OIDC sign-in | Yes | Yes | Yes: the redirect carries PKCE, state and nonce and returns to its own address only, the cookie is `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` (2026-12-25); a full sign-in is reported by the owner | **Not tested:** Safari 15 cookie persistence after closing Safari and after a restart |
+| 3. Pairing | Yes | Yes, including that removing a device ends its live stream | Yes: a computer paired as a tablet works in production and keeps only its setup state and when it last reached the backend (2026-12-25). Removing it was not tried there | **Not tested:** pairing on the tablet after a Safari restart and after 7 days in use, and the wipe after 3 days switched off |
 | 4. Home Assistant, read-only | Yes | Yes | Yes: connected to the real instance, one reconnect seen in the log | n/a |
 | 5. Configuration in the backend | Yes | Yes, including the sync between devices | Reported: browser checks against the real backend | Not tested |
 | 6. Live states, backend | Yes | Yes, including the allowlist filter (every domain since 2026-11-29) and the address and location drops | Yes: every state it served was scanned on 2026-11-25 (v0.2.0) and with the allowlist on 2026-11-29 (v0.5.0): no address, coordinate, account or tracker id, geocoded address, Wi-Fi name or picture address | n/a |
-| 6b. Live states, frontend | Yes | Yes | No: checked against the fake Home Assistant only | Not tested |
-| Theme from the sun state | Yes | Yes | Not checked yet (in v0.1.0) | Not tested |
+| 6b. Live states, frontend | Yes | Yes | Yes: every screen with live data in production (2026-12-25) | Not tested |
+| Theme from the sun state | Yes | Yes | Partly: dark after sunset in production (2026-12-25); the change at sunrise not watched | Not tested |
 | Registry changes at once | Yes | Yes | Partly: the real instance accepts the subscriptions (no refusal in the log, 2026-11-24) | n/a |
-| 7. Energy and climate, read-only, with gas and water | Yes | Yes | Partly: in v0.2.0, the screens were not inspected | Not tested |
+| 7. Energy and climate, read-only, with gas and water | Yes | Yes | Yes: with live data in production (2026-12-25) | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
-| 9. Music, read-only | Yes | Yes | Partly: discovery and defaults checked on the real instance (2026-11-29); in v0.6.0, the screen was not inspected | Not tested |
+| 9. Music, read-only | Yes | Yes | Yes: with real speakers in production (2026-12-25) | Not tested |
 | 10. Commands | Built with commands off (B1 to B5, 2026-12-20): the command module, the lock and household PIN, and the live controls sending to it; on in production since 2026-12-24 | Yes, against a fake Home Assistant, including a browser check of a lamp, the confirmed all lights off and its cancel | Yes, in production: lamps, heating, air conditioning, a speaker group and single speakers (2026-12-24 and 25) | No |
-| Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; in v0.4.0, the screens were not inspected | Not tested |
-| Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Partly: the filter run on the real instance; in v0.5.0, the screens were not inspected | Not tested |
+| Entity options and person pictures (2026-11-26) | Yes | Yes | Partly: pictures fetched from the real instance; the rooms looked at in production (2026-12-25) | Not tested |
+| Review follow-ups: allowlist filter, picture revalidation, people setting (2026-11-29) | Yes | Yes | Yes: all a paired tablet receives scanned in production (2026-12-25): no address, coordinate, account id, picture address or token | Not tested |
 | 2.14 Styled pages | Yes | Yes | Reported | Not tested |
 | 2.15 Pull to close | Yes | Yes | n/a | Not tested |
 | Security review (7.4) | Review done 2026-12-20 (code and the running preview, no test pod); its fixes are merged (#101 to #110) and in v0.16.0; approved by the owner 2026-12-21. The outside review's fixes (#115) are in v0.17.0 | | | |
 
-On 2026-12-25 every screen was opened in production with live data (tablet and phone sizes, English and Dutch, Light and Dark), which covers the "not inspected" notes above for rooms, energy and music; the Network tab waits for the household PIN and was checked only up to that question.
+On 2026-12-25 every screen was opened in production with live data (tablet and phone sizes, English and Dutch, Light and Dark). The Network tab waits for the household PIN on a tablet and was checked only up to that question.
 
 Explicitly outstanding until tested on the hardware: **Safari 15 cookie persistence on the tablet**, and **all phone acceptance** (`docs/device-testing.md`). Neither may be marked done from an emulator or a desktop browser.
 

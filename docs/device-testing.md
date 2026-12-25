@@ -33,14 +33,17 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Screen | Check |
 |---|---|
 | Home | The floor plan is sharp and every room can be tapped. No sideways scrolling. The top bar fits. |
-| Room sheet | Opens and closes. The temperature slider follows the finger for AC and heating. Lights and switches toggle on the first tap. |
+| Room sheet | Opens and closes. The temperature slider follows the finger for AC and heating. Lights and switches toggle on the first tap. A lamp that can dim has a slider: it follows the finger, and the lamp ends where it was let go. |
+| Music | Play, pause, previous and next answer at once. The volume follows the finger; each speaker of a playing group has its own. Stopping one speaker leaves the others playing. |
+| Scenes and scripts | A chosen one asks for a second tap, on a tablet for the household PIN, and starts once. |
+| Weather | Home and Energy show the temperature and the weather in words, as Home Assistant does. |
 | Pull to close | Pull a sheet down by its handle: it follows the finger, closes when let go far enough or with a flick, and springs back after a short slow pull. In a sheet scrolled down, pulling scrolls first. The setup and the PIN pad cannot be pulled away. |
 | Energy | Illustration and callouts do not overlap. Charts are sharp. |
 | Network | The map is readable without zooming. All, UniFi and Zigbee switch at once. |
 | Settings | Opens from the gear, on the tab This device; Household and Maintenance are one tap away and the tabs stay in view while scrolling. Selects and text fields do not zoom the page. All diagnostics pass. |
 | Editing | Add a floor, move a room, reorder a card. Everything works with taps, nothing needs dragging. |
 | Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. A new PIN is readable while it is typed and saved by its button. A wrong PIN is refused and the dots turn red. It locks again by itself after the set time. |
-| Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. |
+| Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. On its side nothing is behind the camera cut-out. |
 | Endurance | Leave it open for an hour. It still responds and has not drifted. |
 | Sign-in | Sign in with OIDC. Close Safari, reopen: still signed in within the session time. |
 | Pairing | Pair the tablet. Close Safari, restart the tablet: still paired. Again after more than 7 days in use. Leave it switched off for more than 3 days: it asks to pair again and shows no household data. Remove it under Settings on a phone: the tablet is out at once, including the live view. |
