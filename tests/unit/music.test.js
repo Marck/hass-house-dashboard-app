@@ -372,3 +372,17 @@ test('a speaker named after its room is not followed by that room', () => {
   cfg.music.names[id] = 'Bookshelf';
   assert.deepEqual(meta(), ['Bookshelf', 'Living Room', 'Playing']);
 });
+
+test('the music card has no volume for a speaker that is off, whose volume nobody knows', () => {
+  const { d, cfg, c } = setup();
+  quiet(cfg, d);
+  const id = managed(d, cfg).list.find((x) => can(d.speakers[x], 'volume'));
+  cfg.music.preferred = id;
+  const slider = () => musicCard(c).includes(`data-bind="volume:${id}"`);
+  for (const state of ['idle', 'playing', 'paused']) {
+    d.speakers[id].state = state;
+    assert.ok(slider(), state);
+  }
+  d.speakers[id].state = 'off';
+  assert.ok(!slider());
+});
