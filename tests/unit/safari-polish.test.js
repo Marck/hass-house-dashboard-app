@@ -35,3 +35,9 @@ test('no number of the temperature scale touches the target', () => {
     for (const x of xs) assert.ok(Math.abs(x - at) > step * 0.76, `${target}: a number at ${x} beside ${at}`);
   }
 });
+
+test('a switch is drawn 36 px high and can be touched 44 px high', () => {
+  const height = Number(/^\.toggle \{[^}]*height: (\d+)px/m.exec(css)[1]);
+  const extra = Number(/^\.toggle::before \{[^}]*position: absolute; inset: -(\d+)px 0/m.exec(css)[1]);
+  assert.ok(height + 2 * extra >= 44, `${height} + 2 x ${extra}`);
+});

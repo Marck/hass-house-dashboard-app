@@ -109,7 +109,7 @@ docs/                architecture, design system, testing, deployment, privacy
 
 ## Deploy on Kubernetes
 
-Only the early preview exists: one container image for demo and live mode, with a chart in a separate, private Helm repository, for testing on the real tablet. There is no public hosted demo. The image, how to run it with podman and the intended design for the live version are in [docs/deployment.md](docs/deployment.md).
+One container image for demo and live mode. The owner's own installation runs it with a chart in a separate, private Helm repository. There is no public hosted demo. The image, how to run it with podman, what a live installation needs and its design are in [docs/deployment.md](docs/deployment.md).
 
 ## Contributing
 

@@ -1,16 +1,16 @@
 # Deployment
 
-Only the **early preview** is approved: first the demo, since 2026-11-18 the live backend, read-only (approved as Phase 2 step 4). Releasing to the preview (a version, the image and its pin in the dashboard's chart) has a standing permission since 2026-11-29. The rest of Phase 3, any other chart or cluster change and production each need the owner's approval (`PROJECT_PLAN.md`, approval boundaries). Environments: [phase-2-architecture.md](phase-2-architecture.md#environments).
+The dashboard is **in production** since 2026-12-21, with device commands on since 2026-12-24. It started as a preview in the cluster (2026-11-16). Releasing (a version, the image and its pin in the dashboard's chart) has a standing permission; any other chart or cluster change needs the owner's approval (`PROJECT_PLAN.md`, approval boundaries). Environments: [phase-2-architecture.md](phase-2-architecture.md#environments).
 
-## Early preview
+## What runs
 
 | Part | Where | State |
 |---|---|---|
 | Image | `Containerfile` and `app/backend` here; published by the Image workflow to the GitHub container registry | Published 2026-11-16: public, amd64 and arm64 |
-| Chart | A separate, private Helm repository | Merged; live, read-only, OIDC sign-in (checked 2026-11-23) |
+| Chart | A separate, private Helm repository | Merged; live, OIDC sign-in, commands on |
 | Rollout | A merge there, synced by the cluster's GitOps tooling | Running; the image digest is pinned in the chart |
 
-The image runs the Node backend (`app/backend`), which serves the frontend. In demo mode (the default) it serves synthetic data and refuses to start when any `HASS_` or `HOME_ASSISTANT_` setting is present. In live mode it reads Home Assistant, read-only (see below). The same image does both. It runs as a non-root user with a read-only root filesystem; it writes only to the data volume. It listens on port 8080 and answers `/healthz` for probes. Since 2026-11-17 the preview signs people in itself with OIDC against the identity provider (`AUTH_MODE=oidc`); there is no forward-auth at the ingress any more.
+The image runs the Node backend (`app/backend`), which serves the frontend. In demo mode (the default) it serves synthetic data and refuses to start when any `HASS_` or `HOME_ASSISTANT_` setting is present. In live mode it reads Home Assistant, and switches devices only with commands turned on (see below). The same image does both. It runs as a non-root user with a read-only root filesystem; it writes only to the data volume. It listens on port 8080 and answers `/healthz` for probes. Since 2026-11-17 the backend signs people in itself with OIDC against the identity provider (`AUTH_MODE=oidc`); there is no forward-auth at the ingress any more.
 
 The chart runs it in its own namespace: Pod Security `restricted`, inbound from the ingress controller and the uptime monitor only, outbound to DNS, the identity provider and the Home Assistant API port only, the image pinned by digest. Its test boots the pinned image the way the pod runs it.
 
@@ -88,9 +88,9 @@ In the identity provider (for example authentik), create an OAuth2/OpenID provid
 
 An open screen reloads by itself once the backend serves another build, newer or older, so a rollback reaches it too. It checks every minute and waits until nobody has touched it for 2 minutes (10 with the settings or an editor open), until a screen with a child lock is locked, and until every change is saved. A screen that still runs a version before v0.26.0 needs one reload by hand.
 
-## Intended design
+## Design
 
-For production. To be reviewed and approved before any cluster change:
+As approved and running:
 
 - A separate Deployment and Service, not a sidecar, in its own namespace with one NetworkPolicy to the Home Assistant API port (A8, confirmed 2026-11-23; see [phase-2-architecture.md](phase-2-architecture.md#network-architecture)).
 - Non-root, read-only root filesystem, no service account token.
@@ -99,15 +99,15 @@ For production. To be reviewed and approved before any cluster change:
 - The Home Assistant token lives in a Secret that only the backend reads. It is never sent to the browser and never committed.
 - The user's configuration is stored by the backend on a small volume.
 
-## What you will need then
+## What you need for your own installation
 
 - A Home Assistant long-lived access token for a dedicated user, created in Home Assistant and stored as a sealed Secret.
 - An application and provider in the identity provider for the dashboard's host name.
 - A host name and TLS certificate through the cluster's existing ingress setup.
 
-## To verify before rollout
+## Verified, and still open
 
-- That the cluster enforces NetworkPolicy (reported 2026-11-01, not re-verified).
-- That a session cookie survives closing Safari and restarting the tablet, and lasts past 7 days.
-- An IP allow-list for the LAN and VPN on the dashboard's route (recommended).
+- The cluster enforces NetworkPolicy: verified 2026-12-25 for outbound traffic, from the running pod (only the Home Assistant API port opens). Inbound: reported 2026-11-01, not re-verified.
+- Open, on the tablet: that a session cookie survives closing Safari and restarting the tablet, and lasts past 7 days.
+- An IP allow-list for the LAN and VPN is on the dashboard's route since 2026-11-23.
 - Rollback: the previous image tag and the previous configuration volume snapshot.
