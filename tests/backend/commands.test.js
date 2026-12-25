@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCommands, RECENT_SIGN_IN_MS, HOUSEHOLD_IDLE_MS } from '../../app/backend/commands.js';
+import { createCommands, MANY_MAX, RECENT_SIGN_IN_MS, HOUSEHOLD_IDLE_MS } from '../../app/backend/commands.js';
 import { jsonFile } from '../../app/backend/devices.js';
 
 const T0 = Date.UTC(2026, 11, 20, 12, 0, 0);
@@ -522,6 +522,61 @@ test('all lights off: confirmed, then one call per light that is on, read-only l
     assert.equal(answer.body.count, 1);
     assert.deepEqual(w.calls, [{ domain: 'light', service: 'turn_off', data: { entity_id: 'light.kitchen' } }]);
     assert.equal((await w.cmd.run(w.person, { command: 'light.all_off', entity: 'light.kitchen' })).status, 400, 'no entity for it');
+  } finally { w.done(); }
+});
+
+const several = (entities, more = {}) => ({ command: 'light.turn_on', entities, ...more });
+
+test('several lights in one tap: sent together, counted once, each checked as if it came alone', async () => {
+  const w = world();
+  try {
+    let open;
+    const gate = new Promise((r) => { open = r; });
+    w.answer = async (n) => { await gate; return { context: `ctx${n}` }; };
+    const running = w.cmd.run(w.person, several(['light.lamp', 'light.onoff', 'light.kitchen']));
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(w.calls.map((c) => c.data.entity_id), ['light.lamp', 'light.onoff', 'light.kitchen'], 'none waits for another');
+    open();
+    assert.deepEqual([(await running).status, (await running).body.count], [200, 3]);
+    w.calls.length = 0;
+    w.tick(2000);
+    const partly = await w.cmd.run(w.person, several(['light.lamp', 'light.readonly', 'light.hidden', 'light.gone', 'light.diag', 'light.missing']));
+    assert.deepEqual(w.calls.map((c) => c.data.entity_id), ['light.lamp'], 'only what may be switched');
+    assert.deepEqual([partly.status, partly.body.outcome, partly.body.count], [200, 'failed', 1], 'and never called done');
+  } finally { w.done(); }
+});
+
+test('several lights: every wrong request is refused with nothing sent', async () => {
+  const w = world();
+  try {
+    const wrong = [
+      [several([]), 400], [several('light.lamp'), 400], [several(['light.lamp', 'light.lamp']), 400], [several(['light.lamp', 5]), 400],
+      [several(['light.lamp', 'switch.enabled']), 400], [several(['light.lamp', 'light.*']), 400],
+      [several(Array.from({ length: MANY_MAX + 1 }, (_, i) => `light.l${i}`)), 400],
+      [several(['light.lamp'], { entity: 'light.lamp' }), 400], [several(['light.readonly', 'light.porch']), 403],
+      [{ command: 'switch.turn_on', entities: ['switch.enabled'] }, 400], [{ command: 'light.all_off', entities: ['light.lamp'] }, 400],
+      [{ command: 'media_player.media_play', entities: ['media_player.spk'] }, 400],
+    ];
+    for (const [request, status] of wrong) assert.equal((await w.cmd.run(w.person, request)).status, status, JSON.stringify(request).slice(0, 90));
+    assert.equal(w.calls.length, 0);
+    w.answer = () => new Promise(() => {});
+    void w.cmd.run(w.person, several(['light.lamp', 'light.onoff']));
+    await new Promise((r) => setImmediate(r));
+    w.tick(2000);
+    assert.equal((await w.cmd.run(w.person, light('light.onoff'))).status, 429, 'each of them is pending');
+  } finally { w.done(); }
+});
+
+test('several lights from a tablet: not while locked, not without the right, and one tap of its 20 a minute', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    assert.equal((await w.cmd.run(w.tablet, several(['light.lamp', 'light.onoff']))).status, 403, 'locked');
+    await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' });
+    assert.equal((await w.cmd.run(w.tablet, { command: 'climate.set_hvac_mode', entities: ['climate.heat'], params: { hvac_mode: 'off' } })).status, 403, 'no right to climate');
+    assert.equal(w.calls.length, 0);
+    for (let i = 0; i < 20; i += 1) { assert.equal((await w.cmd.run(w.tablet, several(['light.lamp', 'light.onoff', 'light.kitchen']))).status, 200, `tap ${i + 1}`); w.tick(1100); }
+    assert.equal((await w.cmd.run(w.tablet, several(['light.lamp', 'light.onoff']))).status, 429, 'the 21st within a minute');
   } finally { w.done(); }
 });
 

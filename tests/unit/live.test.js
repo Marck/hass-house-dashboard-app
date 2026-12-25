@@ -133,6 +133,20 @@ test('the evening card and the watering card never show made-up data in a real h
   assert.ok(!/NaN|undefined/.test(home()));
 });
 
+test('a freezer or fridge is not the temperature of the room it stands in', () => {
+  const temp = (sensors) => {
+    const d = createFixture();
+    const extra = sensors.map(([name], i) => ({ id: `sensor.t${i}`, domain: 'sensor', name, area: 'shed', hidden: false }));
+    const states = Object.fromEntries(sensors.map(([, s], i) => [`sensor.t${i}`, { s, a: { device_class: 'temperature' }, lc: NOW }]));
+    buildLive(d, { ...REGISTRY, entities: REGISTRY.entities.concat(extra) }, { ...JSON.parse(JSON.stringify(STATES)), ...states });
+    applyConfig(d, defaultConfig(d));
+    return d.rooms.shed.temp;
+  };
+  assert.equal(temp([['Freezer probe temperature', '-18.0'], ['Freezer sensor temperature', '16.7']]), 16.7, 'the same device measures the room outside the freezer');
+  assert.equal(temp([['Koelkast', '4.2']]), undefined, 'nothing rather than the inside of a fridge');
+  assert.equal(temp([['Shed temperature', '-3']]), -3, 'a cold shed is really cold');
+});
+
 test('a room is outside by its own name or its floor, in both languages', () => {
   for (const names of [['Garden'], ['Shed', 'Outside'], ['Achtertuin'], ['Terras'], ['Oprit']]) assert.ok(isOutside(...names), names.join());
   for (const names of [['Kitchen', 'Ground'], ['Hallway', undefined], [null]]) assert.ok(!isOutside(...names), String(names));
