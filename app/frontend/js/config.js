@@ -67,7 +67,8 @@ export function defaultConfig(d) {
     energy: { map: Object.fromEntries(ENERGY_SLOTS.map((slot) => [slot, 'auto'])) },
     net: { unifi: true, zigbee: true },
     music: defaultMusic(d),
-    entities: {},
+    // The demo's own scenes are buttons; in a real house a person chooses them.
+    entities: Object.fromEntries(Object.keys(d.scenes || {}).filter((id) => typeof d.scenes[id].nameKey === 'string').map((id) => [id, { commands: true }])),
     people: { hidden: [] },
     // The demo's own calendars (named by a translation key) are on; a real house starts with none chosen.
     calendar: { ids: (d.calendars || []).filter((cal) => cal.nameKey).map((cal) => cal.id).slice(0, CALENDAR_MAX), colors: {} },
@@ -254,12 +255,17 @@ function shift(list, item, dir) {
   return true;
 }
 
-/** Home cards that sit beside the floor plan on a landscape tablet; the others need the width. */
+/** Home cards that sit beside the floor plan on a wide screen, and those under it in the same column; the others need the width. */
 export const HOME_SIDE = ['lights', 'music'];
+export const HOME_UNDER = ['tonight'];
+/** Where a home card is on a wide screen: beside the plan, under it, or below both. */
+export const homePlace = (id) => (HOME_SIDE.includes(id) ? 'side' : HOME_UNDER.includes(id) ? 'under' : 'below');
+/** Whether the screen is wide enough for them there: a landscape tablet or a computer. */
+export const planBeside = (layout) => layout === 'landscape' || layout === 'desktop';
 
 /** Swap a card with its neighbour in the same column, so every move is one you see. */
 function shiftBeside(list, item, dir) {
-  const peers = list.filter((id) => HOME_SIDE.includes(id) === HOME_SIDE.includes(item));
+  const peers = list.filter((id) => homePlace(id) === homePlace(item));
   const other = peers[peers.indexOf(item) + (dir === 'up' ? -1 : 1)];
   if (!list.includes(item) || !other) return false;
   const from = list.indexOf(item);
@@ -400,8 +406,8 @@ export const edit = {
     toggleIn(cfg.rooms[roomId].exclude, entityId);
     return true;
   },
-  /** beside: the home cards are in two groups (HOME_SIDE), a card moves within its own. */
-  moveCard: (cfg, view, id, dir, beside = false) => Boolean(cfg.cards[view]) && (beside ? shiftBeside : shift)(cfg.cards[view], id, dir),
+  /** beside: the home cards are in groups (homePlace), a card moves within its own. */
+  moveCard: (cfg, view, id, dir, beside = false) => Boolean(cfg.cards[view]) && (beside && cfg.cards[view].some((card) => HOME_SIDE.includes(card)) ? shiftBeside : shift)(cfg.cards[view], id, dir),
   hideCard(cfg, view, id) {
     const list = cfg.cards[view];
     if (!list || !list.includes(id)) return false;

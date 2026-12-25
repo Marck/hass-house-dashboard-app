@@ -116,7 +116,7 @@ Each step is one or a few small pull requests, merged only with green checks, an
      | `media_player.media_play`, `media_pause`, `media_next_track`, `media_previous_track`, `media_stop`, `volume_set` (0 to 1) | Everyday | Sound only; volume bounded |
      | `climate.set_temperature` (within the entity's min and max), `set_hvac_mode`, `set_fan_mode`, `set_preset_mode` (from the entity's own lists) | Everyday | Bounded by the device; no schedules |
      | `switch.turn_on`, `switch.turn_off` | Elevated | A switch can power anything; each one is enabled for commands by a person, per entity |
-     | `scene.turn_on` | Elevated, confirmed | Changes several devices; each scene enabled by a person |
+     | `scene.turn_on` | Elevated, confirmed | Changes several devices; each scene enabled by a person (settings, Scenes; buttons since v0.25.0) |
      | All lights off (several `light.turn_off`) | Elevated, confirmed | Several devices |
      | Watering: `valve.open_valve`, `valve.close_valve`, `switch` linked to the watering card | Elevated, confirmed, off | No watering device in Home Assistant yet (owner, 2026-12-17): built and tested against the fake Home Assistant only, off until a device exists and is tested with the owner. Only devices that close by themselves after a run time (on the device or in Home Assistant) may be enabled, because a valve left open by a restart floods |
      | Locks, alarm panels, garage doors, gates | Risky | Not in step 10. Needs its own design; adding a service to a list never makes one available |

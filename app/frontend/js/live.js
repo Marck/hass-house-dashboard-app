@@ -57,7 +57,7 @@ export function kindOf(id, attrs) {
   const cls = attributes.device_class;
   if (domain === 'light' || domain === 'switch' || domain === 'climate') return domain;
   if (domain === 'media_player') return 'speaker';
-  if (domain === 'camera') return 'camera';
+  if (domain === 'camera' || domain === 'scene') return domain;
   if (domain === 'binary_sensor' && DOOR.includes(cls)) return 'door';
   if (domain === 'binary_sensor' && MOTION.includes(cls)) return 'motion';
   if (domain === 'sensor' && cls === 'temperature') return 'temp';
@@ -74,6 +74,17 @@ export function shortName(full, device) {
   if (!/[\s\-–:·|/]/.test(full.charAt(device.length))) return null; // the whole word: "Desk clocks" is another name
   const rest = full.slice(device.length).replace(/^[\s\-–:·|/]+/, '');
   return rest && rest !== full ? rest : null;
+}
+/**
+ * The area a speaker or scene is named after, for one that has none in Home Assistant: a speaker group or a
+ * scene has no device, and a speaker is often only called "Kitchen". A speaker's name is the area's name as a
+ * whole; a scene's name starts with it ("Kitchen - Cooking").
+ */
+export function areaByName(kind, name, areas) {
+  const same = (a) => String(a.name || '').trim().toLowerCase() === name.trim().toLowerCase();
+  if (kind === 'speaker') return areas.find(same) || null;
+  if (kind !== 'scene') return null;
+  return areas.filter((a) => shortName(name, String(a.name || ''))).sort((a, b) => b.name.length - a.name.length)[0] || null;
 }
 const usable = (st) => Boolean(st) && !OFF.includes(st.s);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -105,6 +116,7 @@ export function buildLive(d, registry, states) {
   d.climate = {};
   d.speakers = {};
   d.cameras = {};
+  d.scenes = {};
   d.tempGroups = [];
   Object.entries(registry.deviceNames || {}).forEach(([id, name]) => {
     d.ha.devices[id] = { name: String(name), nameKey: lit(name) };
@@ -131,7 +143,8 @@ export function buildLive(d, registry, states) {
     const name = nameOf(e, st);
     const device = e.device && d.ha.devices[e.device] ? e.device : null;
     const short = device ? shortName(name, d.ha.devices[device].name) : null;
-    d.ha.entities[e.id] = { kind, area: e.area, name, ...(device ? { device } : {}), ...(short ? { short } : {}), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
+    const named = e.area ? null : areaByName(kind, name, registry.areas);
+    d.ha.entities[e.id] = { kind, area: named ? named.id : e.area, ...(named ? { byName: true } : {}), name, ...(device ? { device } : {}), ...(short ? { short } : {}), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
   });
   // Not live yet: no camera event or weather in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.
@@ -170,7 +183,7 @@ function setPerson(d, id, st) {
 
 /** Update every live entity from the states (all of them, or the ones that changed). */
 /**
- * The temperature picked on the screen stays there until its command is answered: a slow device
+ * The temperature, brightness or volume picked on the screen stays there until its command is answered: a slow device
  * still reports the old one meanwhile. Returns a function that ends it, unless a newer pick has taken over.
  */
 export function pickTarget(d, id, target) {
@@ -189,7 +202,15 @@ export function applyStates(d, states, now = Date.now() / 1000) {
     const nameKey = lit(e.name);
     const ok = usable(st);
     const on = ok && st.s === 'on';
-    if (e.kind === 'light') d.lights[id] = { nameKey, on, reachable: ok, feed: null };
+    if (e.kind === 'light') {
+      const modes = Array.isArray(a.supported_color_modes) ? a.supported_color_modes : [];
+      const pick = ok && d.picked && d.picked[id];
+      d.lights[id] = {
+        nameKey, on, reachable: ok, feed: null, dims: modes.some((m) => m !== 'onoff'),
+        // In percent; Home Assistant gives 0 to 255, and nothing while the lamp is off.
+        brightness: pick ? pick.target : (on && num(a.brightness) ? Math.max(1, Math.round(a.brightness / 2.55)) : null),
+      };
+    }
     else if (e.kind === 'switch') d.switches[id] = { nameKey, on, noteKey: ok ? 'switch.live' : 'light.state.unavailable' };
     else if (e.kind === 'climate') {
       const modes = Array.isArray(a.hvac_modes) ? a.hvac_modes.map(modeName) : [];
@@ -210,12 +231,17 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       d.speakers[id] = {
         kind: e.group === true ? 'group' : 'speaker', suggested, nameKey, state: ok ? (PLAYER[st.s] || 'unavailable') : 'unavailable',
         titleKey: a.media_title ? lit(a.media_title) : null, artistKey: a.media_artist ? lit(a.media_artist) : null, art: null,
-        volume: Math.round((num(a.volume_level) || 0) * 100),
+        volume: ok && d.picked && d.picked[id] ? d.picked[id].target : Math.round((num(a.volume_level) || 0) * 100),
         features: Object.keys(FEATURE).filter((f) => bits & FEATURE[f]),
       };
     } else if (e.kind === 'camera') {
       // idle, recording or streaming; the image itself comes from the backend (/api/ha/camera).
       d.cameras[id] = { nameKey, state: ok ? st.s : 'unavailable' };
+    } else if (e.kind === 'scene') {
+      // In its own room the room's name in front says nothing.
+      const area = d.ha.areas[e.area];
+      const short = area && shortName(e.name, area.nameKey.text);
+      d.scenes[id] = { nameKey, shortKey: short ? lit(short) : null, reachable: ok };
     } else if (e.kind === 'door') e.door = { nameKey, open: on };
     else if (e.kind === 'motion') {
       e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion

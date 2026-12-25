@@ -46,6 +46,7 @@ const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 
 // deliberate change: check what its values can hold first.
 const BASE_ATTR = ['friendly_name', 'device_class', 'unit_of_measurement'];
 const ALLOWED_ATTR = {
+  light: [...BASE_ATTR, 'brightness', 'supported_color_modes'],
   climate: [...BASE_ATTR, 'temperature', 'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'target_temp_low', 'target_temp_high',
     'hvac_modes', 'hvac_action', 'fan_mode', 'fan_modes'],
   sun: [...BASE_ATTR, 'next_rising', 'next_setting'],
@@ -63,7 +64,8 @@ const ALLOWED_ATTR = {
 // registry entries: no device trackers, zones, calendars, scripts or
 // anything else Home Assistant has. Add a domain only with a documented reason.
 // Cameras: their state only (idle, recording, streaming, off); the image comes from camera.js.
-export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'camera']);
+// Scenes: their name and whether they can be started, for the buttons a person chose (cleanState).
+export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'camera', 'scene']);
 const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
 
 /** The attribute names an entity of this domain may send to the browser. */
@@ -118,6 +120,8 @@ export function cleanState(compressed, id = '') {
   for (const key of allowedAttributes(id.split('.')[0])) {
     if (Object.hasOwn(raw, key) && !isSensitive(raw[key])) attributes[key] = raw[key];
   }
+  // A scene's state is when it last ran, which says what somebody did when; the browser needs only whether it is there.
+  if (id.startsWith('scene.')) return { s: compressed && compressed.s === 'unavailable' ? 'unavailable' : 'ready', a: attributes, lc: null };
   // A person's picture is served by the backend (avatar.js); the browser only learns that there is one.
   if (id.startsWith('person.') && avatarPath(raw.entity_picture)) attributes.picture = true;
   return { s: String(compressed && compressed.s), a: attributes, lc: Number(compressed && (compressed.lc || compressed.lu)) || null };

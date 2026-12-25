@@ -56,7 +56,7 @@ test('every action and input the app emits has been classified on purpose', () =
   ].map((state) => render({ tweak, state })).join('');
   const names = [...new Set((html.match(/data-(?:action|input)="([\w-]+)"/g) || []).map((m) => m.split('"')[1]))];
   // Changing or looking: both are fine, as long as nobody forgot to decide.
-  const changesThings = /^(light|lights-all|power-on|climate|ac-|switch|zone|music|scene|climate-target|volume)/;
+  const changesThings = /^(light|lights-all|power-on|climate|ac-|switch|zone|music|scene|climate-target|volume|dim|ha-scene)/;
   names.forEach((name) => {
     const kind = kindOf(name);
     if (changesThings.test(name)) assert.ok(kind === 'light' || kind === 'control', `${name} controls a device but is classified as ${kind}`);

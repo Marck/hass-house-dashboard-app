@@ -109,6 +109,24 @@ export function playerRooms(d, cfg, id) {
   return Object.keys(d.rooms).filter((roomId) => own.some((m) => (d.rooms[roomId].speakers || []).includes(m)));
 }
 
+/**
+ * The music of a room: one entry per target with the room's own speakers in it. A speaker that plays along with
+ * a group is played and paused through that group, as on the music card; its volume stays its own.
+ */
+export function roomPlayers(d, cfg, roomId) {
+  const groups = sessions(d, cfg).map((id) => target(d, cfg, id)).filter((t) => t.members.length);
+  const out = [];
+  (d.rooms[roomId].speakers || []).filter((id) => d.speakers[id]).forEach((id) => {
+    const p = d.speakers[id];
+    const t = groups.find((g) => g.members.includes(id) && (g.kind === 'temp' || (isActive(p) && sameMedia(p, g.player)))) || target(d, cfg, id);
+    if (!t) return;
+    const known = out.find((o) => o.target.id === t.id);
+    if (known) known.speakers.push(id);
+    else out.push({ target: t, speakers: [id] });
+  });
+  return out;
+}
+
 /** Rooms in which a managed speaker is playing right now. */
 export function playingRooms(d, cfg) {
   const playing = managed(d, cfg).list.filter((id) => d.speakers[id].state === 'playing');

@@ -318,6 +318,6 @@ test('music screens render in both languages and every layout', () => {
   const temp = render({ tweak: grouped, state: { musicSel: 'temp_01' } });
   assert.match(temp, /Group 1/);
   assert.match(temp, /data-action="music-dissolve" data-arg="temp_01"/);
-  assert.deepEqual([...temp.matchAll(/class="member-name">([^<]+)</g)].map((m) => m[1]), ['Bathroom speaker', 'Dining room speaker']);
+  assert.deepEqual([...temp.matchAll(/class="member-name">([^<]+)</g)].map((m) => m[1]), ['Group volume', 'Bathroom speaker', 'Dining room speaker']);
   assert.deepEqual(sliders(temp), ['temp_01', 'media_07', 'media_08']);
 });

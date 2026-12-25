@@ -26,7 +26,7 @@ export function roomEntities(d, roomConfig) {
       filtered += 1;
       return;
     }
-    const via = e.area ? 'area' : 'device';
+    const via = e.byName ? 'name' : e.area ? 'area' : 'device';
     list.push({ id, kind: e.kind, area, via: inArea ? via : 'manual', excluded: roomConfig.exclude.includes(id) });
   });
   return {
@@ -79,6 +79,7 @@ export function applyConfig(d, cfg) {
         climate: refs('climate'),
         speakers: refs('speaker'),
         cameras: refs('camera'),
+        scenes: refs('scene'),
         door: door ? door.door : undefined,
         motion: motion.state,
         history: motion.history,
@@ -109,6 +110,9 @@ const coldInside = (id, e) => Number.isFinite(e.temp) && e.temp < 10 && COLD.tes
 /** The lights of every room that is outside. */
 export const outsideLights = (d) => Object.values(d.rooms || {}).filter((room) => room.outdoor).flatMap((room) => room.lights);
 export const readOnlyEntity = (d, id) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id].readOnly);
+/** The scenes a person made a button of (settings, Scenes): all of them, or those of a room. */
+export const chosenScenes = (d, ids = Object.keys(d.scenes || {})) => ids
+  .filter((id) => d.scenes && d.scenes[id] && d.entityOptions && d.entityOptions[id] && d.entityOptions[id].commands && !readOnlyEntity(d, id));
 
 export function roomSummary(d, id) {
   const room = d.rooms[id];
@@ -289,6 +293,14 @@ export const commands = {
   toggleLight(d, id) {
     if (lightState(d, id) === 'unavailable' || readOnlyEntity(d, id)) return false;
     d.lights[id].on = !d.lights[id].on;
+    return true;
+  },
+  /** Brightness in percent. Live, the lamp itself says when it is on; the demo switches it on at once. */
+  dimLight(d, id, value) {
+    const v = Math.round(Number(value));
+    if (!d.lights[id].dims || !Number.isFinite(v) || lightState(d, id) === 'unavailable' || readOnlyEntity(d, id)) return false;
+    d.lights[id].brightness = Math.min(100, Math.max(1, v));
+    if (!d.live) d.lights[id].on = true;
     return true;
   },
   setRoomLights(d, roomId, on) {

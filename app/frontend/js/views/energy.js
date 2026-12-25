@@ -157,7 +157,7 @@ function liveBalanceCard({ d, t, f }) {
     <header class="card-head"><span class="ic-box">${icon('ring')}</span><h2>${t('balance.title')}</h2><span class="muted">${t('balance.until', { time: f.time(d.now.h, d.now.m) })}</span></header>
     <div class="balance">
       ${ringList.length ? `<div class="rings-wrap">${rings(ringList, { label: t('balance.chartLabel') })}
-        ${b.autarky !== null ? `<p class="rings-center"><b>${f.num(b.autarky)}<sup>%</sup></b><small>${t('balance.selfSufficient')}</small></p>` : ''}</div>` : ''}
+        ${b.autarky !== null ? `<p class="rings-center"><b>${f.num(b.autarky)}<sup>%</sup></b><span class="sr-only">${t('balance.selfSufficient')}</span></p>` : ''}</div>` : ''}
       <ul class="balance-list">${rows.join('')}</ul>
     </div>
   </section>`;
@@ -172,7 +172,7 @@ function balanceCard(c) {
     <header class="card-head"><span class="ic-box">${icon('ring')}</span><h2>${t('balance.title')}</h2><span class="muted">${t('balance.until', { time: f.time(d.now.h, d.now.m) })}</span></header>
     <div class="balance">
       <div class="rings-wrap">${rings([{ value: b.autarky, cls: 'is-teal' }, { value: b.solarUsed, cls: 'is-amber' }, { value: b.forecastPct, cls: 'is-blue' }], { label: t('balance.chartLabel') })}
-        <p class="rings-center"><b>${f.num(b.autarky)}<sup>%</sup></b><small>${t('balance.selfSufficient')}</small></p></div>
+        <p class="rings-center"><b>${f.num(b.autarky)}<sup>%</sup></b><span class="sr-only">${t('balance.selfSufficient')}</span></p></div>
       <ul class="balance-list">
         ${row('is-teal', t('balance.autarky'), t('balance.autarkySub'), f.pct(b.autarky))}
         ${row('is-amber', t('balance.solarUsed'), t('balance.solarUsedSub', { kwh: f.unit(b.curtailed, 'kWh', 1) }), f.pct(b.solarUsed))}

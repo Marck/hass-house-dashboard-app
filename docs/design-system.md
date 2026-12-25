@@ -25,14 +25,14 @@ Light and dark define the same tokens. There is one choice, the same in the them
 |---|---|---|
 | Phone | Up to 699 px wide, or up to 499 px high | None. Room list, flow tiles and device list instead |
 | Tablet | 700 to 899 px | Floor plan, property illustration, network map |
-| Landscape tablet | 900 to 1099 px | The same. On Home, lights and music sit beside the floor plan and the other cards below it |
-| Desktop | From 1100 px | The same, with wider grids |
+| Landscape tablet | 900 to 1099 px | The same. On Home, lights and music sit beside the floor plan, Tonight under it, and the other cards below both |
+| Desktop | From 1100 px | The same as a landscape tablet, with wider grids; from 1280 px at full size |
 
 Below 1024 px the top bar keeps its icons and drops secondary labels.
 
 On a phone the screen's title is in the top bar and the language and theme menus are in the settings. Home shows only what can be tapped as a chip; the other facts are one line of text. The pencil in the top bar starts editing, and the floors' own edit button follows it.
 
-On a landscape tablet a card moves within its own column. The user's card order is one list for every layout.
+On a landscape tablet and a computer a card moves within its own group (beside the plan, under it, below both). The user's card order is one list for every layout. Both columns end at the same height. Cards on Energy are packed: each next card goes into the shortest column (`packCards` in `main.js`).
 
 ## Components
 

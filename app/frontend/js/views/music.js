@@ -2,7 +2,7 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { MUSIC_SHOW } from '../config.js';
-import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, volumeMembers } from '../music.js';
+import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, volumeMembers, roomPlayers } from '../music.js';
 import { act, toggle, seg, picks, select, eyebrow, cardHead, sheet, textInput, roomNameRaw, showId } from './parts.js';
 
 const KIND_ICON = { speaker: 'speaker', group: 'speakers', temp: 'speakers' };
@@ -38,9 +38,9 @@ function cover(c, tg, cls = '') {
 }
 
 /** Name, room and playback state of a target on one line. */
-function metaLine(c, tg) {
+function metaLine(c, tg, withRoom = true) {
   const { cfg, t } = c;
-  const rooms = cfg.music.show.includes('room') ? roomsRaw(c, tg.id) : '';
+  const rooms = withRoom && cfg.music.show.includes('room') ? roomsRaw(c, tg.id) : '';
   const parts = [playerName(c, tg.id), esc(rooms), t(`music.state.${tg.player.state}`)].filter(Boolean);
   return `<small class="track-meta">${icon(KIND_ICON[tg.kind])}<span>${parts.join(' · ')}</span></small>`;
 }
@@ -62,17 +62,29 @@ function memberVolumes(c, tg) {
   return rows.length ? `<ul class="member-vols" aria-label="${t('music.memberVolumes')}">${rows.join('')}</ul>` : '';
 }
 
+/** Previous, play or pause, and next, as far as the player has them. */
+function playButtons(c, tg) {
+  const { t } = c;
+  const p = tg.player;
+  const { id } = tg;
+  const btn = (feature, arg, ic, label, cls = '') => (can(p, feature)
+    ? `<button type="button" class="icon-btn${cls}" aria-label="${label}"${arg === 'toggle' ? ` aria-pressed="${p.state === 'playing'}"` : ''} ${act('music', arg, id)}>${icon(ic)}</button>` : '');
+  const playing = p.state === 'playing';
+  return `<div class="player">
+      ${btn('prev', 'prev', 'prev', t('music.prev'))}${btn('play', 'toggle', playing ? 'pause' : 'play', t(playing ? 'music.pause' : 'music.play'), ' is-primary')}${btn('next', 'next', 'next', t('music.next'))}
+    </div>`;
+}
+
 function controls(c, tg) {
   const { t } = c;
   const p = tg.player;
   const { id } = tg;
   const name = playerNameRaw(c, id);
   if (p.state === 'unavailable') return `<p class="menu-note is-warn">${t('music.unavailable', { name })}</p>`;
-  const btn = (feature, arg, ic, label, cls = '') => (can(p, feature)
-    ? `<button type="button" class="icon-btn${cls}" aria-label="${label}"${arg === 'toggle' ? ` aria-pressed="${p.state === 'playing'}"` : ''} ${act('music', arg, id)}>${icon(ic)}</button>` : '');
-  const playing = p.state === 'playing';
-  const volume = can(p, 'volume') ? `${icon('volume')}
-      ${volumeSlider(c, id, p.volume, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}` : '';
+  const members = memberVolumes(c, tg);
+  // Above the speakers of a group its own volume has a name, like theirs.
+  const volume = can(p, 'volume') ? `<div class="volume">${members ? `<span class="member-name">${t('music.groupVolume')}</span>` : icon('volume')}
+      ${volumeSlider(c, id, p.volume, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}</div>` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
   const extras = `${can(p, 'playlist') && p.playlistKey ? `<button type="button" class="btn" ${act('music', 'playlist', id)}>${icon('play')}<span>${t(p.playlistKey)}</span></button>` : ''}
@@ -80,10 +92,23 @@ function controls(c, tg) {
       <button type="button" class="btn" ${act('music', 'sound', id)}><span>${t('music.sound')}</span></button>
       <span class="toggle-row"><span>${t('music.loudness')}</span>${toggle({ on: Boolean(p.loudness), label: t('music.loudness'), action: 'music', arg: 'loudness', val: id, tone: 'amber' })}</span>
     </div>` : ''}`;
-  return `<div class="player">
-      ${btn('prev', 'prev', 'prev', t('music.prev'))}${btn('play', 'toggle', playing ? 'pause' : 'play', t(playing ? 'music.pause' : 'music.play'), ' is-primary')}${btn('next', 'next', 'next', t('music.next'))}
-      ${volume}
-    </div>${memberVolumes(c, tg)}${stop}${extras}`;
+  return `${playButtons(c, tg)}${volume}${members}${stop}${extras}`;
+}
+
+/** The music in a room's sheet: what its speakers play, and the volume of those speakers only. */
+export function roomMusic(c, roomId) {
+  const { d, cfg, t } = c;
+  const cards = roomPlayers(d, cfg, roomId).map(({ target: tg, speakers }) => {
+    if (tg.player.state === 'unavailable') return `<li class="tile room-player"><p class="menu-note is-warn">${t('music.unavailable', { name: playerNameRaw(c, tg.id) })}</p></li>`;
+    const m = media(c, tg.player);
+    // Named when that is not the speaker the card is about already.
+    const named = tg.members.length > 0 || speakers.length > 1;
+    const volumes = speakers.filter((id) => hasVolume(d.speakers[id])).map((id) => `<div class="volume">${named ? `<span class="member-name">${playerName(c, id)}</span>` : icon('volume')}
+      ${volumeSlider(c, id, d.speakers[id].volume, t('music.volumeOf', { name: playerNameRaw(c, id) }))}</div>`).join('');
+    return `<li class="tile room-player"><div class="track">${cover(c, tg, ' is-small')}<div><b>${m.title}</b>${m.artist ? `<small>${m.artist}</small>` : ''}${metaLine(c, tg, false)}</div></div>
+      ${playButtons(c, tg)}${volumes}</li>`;
+  });
+  return cards.length ? `<section>${eyebrow(t('music.title'))}<ul class="room-music">${cards.join('')}</ul></section>` : '';
 }
 
 /** Everything that is playing, with room and track. Takes the place of the tabs; an item opens its controls. */

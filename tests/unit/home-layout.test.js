@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { edit, HOME_SIDE } from '../../app/frontend/js/config.js';
+import { edit, HOME_SIDE, HOME_UNDER, planBeside } from '../../app/frontend/js/config.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { startOnboarding } from '../../app/frontend/js/onboard.js';
 import { appView } from '../../app/frontend/js/views/app.js';
@@ -12,15 +12,19 @@ const slots = (html) => [...html.matchAll(/class="card-slot slot-(\w+)/g)].map((
 const part = (html, from, to) => html.slice(html.indexOf(from), to ? html.indexOf(to) : undefined);
 const top = (html) => part(html, '<header class="top">', '</header>');
 
-test('landscape tablet: lights and music beside the floor plan, the other cards below it in their own order', () => {
-  const html = render({ state: { layout: 'landscape' } });
-  const side = part(html, 'home-side', 'grid-home');
-  assert.deepEqual(slots(side), HOME_SIDE);
-  assert.deepEqual(slots(part(html, 'grid-home')), ['week', 'irrigation', 'tonight']);
-  assert.ok(html.indexOf('class="card plan"') < html.indexOf('home-side'));
-  ['desktop', 'tablet', 'phone'].forEach((layout) => {
+test('landscape tablet and computer: lights and music beside the floor plan, tonight under it, the other cards below in their own order', () => {
+  ['landscape', 'desktop'].forEach((layout) => {
+    const html = render({ state: { layout } });
+    const side = part(html, 'home-side', 'grid-home');
+    assert.deepEqual(slots(side), HOME_SIDE, layout);
+    assert.deepEqual(slots(part(html, 'home-under', 'home-side')), HOME_UNDER, layout);
+    assert.deepEqual(slots(part(html, 'grid-home')), ['week', 'irrigation'], layout);
+    assert.ok(html.indexOf('class="card plan"') < html.indexOf('home-side'), layout);
+    assert.equal(planBeside(layout), true);
+  });
+  ['tablet', 'phone'].forEach((layout) => {
     const other = render({ state: { layout } });
-    assert.ok(!other.includes('home-split'), layout);
+    assert.ok(!other.includes('home-split') && !planBeside(layout), layout);
     assert.deepEqual(slots(other), setup().cfg.cards.home, `${layout} keeps the user's order`);
   });
 });
@@ -34,8 +38,8 @@ test('landscape tablet: without lights and music the floor plan has the full wid
 test('landscape tablet: a card moves within its own column, and the arrows end where that column ends', () => {
   const html = render({ state: { layout: 'landscape', edit: true } });
   const arrow = (id, dir) => (html.match(new RegExp(`<button[^>]*data-action="card-move" data-arg="${id}" data-val="${dir}"[^>]*>`)) || [''])[0];
-  [['lights', 'up'], ['music', 'down'], ['week', 'up'], ['tonight', 'down']].forEach(([id, dir]) => assert.match(arrow(id, dir), / disabled/, `${id} ${dir}`));
-  [['lights', 'down'], ['music', 'up'], ['week', 'down'], ['tonight', 'up']].forEach(([id, dir]) => {
+  [['lights', 'up'], ['music', 'down'], ['week', 'up'], ['irrigation', 'down'], ['tonight', 'up'], ['tonight', 'down']].forEach(([id, dir]) => assert.match(arrow(id, dir), / disabled/, `${id} ${dir}`));
+  [['lights', 'down'], ['music', 'up'], ['week', 'down'], ['irrigation', 'up']].forEach(([id, dir]) => {
     assert.ok(arrow(id, dir), `${id} ${dir}`);
     assert.doesNotMatch(arrow(id, dir), / disabled/, `${id} ${dir}`);
   });
@@ -44,6 +48,8 @@ test('landscape tablet: a card moves within its own column, and the arrows end w
   assert.ok(edit.moveCard(cfg, 'home', 'week', 'down', true));
   assert.deepEqual(cfg.cards.home, ['irrigation', 'lights', 'week', 'music'], 'past the lights card, which is in the other column');
   assert.ok(!edit.moveCard(cfg, 'home', 'lights', 'up', true));
+  cfg.cards.home = ['week', 'tonight'];
+  assert.ok(edit.moveCard(cfg, 'home', 'tonight', 'up', true), 'without cards beside the plan there is one column again');
 });
 
 test('phone: the title is in the top bar on every screen, once, and language and theme are in the settings', () => {

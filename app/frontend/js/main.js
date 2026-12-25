@@ -8,7 +8,7 @@ import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './them
 import { commands, applyConfig, readOnlyEntity } from './model.js';
 import { musicCommands, groupable, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
-import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption } from './config.js';
+import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, planBeside } from './config.js';
 import { appView, context } from './views/app.js';
 import { markBlocked } from './views/lock.js';
 import { SETTINGS_TABS, SETTINGS_AT } from './views/editor.js';
@@ -20,7 +20,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { buildLive, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
-import { toCommand, tapCommand, NOTHING, answerOf } from './command.js';
+import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, withTabletChange } from './views/tablet.js';
@@ -241,7 +241,8 @@ function render({ patch = false } = {}) {
   const fresh = document.createElement('template');
   fresh.innerHTML = appView(c);
   markBlocked(fresh.content, s);
-  if (patch && root.firstChild) morphChildren(root, fresh.content, active);
+  // Only a field in use is left alone: a button that was just tapped has the focus too, and must show the new state.
+  if (patch && root.firstChild) morphChildren(root, fresh.content, active && isField(active) ? active : null);
   else root.replaceChildren(fresh.content);
   applyStyles(root);
 
@@ -256,7 +257,11 @@ function render({ patch = false } = {}) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_COLORS[theme]);
 
-  const find = (id) => root.querySelector(`[data-fid="${window.CSS.escape(id)}"]`);
+  // A room's sheet can have the same control as the card behind it.
+  const find = (id) => {
+    const same = `[data-fid="${window.CSS.escape(id)}"]`;
+    return (sheet && root.querySelector(`.sheet ${same}`)) || root.querySelector(same);
+  };
   const nextScroller = root.querySelector('[data-scroll]');
   if (nextScroller && sheet === lastSheet) nextScroller.scrollTop = sheetTop ? 0 : scrollTop;
   sheetTop = false;
@@ -305,8 +310,25 @@ function renderWhenQuiet() {
   render({ patch: true });
 }
 
+/** Cards of different heights leave no gaps: each takes as many thin rows as it is high, and the next one fills the shortest column. */
+const PACK_ROW = 4; // grid-auto-rows of .is-packed
+function packCards() {
+  root.querySelectorAll('.grid-energy').forEach((grid) => {
+    const cards = Array.from(grid.children);
+    grid.classList.remove('is-packed');
+    cards.forEach((card) => { card.style.gridRowEnd = ''; });
+    const style = window.getComputedStyle(grid);
+    if (style.gridTemplateColumns.split(' ').length < 2) return;
+    const gap = parseFloat(style.columnGap) || 0;
+    const heights = cards.map((card) => card.getBoundingClientRect().height);
+    grid.classList.add('is-packed');
+    cards.forEach((card, i) => { card.style.gridRowEnd = `span ${Math.ceil((heights[i] + gap) / PACK_ROW)}`; });
+  });
+}
+
 /** The network map is laid out for its real pixel width; re-render once if that changed. */
 function measure() {
+  packCards();
   const map = document.getElementById('netmap');
   if (!map) return;
   const width = Math.round(map.parentElement.clientWidth - 2 * parseFloat(window.getComputedStyle(map.parentElement).paddingLeft));
@@ -733,6 +755,8 @@ const actions = {
       toast('toast.evening');
     }
   },
+  // Live it is a command (sendCommand); the demo has nothing to change.
+  'ha-scene': () => toast('toast.sceneStarted'),
   'ev-period'(arg) {
     if (EV_PERIODS.includes(arg)) s.evPeriod = arg;
   },
@@ -744,7 +768,7 @@ const actions = {
     if (!s.edit && s.layout === 'phone') s.planEdit = false;
   },
   'card-move'(id, dir) {
-    if (edit.moveCard(cfg, s.view, id, dir, s.view === 'home' && s.layout === 'landscape')) commit();
+    if (edit.moveCard(cfg, s.view, id, dir, s.view === 'home' && planBeside(s.layout))) commit();
   },
   'card-hide'(id) {
     if (edit.hideCard(cfg, s.view, id)) commit();
@@ -1241,8 +1265,14 @@ root.addEventListener('input', (event) => {
   if (kind === 'volume') {
     const id = el.getAttribute('data-arg');
     musicCommands.setVolume(d, cfg, id, el.value);
-    const out = root.querySelector(`[data-bind="volume:${id}"]`);
-    if (out) out.textContent = i18n.num(Math.round(Number(el.value)));
+    root.querySelectorAll(`[data-bind="volume:${id}"]`).forEach((out) => { out.textContent = i18n.num(Math.round(Number(el.value))); });
+  }
+  if (kind === 'dim') {
+    const id = el.getAttribute('data-arg');
+    commands.dimLight(d, id, el.value);
+    const out = root.querySelector(`[data-bind="dim:${id}"]`);
+    if (out) out.textContent = ` · ${i18n.pct(Number(el.value))}`;
+    el.setAttribute('aria-valuetext', i18n.pct(Number(el.value)));
   }
   if (kind === 'climate-target') {
     const id = el.getAttribute('data-arg');
@@ -1267,7 +1297,7 @@ root.addEventListener('change', (event) => {
     cmdConfirm = null;
     sendCommand(kind, el.getAttribute('data-arg') || '', el.value, null);
   }
-  if (kind === 'climate-target' || kind === 'volume') render(); // a group's volume can move the speakers in it
+  if (['climate-target', 'volume', 'dim'].includes(kind)) render(); // a group's volume can move the speakers in it
   if (kind === 'config-import') importConfig(el.files && el.files[0]);
   if (PAIR_FIELDS[kind]) return;
   if (!inputs[kind]) return;
@@ -1496,6 +1526,7 @@ function setSun(state) {
 // the new state comes back through the stream.
 let cmdConfirm = null; // { key, id, until }: the confirmation the backend asked for
 
+const pace = createPacer();
 function sendCommand(name, arg, val, armed) {
   const cmd = tapCommand(name, arg, val, d);
   if (!cmd || cmd === NOTHING) {
@@ -1504,8 +1535,10 @@ function sendCommand(name, arg, val, armed) {
   }
   const key = JSON.stringify(cmd);
   const confirm = armed && armed.key === key && armed.until > Date.now() ? armed.id : null;
-  const unpick = cmd.command === 'climate.set_temperature' ? pickTarget(d, cmd.entity, cmd.params.temperature) : null;
-  api('POST', '/api/command', confirm ? { ...cmd, confirm } : cmd).then(({ status, body }) => {
+  const { temperature, brightness_pct: brightness, volume_level: volume } = cmd.params || {};
+  const picked = temperature ?? brightness ?? (volume === undefined ? undefined : Math.round(volume * 100));
+  const unpick = picked !== undefined && cmd.entity ? pickTarget(d, cmd.entity, picked) : null;
+  const send = () => api('POST', '/api/command', confirm ? { ...cmd, confirm } : cmd).then(({ status, body }) => {
     const a = answerOf(status, body);
     if (unpick && (a.toast || a.locked)) unpick();
     // The stream can bring the new state just after the answer.
@@ -1516,8 +1549,15 @@ function sendCommand(name, arg, val, armed) {
       loadTablet();
       lockedHint();
     } else if (a.toast) toast(a.toast);
+    else if (name === 'ha-scene') toast('toast.sceneStarted'); // nothing on the screen shows that it ran
     renderSoon();
   });
+  if (SLIDERS.includes(name)) {
+    pace(cmd.entity, send);
+    return;
+  }
+  if (cmd.entity) pace.sent(cmd.entity);
+  send();
 }
 
 // Why the screen is not live: the stream is gone ("stream"), or the backend lost Home Assistant ("ha").

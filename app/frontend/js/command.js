@@ -30,12 +30,19 @@ export function toCommand(name, arg, val, d) {
   switch (name) {
     case 'light':
       return light && light.reachable !== false ? one(light.on ? 'light.turn_off' : 'light.turn_on', arg) : null;
+    case 'dim': {
+      const v = Math.round(Number(val));
+      if (!light || !light.dims || light.reachable === false || val === '' || !Number.isFinite(v)) return null;
+      return one('light.turn_on', arg, { brightness_pct: Math.min(100, Math.max(1, v)) });
+    }
     case 'switch':
       return sw ? one(sw.on ? 'switch.turn_off' : 'switch.turn_on', arg) : null;
     case 'power-on':
       return sw ? one('switch.turn_on', arg) : null;
     case 'scene':
       return arg === 'all-off' ? { command: 'light.all_off' } : null;
+    case 'ha-scene':
+      return d.scenes && d.scenes[arg] && d.scenes[arg].reachable ? one('scene.turn_on', arg) : null;
     case 'climate':
       return climate ? one('climate.set_hvac_mode', arg, { hvac_mode: climate.on ? 'off' : hvac(climate.mode) }) : null;
     case 'ac-mode':
@@ -133,4 +140,37 @@ export function answerOf(status, body) {
   if (status === 429) return { toast: 'toast.cmdWait' };
   if (Object.hasOwn(REFUSALS, error)) return { toast: REFUSALS[error] };
   return { toast: 'toast.cmdFailed' };
+}
+
+/** The controls that are let go several times in a row, each time with another value. */
+export const SLIDERS = ['dim', 'volume', 'climate-target'];
+
+/**
+ * The backend takes one command per second for a device, and none while the last one is unanswered. A slider's
+ * newer value waits for that here instead of being refused; of several waiting ones only the last is sent.
+ * pace(id, send) sends when it may (send returns a promise); pace.sent(id) says that something else was sent to it.
+ */
+export function createPacer({ gapMs = 1100, now = Date.now, later = (fn, ms) => setTimeout(fn, ms) } = {}) {
+  const devices = new Map();
+  const of = (id) => {
+    if (!devices.has(id)) devices.set(id, { at: -Infinity, busy: false, next: null, timer: false });
+    return devices.get(id);
+  };
+  function run(id) {
+    const dev = of(id);
+    if (!dev.next || dev.busy || dev.timer) return;
+    const wait = dev.at + gapMs - now();
+    if (wait > 0) {
+      dev.timer = true;
+      later(() => { dev.timer = false; run(id); }, wait);
+      return;
+    }
+    const send = dev.next;
+    Object.assign(dev, { next: null, busy: true, at: now() });
+    const done = () => { dev.busy = false; run(id); };
+    send().then(done, done);
+  }
+  const pace = (id, send) => { of(id).next = send; run(id); };
+  pace.sent = (id) => { of(id).at = now(); };
+  return pace;
 }

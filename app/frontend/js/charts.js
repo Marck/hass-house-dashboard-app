@@ -71,17 +71,18 @@ export function rings(rings, { label = '' } = {}) {
 /** Weekly outage bars. A day without outages gets a short dash instead of a bar. */
 export function outageBars(values, labels) {
   const w = 420;
-  const h = 96;
+  const h = 80;
   const max = Math.max(1, ...values);
   const slot = w / values.length;
   const bars = values.map((v, i) => {
     const x = i * slot + slot / 2;
-    if (!v) return `<rect class="bar-none" x="${(x - 16).toFixed(1)}" y="${h - 24}" width="32" height="4" rx="2"/>`;
+    if (!v) return `<rect class="bar-none" x="${(x - 16).toFixed(1)}" y="${h - 8}" width="32" height="4" rx="2"/>`;
     const bh = 14 + (v / max) * 44;
-    return `<rect class="bar-out" x="${(x - 16).toFixed(1)}" y="${(h - 20 - bh).toFixed(1)}" width="32" height="${bh.toFixed(1)}" rx="8"/>`;
+    return `<rect class="bar-out" x="${(x - 16).toFixed(1)}" y="${(h - 4 - bh).toFixed(1)}" width="32" height="${bh.toFixed(1)}" rx="8"/>`;
   }).join('');
-  const text = labels.map((l, i) => `<text class="chart-text" x="${(i * slot + slot / 2).toFixed(1)}" y="${h - 2}" text-anchor="middle">${l}</text>`).join('');
-  return `<svg class="chart chart-bars" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${bars}${text}</svg>`;
+  // The days are text of the page, so they stay readable however narrow the chart is.
+  const days = labels.map((l) => `<span>${l}</span>`).join('');
+  return `<svg class="chart chart-bars" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${bars}</svg><div class="chart-days" aria-hidden="true">${days}</div>`;
 }
 
 /** Horizontal meter, used for data volume and consumer shares. */

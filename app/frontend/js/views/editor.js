@@ -9,10 +9,11 @@ import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../loc
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
 import { musicSettings } from './music.js';
+import { sceneSettings } from './scenes.js';
 import { deviceChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
 
-const KIND_ICONS = { camera: 'camera', speaker: 'speaker', light: 'bulb', switch: 'power', climate: 'radiator', door: 'door', motion: 'walk', temp: 'gauge' };
+const KIND_ICONS = { camera: 'camera', scene: 'star', speaker: 'speaker', light: 'bulb', switch: 'power', climate: 'radiator', door: 'door', motion: 'walk', temp: 'gauge' };
 
 const iconBtn = (action, arg, val, ic, label, disabled = false) => `<button type="button" class="icon-btn is-small" aria-label="${label}"${disabled ? ' disabled' : ''} ${act(action, arg, val)}>${icon(ic)}</button>`;
 
@@ -73,12 +74,14 @@ function entityOptions(c, e, ename) {
   const unlocking = readOnly && s.confirm === `ro:${e.id}`;
   const lock = CONTROLLABLE.includes(e.kind) ? opt('readOnly', t('roomcfg.readOnly'), t(unlocking ? 'roomcfg.readOnlyConfirm' : 'roomcfg.readOnlyHelp'),
     toggle({ on: readOnly, label: t('roomcfg.readOnlyFor', { name: ename }), action: 'entity-readonly', arg: e.id, tone: unlocking ? 'amber' : 'teal' })) : '';
-  const quiet = opt('ignoreOffline', t('roomcfg.ignoreOffline'), t('roomcfg.ignoreOfflineHelp'),
+  // A scene is not something that is offline in a room.
+  const quiet = e.kind === 'scene' ? '' : opt('ignoreOffline', t('roomcfg.ignoreOffline'), t('roomcfg.ignoreOfflineHelp'),
     toggle({ on: entityOption(cfg, e.id, 'ignoreOffline'), label: t('roomcfg.ignoreOfflineFor', { name: ename }), action: 'entity-ignore', arg: e.id }));
   // A switch is controlled only once enabled for commands (step 10); enabling needs a second tap.
   const enabled = entityOption(cfg, e.id, 'commands');
   const enabling = !enabled && s.confirm === `cmd:${e.id}`;
-  const commands = e.kind === 'switch' ? opt('commands', t('roomcfg.commands'), t(enabling ? 'roomcfg.commandsConfirm' : 'roomcfg.commandsHelp'),
+  const kind = { switch: ['roomcfg.commandsHelp', 'roomcfg.commandsConfirm'], scene: ['scenes.help', 'scenes.confirm'] }[e.kind];
+  const commands = kind ? opt('commands', t('roomcfg.commands'), t(kind[Number(enabling)]),
     toggle({ on: enabled, label: t('roomcfg.commandsFor', { name: ename }), action: 'entity-commands', arg: e.id, tone: enabling ? 'amber' : 'teal' })) : '';
   // Private by default (step 10): a camera a person makes visible shows on every paired tablet, a babycam say.
   const guest = entityOption(cfg, e.id, 'guest');
@@ -98,7 +101,7 @@ export function roomConfigSheet(c, id) {
   const areaName = (areaId) => (d.ha.areas[areaId] ? t(d.ha.areas[areaId].nameKey) : showId(areaId));
   const entityName = (entityId) => {
     const e = d.ha.entities[entityId];
-    const own = { light: d.lights, switch: d.switches, climate: d.climate, speaker: d.speakers, camera: d.cameras || {} }[e.kind];
+    const own = { light: d.lights, switch: d.switches, climate: d.climate, speaker: d.speakers, camera: d.cameras || {}, scene: d.scenes || {} }[e.kind];
     if (own && own[entityId]) return c.tx(own[entityId].nameKey);
     return c.tx(e.kind === 'door' ? e.door.nameKey : `entity.kind.${e.kind}`);
   };
@@ -283,7 +286,7 @@ export function settingsSheet(c) {
   const tabs = `<div class="sheet-tabs">${seg(t('settings.title'), SETTINGS_TABS.map((id) => ({ label: t(`settings.tab.${id}`), on: id === tab, attrs: act('settings-tab', id) })), 'seg-full')}</div>`;
   const part = {
     device: () => `${device}${lockSection(c)}`,
-    household: () => `${accessSettings(c)}${rooms}${people}${calendarSettings(c)}<section id="set-ev">${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
+    household: () => `${accessSettings(c)}${rooms}${people}${calendarSettings(c)}${sceneSettings(c)}<section id="set-ev">${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
       <div class="tile ed-row"><span class="ic-box">${icon('car')}</span><span class="ed-name"><b>${t('settings.ev.show')}</b><small>${t('settings.ev.showHelp')}</small></span>
         ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
       ${evOn ? `<p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul>` : ''}</section>
