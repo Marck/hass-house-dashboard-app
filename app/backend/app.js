@@ -27,7 +27,7 @@ const TYPES = {
 
 // The page sets its own Content-Security-Policy in a meta tag. These are the
 // parts a meta tag cannot express, plus the usual hardening headers.
-// no-cache: always ask whether a file changed, so a wall tablet never runs an old build.
+// no-cache: always ask whether a file changed, so a reload never brings back an old build.
 const HEADERS = {
   'Content-Security-Policy': "frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',

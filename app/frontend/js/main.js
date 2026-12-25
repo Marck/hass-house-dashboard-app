@@ -19,6 +19,8 @@ import {
   normalizeLock, tabletLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
 } from './lock.js';
 import { createConfigSync } from './sync.js';
+import { BUILD } from './build-info.js';
+import { createUpdate, unused, CHECK_MS } from './update.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
 import { buildEnergy, deviceNames, energySensors } from './energy-live.js';
@@ -32,6 +34,7 @@ const CONFIG_KEY = 'hhd.config';
 const DEVICE_KEY = 'hhd.device'; // child lock; belongs to this device, never exported
 const PAIRED_KEY = 'hhd.paired'; // this browser is a paired device: it keeps no household data
 const CONTACT_KEY = 'hhd.contact'; // when the backend last answered for this device
+const UPDATE_KEY = 'hhd.update'; // the new build this tab last reloaded for, and how often
 const SETUP_KEY = 'hhd.setup'; // whether the first-run setup was started or finished on this device
 const IMPORT_MAX_BYTES = 200000;
 const THEME_COLORS = { light: '#e9efed', dark: '#0e1413' };
@@ -137,6 +140,7 @@ let scrollNext = null; // a selector the next render brings into view
 let sheetTop = false; // the next render starts the open sheet at its top
 let toastTimer = 0;
 let idleTimer = 0;
+let usedAt = Date.now(); // the last touch or key press
 let holdTimer = 0;
 let pinFails = 0;
 let pinBlockedUntil = 0;
@@ -428,6 +432,7 @@ function lockNow() {
 /** Restart the countdown to the automatic lock. Called on every touch and key press. */
 function resetIdle() {
   window.clearTimeout(idleTimer);
+  usedAt = Date.now();
   if (s.lock.enabled && !s.locked) idleTimer = window.setTimeout(lockNow, s.lock.idle * 60000);
 }
 
@@ -1764,6 +1769,34 @@ function liveConnect(start) {
   });
 }
 
+/** A screen that nobody uses follows a new release by itself (update.js). The note of it outlives the reload, not the tab. */
+const followRelease = createUpdate({
+  fetch: (...args) => window.fetch(...args),
+  build: BUILD,
+  free: () => unused({
+    now: Date.now(),
+    usedAt: Math.max(usedAt, scrolledAt, releasedAt),
+    editing: Boolean(s.settings || s.roomCfg || s.edit || s.planEdit || s.onboard),
+    unlocked: s.lock.enabled && !s.locked,
+    unsaved: sync.unsaved(),
+    busy: quiet() > 0,
+  }),
+  store: {
+    read() {
+      try { return JSON.parse(window.sessionStorage.getItem(UPDATE_KEY)); } catch (err) { return null; }
+    },
+    write(note) {
+      try {
+        window.sessionStorage.setItem(UPDATE_KEY, JSON.stringify(note));
+        return true;
+      } catch (err) {
+        return false; // storage blocked: without the note it could reload for ever
+      }
+    },
+  },
+  reload: () => window.location.reload(),
+});
+
 function boot() {
   s.layout = currentLayout();
   if (!liveState.on) loadWeek();
@@ -1781,6 +1814,7 @@ window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
   .then((info) => {
     if (!info || info.mode !== 'live') return boot();
     liveState.on = true;
+    setInterval(followRelease, CHECK_MS);
     loadEnergy();
     setInterval(loadEnergy, 5 * 60_000);
     loadNetwork();
