@@ -30,50 +30,40 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # tags, so the image can say whether this commit is a release
-      # The runtime stage has one RUN step (security fixes, no package managers), so arm64 builds under emulation.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      # Nothing is published until the candidate passed every check below: the
-      # dependency audit, then a vulnerability scan of the very archive that is pushed.
+      # Nothing is published until the candidate passed the dependency audit and the
+      # vulnerability scan below.
       - name: Dependency audit
         run: npm audit --audit-level=high
-      - name: Build for amd64 and arm64, unpublished
-        env:
-          CHANNEL: ${{ inputs.channel }}
+      - name: Collect the build information
+        id: info
         run: |
           set -eu
           tag="$(git tag --points-at HEAD | grep '^v' | head -n 1 || true)"
-          docker buildx create --use
-          docker buildx build \
-            --file Containerfile \
-            --platform linux/amd64,linux/arm64 \
-            --build-arg GIT_SHA="$GITHUB_SHA" \
-            --build-arg GIT_TAG="$tag" \
-            --build-arg BUILD_CHANNEL="$CHANNEL" \
-            --build-arg BUILT_ON="$(date -u +%F)" \
-            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --output type=oci,dest=candidate.tar .
-      # Both architectures. Fails on a critical vulnerability that has a fix, before
-      # anything is pushed; the summary lists every finding. Keeps the SBOMs as an artifact.
-      - uses: Marck/actions/scan-image@d8853df8ee7f69ed2c3556102c1f72b70856b5b1 # v1.0.0
-        with:
-          image: oci-archive:candidate.tar
-          platforms: linux/amd64,linux/arm64
-          sbom-artifact: sbom
-      # Only now: the scanned archive itself, digests unchanged, first under its
-      # commit (immutable), then the channel tag that moves to it.
-      - name: Publish
+          { echo "tag=$tag"; echo "date=$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
+      # Builds both architectures, scans them, and pushes that exact image: first under
+      # its commit (immutable), then the channel tag that moves to it. A critical
+      # vulnerability that has a fix stops it before anything is pushed; the summary
+      # lists every finding. Keeps the SBOMs as an artifact. The runtime stage has one
+      # RUN step (security fixes, no package managers), so arm64 builds under emulation.
+      - name: Build, scan and publish
         id: build
+        uses: Marck/actions/build-image@bd062e09499be69f5e944b28ad108bab3d1e3f9a # v1.2.0
+        with:
+          image: ghcr.io/${{ github.repository }}
+          file: Containerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            GIT_TAG=${{ steps.info.outputs.tag }}
+            BUILD_CHANNEL=${{ inputs.channel }}
+            BUILT_ON=${{ steps.info.outputs.date }}
+          tags: |
+            type=raw,value=${{ github.sha }}
+            type=raw,value=${{ inputs.channel }}
+          push: "true"
+          sbom-artifact: sbom
+      - name: Report what was published
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
-        run: |
-          set -eu
-          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
-          image="ghcr.io/${owner}/${GITHUB_REPOSITORY#*/}"
-          printf '%s' "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          skopeo copy --all --preserve-digests --digestfile digest.txt oci-archive:candidate.tar "docker://${image}:${GITHUB_SHA}"
-          digest="$(cat digest.txt)"
-          skopeo copy --all --preserve-digests "docker://${image}@${digest}" "docker://${image}:${CHANNEL}"
-          echo "image=${image}@${digest}" >> "$GITHUB_OUTPUT"
-          echo "Published ${image}:${GITHUB_SHA} and :${CHANNEL} (${digest})" >> "$GITHUB_STEP_SUMMARY"
+          TAGS: ${{ steps.build.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: printf 'Published %s\n\n%s\n' "$DIGEST" "$TAGS" >> "$GITHUB_STEP_SUMMARY"
