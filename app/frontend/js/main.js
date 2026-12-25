@@ -19,7 +19,7 @@ import {
   normalizeLock, tabletLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
 } from './lock.js';
 import { createConfigSync } from './sync.js';
-import { buildLive, applyStates, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
+import { buildLive, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf } from './command.js';
 import { buildEnergy, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
@@ -1503,8 +1503,12 @@ function sendCommand(name, arg, val, armed) {
   }
   const key = JSON.stringify(cmd);
   const confirm = armed && armed.key === key && armed.until > Date.now() ? armed.id : null;
+  const unpick = cmd.command === 'climate.set_temperature' ? pickTarget(d, cmd.entity, cmd.params.temperature) : null;
   api('POST', '/api/command', confirm ? { ...cmd, confirm } : cmd).then(({ status, body }) => {
     const a = answerOf(status, body);
+    if (unpick && (a.toast || a.locked)) unpick();
+    // The stream can bring the new state just after the answer.
+    else if (unpick) window.setTimeout(() => { unpick(); applyStates(d, liveState.states); renderSoon(); }, 1000);
     if (a.confirm) cmdConfirm = { key, id: a.confirm, until: Date.now() + a.expires * 1000 };
     if (a.toast || a.locked) applyStates(d, liveState.states); // undo a slider moved for nothing
     if (a.locked) {
