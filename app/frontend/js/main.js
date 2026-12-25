@@ -1349,6 +1349,11 @@ root.addEventListener('pointerdown', (event) => {
 }));
 root.addEventListener('keyup', endHold);
 document.addEventListener('pointerdown', resetIdle, true);
+// The focus ring is for the keyboard: a touch hides it, a key brings it back (typing in a text field does not).
+document.addEventListener('pointerdown', () => document.documentElement.classList.add('by-touch'), true);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab' || event.target.tagName !== 'INPUT') document.documentElement.classList.remove('by-touch');
+}, true);
 
 document.addEventListener('keydown', (event) => {
   resetIdle();

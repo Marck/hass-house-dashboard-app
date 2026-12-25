@@ -52,3 +52,11 @@ test('on a phone on its side the camera cut-out covers nothing', () => {
   const sheet = /\.sheet \{ --sheet-top: 10px;([^}]*)\}/.exec(css)[1];
   assert.match(sheet, /--sheet-px: max\(16px, env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
 });
+
+test('after a touch only a text field wears the focus ring; a key brings the ring back', () => {
+  const main = readFileSync(new URL('../../app/frontend/js/main.js', import.meta.url), 'utf8');
+  assert.match(css, /\n\.by-touch :focus:not\(\[type="text"\]\) \{ outline: none; \}/);
+  for (const [rule] of css.matchAll(/^.*:focus-within.*var\(--focus\).*$/gm)) assert.match(rule, /^:root:not\(\.by-touch\) /);
+  assert.match(main, /'pointerdown', \(\) => document\.documentElement\.classList\.add\('by-touch'\), true/);
+  assert.match(main, /classList\.remove\('by-touch'\)/);
+});

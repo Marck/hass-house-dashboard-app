@@ -214,7 +214,7 @@ Checked against the Home Assistant source (`cast/media_player.py` and `media_pla
   - Home Assistant account: people sign in at Home Assistant with the account they have. Built 2026-12-25 as a server setting (A6, `AUTH_MODE=hass`), tested with Home Assistant 2026.12.3; production uses OIDC.
 - Device pairing for a wall tablet: the tablet shows a short-lived code, a signed-in person approves it on another device, and the tablet gets its own long-lived session that can be revoked. Reason: on 2026-11-16 the identity provider's login page did not render on the Tablet (Safari 15) and its session ends when the browser closes.
 - No access token is typed into the dashboard during setup. The connection uses the token from a Secret, set up on the server (a sign-in at Home Assistant from the setup is parked, 2026-11-18). This keeps the rule that the browser never handles a Home Assistant credential.
-- Not verified: whether Home Assistant's own sign-in page renders on Safari 15. If it does not, pairing is the only way in for that tablet.
+- Home Assistant's own sign-in page (2026.12.3) renders on Safari 15's engine, and a test user signs in there (2026-12-25, WebKit 15.0 on Linux). Not tried on the tablet itself; pairing stays the way in for it.
 
 ### 2.14 One style for every page (added 2026-11-17)
 
@@ -1097,6 +1097,9 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Merged, for the next release (2026-12-25), after a run on Safari 15's own engine (`docs/testing.md`):
+  - After a touch no button wears the blue focus ring any more; a sheet's close button did. A key brings the ring back.
+  - On the network map the lines between two points pass beside the names under them, and a wireless link has its own lane next to a cable.
 - Released v0.27.0 (2026-12-25, owner's go):
   - Signing in with a Home Assistant account is a server setting (`AUTH_MODE=hass`, decision A6), off in production. Built from the source of Home Assistant 2026.12.3 and tested against it, running for real: the owner and an ordinary account, a wrong password, made-up and stolen codes, an account switched off, signing out, Home Assistant away. A later release may break it; the README and `docs/deployment.md` say so.
   - A live dashboard never shows the demo's invented house any more. It did when the first answer of its server failed, or when the page changed while it loaded; now it says that it is waiting and asks again.

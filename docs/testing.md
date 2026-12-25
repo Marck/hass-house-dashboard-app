@@ -65,6 +65,23 @@ Checked by hand in the desktop app's built-in browser at 1024 x 768, served by `
 
 Hold was tested with synthetic pointer events, not with a finger on glass.
 
+## Safari 15's engine, 2026-12-25
+
+WebKit 15.0 (Playwright 1.15.2's Linux image, in a container), which is the engine of Safari 15.0, not iPadOS itself: no finger on glass, no Safari menus, other fonts.
+
+| Check | Result |
+|---|---|
+| Home, Energy, Network, a room and the settings at 1024 x 768, 768 x 1024 and 390 x 844, light and dark, both languages, demo and a made-up live house | Every screen loads, no script error, nothing wider than the screen |
+| The dashboard's own diagnostics | All 10 pass |
+| Every control pressed at 1024 x 768 and 390 x 844 (made-up house) | No script error; none dead |
+| Temperature and brightness sliders dragged | They follow, and send one command on letting go |
+| The start page, the identity provider's sign-in page | Both render |
+| Home Assistant 2026.12.3's own sign-in page | Renders; a test user signs in and comes back |
+| Focus ring | Found and fixed: it showed around a sheet's close button after a touch, because Safari knows `:focus-visible` only since 15.4 |
+| Messages in the console | One, harmless: a redraw clears a card's position before setting it again, and this engine reports that as a refused stylesheet. No element misses its style |
+
+To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
+
 ## Phase 1 test report, 2026-11-15
 
 `scripts/verify.sh`: lint clean, 46 of 46 tests pass, privacy check passes.
@@ -87,7 +104,7 @@ No console or Content-Security-Policy errors in any of these.
 ## Not tested
 
 - A real tablet or phone. Everything above is an emulated viewport on a desktop.
-- Safari 15 itself. Compatibility is enforced by lint rules, not by running that browser.
+- Safari on iPadOS 15 itself. Lint rules enforce compatibility; its engine was run on Linux once (see "Safari 15's engine, 2026-12-25").
 - Touch input, and a screen reader.
 - Performance on old hardware.
 

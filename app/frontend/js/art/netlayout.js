@@ -5,6 +5,18 @@ const GAP = 10;
 const ROW = CARD_H + GAP;
 const PAD = 14;
 
+/**
+ * A line between two network points: sideways first, then down or up, so it stays clear of the names
+ * under them. A wireless link runs beside a cable, not on top of it.
+ */
+export function trunkPath(a, b, wireless) {
+  const way = Math.sign(b.y - a.y);
+  const x = (a.x + b.x) / 2 + way * (wireless ? 6 : -2);
+  const r = Math.min(Math.abs(x - a.x), Math.abs(b.x - x), Math.abs(b.y - a.y) / 2);
+  const p = (...at) => at.map((v) => v.toFixed(1)).join(',');
+  return `M${p(a.x, a.y)}H${p(x - r)}Q${p(x, a.y)} ${p(x, a.y + way * r)}V${p(b.y - way * r)}Q${p(x, b.y)} ${p(x + r, b.y)}H${p(b.x)}`;
+}
+
 export function layoutNetwork(site, width) {
   const W = Math.max(600, Math.round(width));
   const wide = W >= 900;

@@ -53,7 +53,7 @@ Icons are inline 24 px stroke SVG in `js/icons.js`. The floor plan, the property
 ## Accessibility
 
 - Text pairs meet WCAG AA (4.5:1) in both themes; `tests/unit/contrast.test.js` checks them.
-- Visible focus ring, focus trap and Escape in sheets, focus returns to the control that opened a sheet.
+- Visible focus ring for the keyboard (a touch hides it, except on a text field), focus trap and Escape in sheets, focus returns to the control that opened a sheet.
 - State is never shown by colour alone: labels, icons or line styles carry it too.
 - Animation is limited to the energy flow and stops with reduced motion.
 

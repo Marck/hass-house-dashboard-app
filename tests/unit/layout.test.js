@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { layoutFloor, ROW_WIDTH } from '../../app/frontend/js/art/planlayout.js';
-import { layoutNetwork } from '../../app/frontend/js/art/netlayout.js';
+import { layoutNetwork, trunkPath } from '../../app/frontend/js/art/netlayout.js';
 import { netModel } from '../../app/frontend/js/model.js';
 import { rng } from '../../app/frontend/js/util.js';
 import { setup } from './helpers.js';
@@ -48,6 +49,32 @@ test('the network map never overlaps device cards, at any width or view', () => 
           cards.slice(i + 1).forEach((b) => assert.ok(!overlap([a.x, a.y, a.w, a.h], [b.x, b.y, b.w, b.h]), `${view} ${site} ${width}: cards overlap`));
         });
       });
+    });
+  });
+});
+
+test('the line between two network points passes beside the names under them', () => {
+  const { d, cfg } = setup();
+  const model = netModel(d, cfg, 'all', 'site_01');
+  const half = Number(readFileSync(new URL('../../app/frontend/css/app.css', import.meta.url), 'utf8').match(/\n\.node \{[^}]* width: (\d+)px/)[1]) / 2 - 4; // a name has 4 px of its own background around it
+  // Points every few pixels along the path: straight pieces and the two bends.
+  const sample = (path) => {
+    const n = path.match(/-?[\d.]+/g).map(Number);
+    const [x0, y0, x1, cx, cy, ex, ey, y1, dx, dy, fx, fy, x2] = n;
+    const bend = (a, b, c) => Array.from({ length: 21 }, (_, i) => i / 20).map((t) => [0, 1].map((k) => (1 - t) ** 2 * a[k] + 2 * (1 - t) * t * b[k] + t * t * c[k]));
+    const line = (a, b) => Array.from({ length: 101 }, (_, i) => i / 100).map((t) => [0, 1].map((k) => a[k] + (b[k] - a[k]) * t));
+    return [...line([x0, y0], [x1, y0]), ...bend([x1, y0], [cx, cy], [ex, ey]), ...line([ex, ey], [ex, y1]), ...bend([ex, y1], [dx, dy], [fx, fy]), ...line([fx, fy], [x2, fy])];
+  };
+  [600, 720, 900, 1000, 1280, 1600].forEach((width) => {
+    const L = layoutNetwork(model, width);
+    const main = L.nodes[L.mainId];
+    const lane = (link) => { const n = model.nodes.find((v) => v.link === link); return Number(trunkPath(main, { ...L.nodes[n.id], y: main.y + 300 }, link === 'mesh').match(/Q([\d.]+)/)[1]); };
+    assert.ok(lane('mesh') - lane('wired') >= 6, 'a wireless link and a cable each have their own lane');
+    model.nodes.filter((n) => n.link).forEach((node) => {
+      const to = L.nodes[node.id];
+      const points = sample(trunkPath(main, to, node.link === 'mesh'));
+      assert.deepEqual([points[0], points[points.length - 1]].map((q) => q.map(Math.round)), [main, to].map((q) => [q.x, q.y].map(Math.round)));
+      [main, to].forEach((at) => points.forEach(([x, y]) => assert.ok(!(Math.abs(x - at.x) < half && y > at.y + at.r && y < at.y + at.r + 74), `${width}: a line behind a name`)));
     });
   });
 });

@@ -3,7 +3,7 @@
 import { icon } from '../icons.js';
 import { netModel, netPresent, netStats } from '../model.js';
 import { netSources, netViews } from '../config.js';
-import { layoutNetwork } from '../art/netlayout.js';
+import { layoutNetwork, trunkPath } from '../art/netlayout.js';
 import { pingChart, outageBars, meter } from '../charts.js';
 import { act, seg, cardGrid, showId, pageTitle } from './parts.js';
 import { householdGate, needsHousehold } from './tablet.js';
@@ -46,7 +46,7 @@ function netMap(c, m) {
     const n = L.nodes[node.id];
     const count = m.devices.filter((v) => v.node === node.id).length;
     if (node.link) {
-      lines += `<path class="link is-${node.link} is-trunk" d="${curve(main.x, main.y, n.x, n.y)}"/>`;
+      lines += `<path class="link is-${node.link} is-trunk" d="${trunkPath(main, n, node.link === 'mesh')}"/>`;
     }
     html += `<div class="node src-${node.src}${node.link ? '' : ' is-main'}" data-style="${at(n)}"><span class="node-dot">${icon(node.src === 'unifi' ? 'router' : 'chip')}<i class="node-count" aria-hidden="true">${f.num(count)}</i></span>
       <b>${t(node.nameKey)}</b>${nodeSub(c, m, node, count)}</div>`;
