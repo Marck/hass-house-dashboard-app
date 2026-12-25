@@ -211,7 +211,7 @@ Checked against the Home Assistant source (`cast/media_player.py` and `media_pla
 - When it runs: in Phase 1, on a device with no stored configuration. From Phase 2 the configuration lives in the backend, so the installation is set up once; a new device then gets only the device steps (language, theme, child lock, pairing).
 - Sign-in is enforced by the backend, never by the browser alone. A login screen in the frontend only would protect nothing. Two modes, no password store of our own:
   - Behind a sign-in proxy: the backend trusts the identity the proxy passes on, and only from that proxy.
-  - Home Assistant account: people sign in at Home Assistant with the account they have.
+  - Home Assistant account: people sign in at Home Assistant with the account they have. Built 2026-12-25 as a server setting (A6, `AUTH_MODE=hass`), tested with Home Assistant 2026.12.3; production uses OIDC.
 - Device pairing for a wall tablet: the tablet shows a short-lived code, a signed-in person approves it on another device, and the tablet gets its own long-lived session that can be revoked. Reason: on 2026-11-16 the identity provider's login page did not render on the Tablet (Safari 15) and its session ends when the browser closes.
 - No access token is typed into the dashboard during setup. The connection uses the token from a Secret, set up on the server (a sign-in at Home Assistant from the setup is parked, 2026-11-18). This keeps the rule that the browser never handles a Home Assistant credential.
 - Not verified: whether Home Assistant's own sign-in page renders on Safari 15. If it does not, pairing is the only way in for that tablet.
@@ -335,7 +335,7 @@ Closed: the owner moved on to Phase 2 on 2026-11-15. Open items below need the o
 
 - [x] Define tablet/desktop and narrow-phone layouts.
 - [x] Test the tablet's and the phone's logical viewport sizes. With live data in a desktop browser, 2026-12-25: 1024 x 768, 768 x 1024, 390 x 844 and 844 x 390, every screen; nothing cut off, nothing scrolls sideways.
-- [ ] Test iPad portrait/landscape and iPhone portrait. iPad: both, in Safari on a simulated one (2026-12-25), with holding to unlock, dimming, pulling a sheet closed and following a new release. Open: the real tablet with its older Safari, and the phone.
+- [ ] Test iPad portrait/landscape and iPhone portrait. Both in Safari on a simulated one (2026-12-25), the phone also on its side, with holding to unlock, dimming, pulling a sheet closed and following a new release. Open: the real tablet with its older Safari, and the real phone.
 - [x] Avoid unnecessary animation and respect reduced-motion preferences.
 - [x] Keep charts/artwork lightweight and avoid large runtime bundles.
 - [x] Check keyboard navigation, visible focus, accessible names and touch targets.
@@ -787,13 +787,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.26.1, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.27.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.26.1 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.27.0 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1097,6 +1097,14 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.27.0 (2026-12-25, owner's go):
+  - Signing in with a Home Assistant account is a server setting (`AUTH_MODE=hass`, decision A6), off in production. Built from the source of Home Assistant 2026.12.3 and tested against it, running for real: the owner and an ordinary account, a wrong password, made-up and stolen codes, an account switched off, signing out, Home Assistant away. A later release may break it; the README and `docs/deployment.md` say so.
+  - A live dashboard never shows the demo's invented house any more. It did when the first answer of its server failed, or when the page changed while it loaded; now it says that it is waiting and asks again.
+  - The weather shows in a live house, from Home Assistant's weather entity; only its word and temperature leave the backend.
+  - Everything that did nothing is gone or works: "More in Home Assistant" in a room, Sound, playlist and loudness on the music screen, and Details on the energy screen are removed (none of them was built); the tiles for house, solar and battery now lead to their card; the network screen no longer calls itself a demo; the settings no longer offer a sign-in that the server does not have; approving a tablet says 3 days instead of 30. A test fails when a control without a function, or a word of the demo on a live screen, comes back.
+  - A phone on its side: the camera cut-out no longer covers text, on the page, the menu and in a sheet.
+  - Checked in Safari on a simulated phone, upright and on its side: the setup, holding to unlock, dimming, pulling a sheet closed, moving a card, and following a new release by itself.
+  - Still in the demo alone, as designs without anything live behind them: the watering card, the alarm chip, the camera event chip, the string lights, the batteries of phones, the inverter's explanation on Energy and the Resilience tab on Network.
 - Released v0.25.3 (2026-12-25): the music card shows no volume for a speaker that is off. It showed 0, but Home Assistant does not say the volume of a speaker that is off; a room's sheet already left it out.
 - Released v0.25.2 (2026-12-25), after two real speakers played at once and a look through every screen with real data:
   - The biggest users of the day go by the device's name. They were called after the meter, such as "Energy consumed", the same for several devices; the sensors in the energy settings had the same problem.

@@ -5,7 +5,8 @@
 // Environment: PORT (default 8080), HOST (default all interfaces),
 // DASHBOARD_MODE (demo or live; live reads Home Assistant, see ha.js, with
 // HASS_URL and HASS_TOKEN_FILE or HASS_TOKEN),
-// STATIC_DIR (default app/frontend), AUTH_MODE (none or oidc) and, for oidc,
+// STATIC_DIR (default app/frontend), AUTH_MODE (none, oidc or hass), for hass
+// HASS_PUBLIC_URL and PUBLIC_URL, and for oidc
 // OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, PUBLIC_URL, SESSION_IDLE_DAYS, SESSION_MAX_DAYS,
 // OIDC_ACCESS_GROUP (turns on the 15-minute identity check) and
 // DATA_DIR (default /data: the paired devices and the household's configuration),
@@ -14,7 +15,8 @@
 // It logs no request data and no token.
 import { createServer } from 'node:http';
 import { createHandler, settings } from './app.js';
-import { authSettings, createAuth } from './auth.js';
+import { authSettings, createAuth, redirectOf, PROVIDER_TIMEOUT_MS } from './auth.js';
+import { createHassLogin } from './hass-login.js';
 import { createDevices, jsonFile } from './devices.js';
 import { createSessions } from './sessions.js';
 import { createHa, haSettings } from './ha.js';
@@ -56,10 +58,14 @@ try {
     cameras = createCameras(haConfig);
     calendars = createCalendars(haConfig);
   }
-  if (sign.mode === 'oidc') {
+  if (sign.mode === 'hass' && config.mode !== 'live') throw new Error('AUTH_MODE=hass needs DASHBOARD_MODE=live');
+  if (sign.mode !== 'none') {
     const devices = createDevices({ store: jsonFile(`${sign.dataDir}/devices.json`) });
+    const hass = sign.mode === 'hass' ? haSettings(process.env) : null;
     auth = createAuth({
       ...sign,
+      // A new token for the dashboard also seals anew: everyone signs in again.
+      ...(hass ? { secret: hass.token(), provider: createHassLogin({ ...hass, ...sign, redirectUri: redirectOf(sign.publicUrl), timeoutMs: PROVIDER_TIMEOUT_MS }) } : {}),
       devices,
       sessions: createSessions({ store: jsonFile(`${sign.dataDir}/sessions.json`), idleMs: sign.idleMs, maxMs: sign.maxMs }),
     });
@@ -82,7 +88,7 @@ const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {
-  console.log(`Dashboard backend listening on port ${config.port}, mode ${config.mode}, sign-in ${auth ? 'oidc' : 'none'}, commands ${commands && commands.on() ? 'on' : 'off'}`);
+  console.log(`Dashboard backend listening on port ${config.port}, mode ${config.mode}, sign-in ${auth ? auth.mode : 'none'}, commands ${commands && commands.on() ? 'on' : 'off'}`);
   if (commands) commands.start();
   if (auth) auth.start();
   if (ha) ha.start();

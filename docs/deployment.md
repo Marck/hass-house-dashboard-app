@@ -36,14 +36,15 @@ Settings, About in the running dashboard shows the commit the image was built fr
 |---|---|---|
 | `PORT` | `8080` | Listening port |
 | `HOST` | all interfaces | Listening address; `127.0.0.1` for local development |
-| `DASHBOARD_MODE` | `demo` | `demo`, or `live` to read Home Assistant. `live` needs `AUTH_MODE=oidc`, or `HOST=127.0.0.1` |
+| `DASHBOARD_MODE` | `demo` | `demo`, or `live` to read Home Assistant. `live` needs `AUTH_MODE=oidc` or `hass`, or `HOST=127.0.0.1` |
 | `HASS_URL` | | Live: the http(s) address of Home Assistant, for example its Service inside the cluster. Never sent to the browser. Plain http sends the token unencrypted, so it is accepted only for a host inside the cluster (a Service name), this machine, or a private, link-local or `.local` address; anything else needs https. Inside the cluster this trusts the pod network: traffic between nodes is unencrypted unless the cluster encrypts it (k3s: `--flannel-backend=wireguard-native`) |
 | `HASS_TOKEN_FILE` | | Live: file holding the long-lived token (a mounted Secret). Preferred over `HASS_TOKEN`; set exactly one. Re-read on every reconnect |
-| `AUTH_MODE` | `none` | `oidc` turns on the backend's own sign-in; everything but `/healthz` then needs a session |
+| `AUTH_MODE` | `none` | `oidc` signs people in at an identity provider, `hass` with [their Home Assistant account](#sign-in-with-a-home-assistant-account) (live mode only); everything but `/healthz` then needs a session |
+| `HASS_PUBLIC_URL` | | Only for `AUTH_MODE=hass`: the address at which a browser reaches Home Assistant, without a path. Home Assistant's login page opens there |
 | `OIDC_ISSUER` | | Issuer URL of the identity provider, https only. For example, with authentik: `https://<host>/application/o/<slug>/` |
 | `OIDC_CLIENT_ID` | | Client id of the provider |
 | `OIDC_CLIENT_SECRET` | | Client secret; from a Secret, never in values |
-| `PUBLIC_URL` | | The dashboard's own https URL; the redirect URI is `PUBLIC_URL/auth/callback` |
+| `PUBLIC_URL` | | For either sign-in: the dashboard's own https URL; the redirect URI is `PUBLIC_URL/auth/callback` |
 | `OIDC_ACCESS_GROUP` | | The group that may use the dashboard. Set, it turns on the identity check: every 15 minutes the backend refreshes each person's token and reads their groups from userinfo, and signs out whoever left the group, was deactivated or revoked. Needs `offline_access` and the refresh token grant at the provider (below); without a refresh token, sign-in is refused. The refresh token is kept sealed with a key derived from `OIDC_CLIENT_SECRET`, so rotating the secret signs everyone out once |
 | `SESSION_IDLE_DAYS` | `7` | A person session ends after this many days without use (1 to 90); each use renews it |
 | `SESSION_MAX_DAYS` | `30` | A person session ends this many days after sign-in, used or not (from `SESSION_IDLE_DAYS` to 365). `SESSION_HOURS` was replaced by these two; if it is still set, the server does not start |
@@ -83,6 +84,28 @@ To keep an item private, start its title with 🔒 in the calendar app. Home Ass
 For local development: `DASHBOARD_MODE=live HOST=127.0.0.1 HASS_URL=http://<address>:8123 HASS_TOKEN_FILE=<file outside the repo> node app/backend/main.js`.
 
 In the identity provider (for example authentik), create an OAuth2/OpenID provider (confidential client, authorization code, redirect URI as above, scopes `openid profile`) and an application bound to the group that may use the dashboard. For the identity check (`OIDC_ACCESS_GROUP`), also allow the `refresh_token` grant and the `offline_access` scope (authentik issues a refresh token only for that scope), and make sure userinfo carries `groups` (authentik's default `profile` mapping does). The pod needs egress to the identity provider. A signed-in person can end all their sessions with "sign out everywhere" (`POST /auth/logout-everywhere`).
+
+### Sign-in with a Home Assistant account
+
+For a house without an identity provider. **Built and tested with Home Assistant 2026.12.3; a later release may break it**, because Home Assistant makes no promise about how its sign-in behaves for other programs. Try signing in after every update of Home Assistant. If it stops working, people who are signed in stay signed in until the next check that Home Assistant really refuses, and paired tablets do not depend on it at all.
+
+Set, next to `DASHBOARD_MODE=live`, `HASS_URL` and the token:
+
+| Variable | Example |
+|---|---|
+| `AUTH_MODE` | `hass` |
+| `PUBLIC_URL` | `https://dashboard.example.com` |
+| `HASS_PUBLIC_URL` | `https://home-assistant.example.com` |
+
+Nothing has to be made in Home Assistant: no application, client id or secret. The settings starting with `OIDC_` must be gone, or the server does not start. The pod needs no other egress than to Home Assistant.
+
+What to know before choosing it:
+
+- **Every active Home Assistant account may sign in**, and sees and does the same as everyone else who is signed in. There is no group to limit it, as `OIDC_ACCESS_GROUP` does. Switch an account off in Home Assistant to keep it out; the dashboard then signs it out within 15 minutes.
+- Home Assistant's login page names the address of the dashboard and warns that it is not a part of Home Assistant. That is its normal text for any other application.
+- Two-step verification, if the account has it, is asked by Home Assistant itself, on its own page (not tested).
+- Use https for `HASS_PUBLIC_URL`. Plain http is accepted for a house without it, but people then type their password over an open connection.
+- A new `HASS_TOKEN` signs everyone out once: the stored sign-ins are sealed with a key made from it. Changing from `oidc` to `hass` or back does the same. Paired tablets stay.
 
 ### Open screens after a release
 

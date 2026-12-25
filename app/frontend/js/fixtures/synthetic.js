@@ -203,7 +203,7 @@ export function createFixture() {
     // Media players as Home Assistant would report them. Capabilities differ per
     // speaker: only some can be grouped from here, and one has sound settings.
     speakers: {
-      media_01: { kind: 'speaker', nameKey: 'spk.living', state: 'paused', titleKey: 'music.track', artistKey: 'music.artist', art: 'a', volume: 13, battery: 100, loudness: true, playlistKey: 'music.playlist', features: ['play', 'prev', 'next', 'volume', 'stop', 'sound', 'playlist'] },
+      media_01: { kind: 'speaker', nameKey: 'spk.living', state: 'paused', titleKey: 'music.track', artistKey: 'music.artist', art: 'a', volume: 13, battery: 100, features: ['play', 'prev', 'next', 'volume', 'stop'] },
       // No artist: some sources report a title only.
       media_02: { kind: 'speaker', nameKey: 'spk.kitchen', state: 'playing', titleKey: 'music.radio', artistKey: null, art: null, volume: 30, features: ['play', 'volume', 'stop'] },
       // The next two mirror the group they belong to, as members do while a group plays.

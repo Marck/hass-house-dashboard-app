@@ -20,6 +20,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
+import { startWith } from './start.js';
 import { createUpdate, unused, CHECK_MS } from './update.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
@@ -229,7 +230,9 @@ function diagnostics() {
  * Draw the app. patch (background updates) keeps every node that did not
  * change (morph.js); a tap draws afresh, so a sheet opens at its top.
  */
+let booted = false; // set once there is a house to draw: the demo, or the first states of the real one
 function render({ patch = false } = {}) {
+  if (!booted) return; // until then the house is the demo's
   // A render would replace the sheet under the finger; it waits for the release.
   if (pull && pull.active) {
     pull.renderLater = true;
@@ -667,12 +670,13 @@ const actions = {
   'lights-all'(arg, val, el) {
     commands.setRoomLights(d, arg, el.getAttribute('aria-checked') !== 'true');
   },
-  more: () => toast('toast.phase2'),
-  details: () => toast('toast.phase2'),
+  /** A value on the energy drawing leads to its card, which lights up for a moment. */
   flow(arg) {
-    const target = arg === 'battery' ? document.getElementById('card-battery') : null;
-    if (target) target.scrollIntoView({ block: 'center' });
-    else toast('toast.mock');
+    const card = document.getElementById(`card-${arg}`);
+    if (!card) return false;
+    card.scrollIntoView({ block: 'center' });
+    card.classList.add('is-pointed');
+    window.setTimeout(() => card.classList.remove('is-pointed'), 1500);
     return false;
   },
   'net-tab'(arg) {
@@ -698,7 +702,7 @@ const actions = {
   zone: (arg) => commands.toggleZone(d, arg),
   // ----- Music. Every command names its target and reaches nothing else. -----
   music(arg, id) {
-    const run = { toggle: musicCommands.toggle, stop: musicCommands.stop, loudness: musicCommands.toggleLoudness }[arg];
+    const run = { toggle: musicCommands.toggle, stop: musicCommands.stop }[arg];
     if (!run) toast('toast.mock');
     else if (!run(d, cfg, id)) toast('toast.speakerFailed');
     else if (arg === 'stop') toast('toast.castStopped');
@@ -1637,7 +1641,7 @@ function loadWeek() {
     d.week = demoWeek(weekStart(new Date(), s.calWeek || 0));
     return;
   }
-  if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
+  if (!liveState.ready || privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
   const week = ymd(weekStart(new Date(), s.calWeek || 0));
   const ids = ((cfg.calendar && cfg.calendar.ids) || []).map((id) => `&id=${encodeURIComponent(id)}`).join('');
   window.fetch(`/api/ha/calendar?week=${week}${ids}`, { credentials: 'same-origin', cache: 'no-store' })
@@ -1798,8 +1802,9 @@ const followRelease = createUpdate({
 });
 
 function boot() {
+  booted = true;
   s.layout = currentLayout();
-  if (!liveState.on) loadWeek();
+  loadWeek(); // from here on the calendars are the household's own
   route();
   render();
   resetIdle();
@@ -1808,11 +1813,16 @@ function boot() {
   loadMe();
 }
 
-window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
-  .then((res) => (res.ok ? res.json() : null))
-  .catch(() => null)
-  .then((info) => {
-    if (!info || info.mode !== 'live') return boot();
+const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
+  .then(async (res) => startWith(res.status, await res.json().catch(() => null), res.status === 404 && (await window.fetch('/js/build-info.js', { cache: 'no-store' })).ok))
+  .catch(() => 'again')
+  .then((how) => {
+    if (how === 'demo') return boot();
+    if (how !== 'live') {
+      if (how === 'signin') checkMe(); // to the sign-in page
+      else liveMessage('live.server');
+      return window.setTimeout(askInfo, 3000);
+    }
     liveState.on = true;
     setInterval(followRelease, CHECK_MS);
     loadEnergy();
@@ -1821,7 +1831,6 @@ window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
     setInterval(loadNetwork, 60_000);
     d.calendars = []; // the demo's calendars never show in a live house
     loadCalendars();
-    loadWeek();
     setInterval(loadWeek, 60_000);
     // The clock and "motion recently" move on in a quiet house too.
     setInterval(() => { if (liveState.ready) liveSchedule(); }, 60_000);
@@ -1831,6 +1840,7 @@ window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
     liveMessage('live.loading');
     return liveConnect(boot);
   });
+askInfo();
 
 /** The paired devices, for the settings. Only a signed-in person may list them. */
 function loadDevices() {

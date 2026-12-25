@@ -57,3 +57,14 @@ test('the connection says whether taps switch anything, by the answer of the bac
   for (const commands of ['off', 'stopped']) assert.match(shown({ commands }), /Commands are off: the dashboard only reads/);
   for (const text of [shown(null), shown({ commands: 'on' })]) assert.doesNotMatch(text, /only reads|read-only/);
 });
+
+test('a live dashboard offers no choice of how to sign in: the server decides; the demo shows its design', () => {
+  const live = { me: { signedIn: true, kind: 'person', name: 'A' }, ha: { state: 'connected', areas: 7, entities: 120, loaded: true } };
+  const steps = { onboard: { step: 0, skipRooms: [], steps: ['signin'] } };
+  for (const state of [{ settings: true }, steps]) {
+    assert.ok(render({ state }).includes('data-action="access-signin"'), 'demo');
+    const html = render({ state: { ...live, ...state } });
+    assert.ok(!html.includes('data-action="access-signin"') && !html.includes('Home Assistant account'), 'live');
+    assert.ok(html.includes('data-action="sign-out"'), 'who is signed in stays');
+  }
+});

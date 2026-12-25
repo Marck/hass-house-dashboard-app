@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { dictionaries, LANGS, missing, createI18n } from '../../app/frontend/js/i18n/index.js';
 import { NET_SOURCES } from '../../app/frontend/js/config.js';
 import { defaultLock, hashPin } from '../../app/frontend/js/lock.js';
+import { DEVICE_IDLE_DAYS } from '../../app/backend/devices.js';
 import { LAYOUTS, DIAG, setup, render, evConfigured } from './helpers.js';
 
 const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort().join(',');
@@ -98,4 +99,9 @@ test('every screen renders in both languages and all layouts without gaps', () =
   });
   assert.deepEqual([...missing], []);
   assert.ok(count > 300);
+});
+
+test('approving a tablet names how long it really stays signed in', () => {
+  assert.ok(dictionaries.en['devices.confirm'].includes(`${DEVICE_IDLE_DAYS} days`));
+  assert.ok(dictionaries.nl['devices.confirm'].includes(`${DEVICE_IDLE_DAYS} dagen`));
 });

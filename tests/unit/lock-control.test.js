@@ -53,7 +53,7 @@ const css = readFileSync(new URL('../../app/frontend/css/app.css', import.meta.u
 const rule = (sel) => (css.match(new RegExp(`(^|\\n)${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`)) || [])[2] || '';
 
 test('the top bar keeps the page\'s rhythm and makes room for the lock on a landscape tablet', () => {
-  assert.match(rule('.page'), /padding: var\(--page-y\) var\(--page-x\)/);
+  assert.match(rule('.page'), /padding: var\(--page-y\) max\(var\(--page-x\), /);
   assert.match(rule('.top'), /min-height: var\(--top-h\)/);
   assert.doesNotMatch(css, /\.page \{ padding: \d/, 'a screen size sets the variables, not its own padding');
   assert.doesNotMatch(css, /lock-float|\.has-lock \.top \{ padding/, 'no floating lock and no space kept free for it');

@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { propertyArt, chipStyle } from '../art/property.js';
 import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
 import { esc } from '../util.js';
-import { act, cardGrid, demoNote, pageTitle } from './parts.js';
+import { act, cardGrid, pageTitle, weatherText } from './parts.js';
 import { evCard } from './ev.js';
 
 /**
@@ -44,8 +44,17 @@ function flowItems(c) {
   ];
 }
 
-const callout = (item, style) => `<button type="button" class="callout${item.slim ? ' is-slim' : ''} tone-${item.tone}"${style ? ` data-style="${style}"` : ''} ${act('flow', item.key)}>
-  <span class="ic-box">${icon(item.icon)}</span><span class="callout-text"><b>${item.value}</b><small>${item.label}</small></span></button>`;
+/** The card that says more about a value on the drawing. */
+const CARD_OF = { house: 'consumption', solar: 'balance', battery: 'battery' };
+
+/** A value on the drawing: a button when its card is on the screen, else only the value. */
+function callout(c, item, style) {
+  const card = CARD_OF[item.key];
+  const leads = card && c.cfg.cards.energy.includes(card) && ENERGY_CARDS[card](c);
+  const [tag, extra] = leads ? ['button', ` type="button" ${act('flow', card)}`] : ['div', ''];
+  return `<${tag} class="callout${item.slim ? ' is-slim' : ''} tone-${item.tone}"${style ? ` data-style="${style}"` : ''}${extra}>
+  <span class="ic-box">${icon(item.icon)}</span><span class="callout-text"><b>${item.value}</b><small>${item.label}</small></span></${tag}>`;
+}
 
 /** The status comes first: what to do now reads before the artwork. A desktop has them side by side. */
 function hero(c) {
@@ -53,12 +62,12 @@ function hero(c) {
   const e = d.energy;
   const items = flowItems(c);
   const art = s.layout === 'phone'
-    ? `<div class="flow-grid">${items.map((item) => callout(item, '')).join('')}</div>`
-    : `<div class="property-art">${propertyArt(t('energy.artLabel'), items.map((item) => item.key))}${items.map((item) => callout(item, chipStyle(item.key))).join('')}</div>`;
+    ? `<div class="flow-grid">${items.map((item) => callout(c, item, '')).join('')}</div>`
+    : `<div class="property-art">${propertyArt(t('energy.artLabel'), items.map((item) => item.key))}${items.map((item) => callout(c, item, chipStyle(item.key))).join('')}</div>`;
   if (e.live) {
     return `<section class="card hero">
     ${liveStatus(c)}
-    <div class="hero-art">${art}</div>
+    <div class="hero-art">${d.weather ? `<div class="chips"><span class="chip">${weatherText(c)}</span></div>` : ''}${art}</div>
   </section>`;
   }
   return `<section class="card hero">
@@ -77,7 +86,7 @@ function hero(c) {
       </div>
     </aside>
     <div class="hero-art">
-      <div class="chips"><span class="chip">${icon('sun')}${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}</span></div>
+      <div class="chips"><span class="chip">${icon('sun')}${weatherText(c)}</span></div>
       ${art}
     </div>
   </section>`;
@@ -153,7 +162,7 @@ function liveBalanceCard({ d, t, f }) {
   ].filter(Boolean);
   if (!rows.length) return '';
   const ringList = [[b.autarky, 'is-teal'], [b.solarUsed, 'is-amber'], [b.forecastPct, 'is-blue']].filter(([v]) => v !== null).map(([value, cls]) => ({ value, cls }));
-  return `<section class="card">
+  return `<section class="card" id="card-balance">
     <header class="card-head"><span class="ic-box">${icon('ring')}</span><h2>${t('balance.title')}</h2><span class="muted">${t('balance.until', { time: f.time(d.now.h, d.now.m) })}</span></header>
     <div class="balance">
       ${ringList.length ? `<div class="rings-wrap">${rings(ringList, { label: t('balance.chartLabel') })}
@@ -168,7 +177,7 @@ function balanceCard(c) {
   const { d, t, f } = c;
   const b = d.energy.balance;
   const row = (cls, title, sub, value) => `<li><i class="dot ${cls}"></i><span><b>${title}</b><small>${sub}</small></span><strong>${value}</strong></li>`;
-  return `<section class="card">
+  return `<section class="card" id="card-balance">
     <header class="card-head"><span class="ic-box">${icon('ring')}</span><h2>${t('balance.title')}</h2><span class="muted">${t('balance.until', { time: f.time(d.now.h, d.now.m) })}</span></header>
     <div class="balance">
       <div class="rings-wrap">${rings([{ value: b.autarky, cls: 'is-teal' }, { value: b.solarUsed, cls: 'is-amber' }, { value: b.forecastPct, cls: 'is-blue' }], { label: t('balance.chartLabel') })}
@@ -188,7 +197,7 @@ function liveConsumptionCard({ d, t, f }) {
   const top = e.consumption.top;
   if (e.house === null && e.consumption.today === null && !top.length) return '';
   const max = Math.max(...top.map((x) => x.kwh), 0.001) * 1.2;
-  return `<section class="card">
+  return `<section class="card" id="card-consumption">
     <header class="card-head"><span class="ic-box">${icon('home')}</span><h2>${t('cons.title')}</h2></header>
     ${e.house === null ? '' : `<p class="big">${f.num(e.house)}<sup>W</sup></p>`}
     ${e.consumption.today === null ? '' : `<p class="muted">${t('cons.todayLive', { kwh: f.unit(e.consumption.today, 'kWh', 1) })}</p>`}
@@ -214,9 +223,8 @@ function consumptionCard(c) {
   const e = d.energy;
   const max = Math.max(...e.consumption.top.map((x) => x.watts)) * 1.6;
   const top = e.consumption.top.map((x) => `<li><span>${t(x.nameKey)}</span><b>${f.unit(x.watts, 'W')}</b>${meter(x.watts, max)}</li>`).join('');
-  return `<section class="card">
-    <header class="card-head"><span class="ic-box">${icon('home')}</span><h2>${t('cons.title')}</h2>
-      <button type="button" class="btn" ${act('details')}><span>${t('common.details')}</span>${icon('chevron')}</button></header>
+  return `<section class="card" id="card-consumption">
+    <header class="card-head"><span class="ic-box">${icon('home')}</span><h2>${t('cons.title')}</h2></header>
     <p class="big">${f.num(e.house)}<sup>W</sup></p>
     <p class="muted">${t('cons.today', { kwh: f.unit(e.consumption.today, 'kWh', 1), base: f.unit(e.consumption.base, 'W') })}</p>
     ${sparkline(e.consumption.series, { w: 320, h: 90, lo: 0, label: t('cons.chartLabel') })}
@@ -228,7 +236,7 @@ const ENERGY_CARDS = { battery: batteryCard, balance: balanceCard, consumption: 
 
 export function energyView(c) {
   const { t } = c;
-  return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${t(c.d.energy.live ? 'energy.leadLive' : 'energy.lead')}</p></div></div>${c.d.energy.live ? '' : demoNote(c)}
+  return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${t(c.d.energy.live ? 'energy.leadLive' : 'energy.lead')}</p></div></div>
     ${hero(c)}
     ${cardGrid(c, 'energy', ENERGY_CARDS, 'grid-energy')}`;
 }

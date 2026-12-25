@@ -49,7 +49,7 @@ export function settings(env) {
   const host = env.HOST || undefined;
   // Live data never goes out without sign-in, except to this machine itself.
   if (mode === 'live' && (env.AUTH_MODE || 'none') === 'none' && !['127.0.0.1', '::1', 'localhost'].includes(host)) {
-    throw new Error('live mode needs AUTH_MODE=oidc, or HOST=127.0.0.1 for local development');
+    throw new Error('live mode needs AUTH_MODE=oidc or hass, or HOST=127.0.0.1 for local development');
   }
   return { mode, port, host, root: resolve(env.STATIC_DIR || new URL('../frontend', import.meta.url).pathname) };
 }
@@ -173,7 +173,7 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
   // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
   if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
-  const info = JSON.stringify({ mode, auth: auth ? 'oidc' : 'none' });
+  const info = JSON.stringify({ mode, auth: auth ? auth.mode : 'none' });
   async function serve(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const { pathname } = url;
@@ -207,7 +207,7 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
     if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'method not allowed\n', { Allow: 'GET, HEAD' });
     if (pathname === '/api/info') return send(res, 200, TYPES['.json'], info);
     if (pathname === '/api/me') {
-      const me = who ? { signedIn: true, via: 'oidc', kind: who.kind, name: who.name } : { signedIn: false, via: 'none' };
+      const me = who ? { signedIn: true, via: auth.mode, kind: who.kind, name: who.name } : { signedIn: false, via: 'none' };
       return send(res, 200, TYPES['.json'], JSON.stringify(me), { 'Cache-Control': 'no-store' });
     }
     if (ha && pathname === '/api/ha') return send(res, 200, TYPES['.json'], JSON.stringify(ha.status()), { 'Cache-Control': 'no-store' });

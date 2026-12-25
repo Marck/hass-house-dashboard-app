@@ -208,12 +208,6 @@ export const musicCommands = {
     });
     return ids.length > 0;
   },
-  toggleLoudness(d, cfg, id) {
-    const t = target(d, cfg, id);
-    if (!t || !can(t.player, 'sound')) return false;
-    t.player.loudness = !t.player.loudness;
-    return true;
-  },
   /**
    * Make a temporary group and start playing on it. Speakers that cannot be
    * grouped are ignored; fewer than two usable speakers make no group.

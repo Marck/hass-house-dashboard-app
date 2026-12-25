@@ -28,8 +28,8 @@ sup { font-size: 0.42em; font-weight: 400; color: var(--text-2); margin-left: 2p
 main:focus { outline: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; -webkit-clip-path: inset(50%); clip-path: inset(50%); white-space: nowrap; }
-.skip { position: absolute; left: 12px; top: -60px; z-index: 60; padding: 10px 16px; border-radius: var(--r-pill); background: var(--raised); box-shadow: var(--shadow-pop); }
-.skip:focus { top: 12px; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 60; padding: 10px 16px; border-radius: var(--r-pill); background: var(--raised); }
+.skip:focus { top: 12px; box-shadow: var(--shadow-pop); }
 .muted { color: var(--text-3); font-size: 14px; }
 .is-purple { color: var(--purple); }
 .is-teal { color: var(--teal); }
@@ -44,7 +44,8 @@ main:focus { outline: none; }
 
 /* ---------- Layout ---------- */
 :root { --page-y: 18px; --page-x: 40px; --top-h: 54px; }
-.page { max-width: 1680px; margin: 0 auto; padding: var(--page-y) var(--page-x) 56px; }
+/* A phone on its side: the camera cut-out covers the edge, so everything stays inside the safe area. */
+.page { max-width: 1680px; margin: 0 auto; padding: var(--page-y) max(var(--page-x), env(safe-area-inset-right, 0px)) 56px max(var(--page-x), env(safe-area-inset-left, 0px)); }
 .top { min-height: var(--top-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; margin-bottom: 18px; }
@@ -556,6 +557,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .callout.tone-amber .ic-box { background: var(--amber-fill); }
 .callout.tone-teal .ic-box { background: var(--teal-fill); }
 .callout.tone-red .ic-box { background: var(--red-fill); }
+.card.is-pointed { outline: 3px solid var(--teal); outline-offset: 2px; }
 .callout.is-slim { min-height: 44px; padding: 4px 16px 4px 6px; }
 .callout.is-slim .ic-box { width: 32px; height: 32px; background: none; color: var(--blue); }
 .callout.is-slim b { font-size: 15px; color: var(--blue); }
@@ -852,7 +854,7 @@ h2 { font-size: 19px; font-weight: 600; }
   .page { padding-bottom: 110px; }
   h1 { font-size: 28px; }
   .top-actions { margin-left: auto; gap: 8px; }
-  .nav { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 20; display: flex; background: var(--raised); box-shadow: var(--shadow-pop); }
+  .nav { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; background: var(--raised); box-shadow: var(--shadow-pop); }
   .nav .seg-item { flex: 1 1 0; padding: 6px 8px; }
   .nav .seg-item.is-on { background: var(--teal-soft); color: var(--teal); box-shadow: none; }
   .toast { bottom: 84px; }
@@ -910,7 +912,7 @@ h2 { font-size: 19px; font-weight: 600; }
   .banner.is-edit .btn { padding: 8px 12px; }
   .grid-stats { grid-template-columns: 1fr 1fr; }
   .big { font-size: 48px; }
-  .sheet { --sheet-top: 10px; --sheet-pt: 30px; --sheet-px: 16px; --sheet-pb: 28px; width: 100%; border-radius: 26px 26px 0 0; }
+  .sheet { --sheet-top: 10px; --sheet-pt: 30px; --sheet-px: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --sheet-pb: 28px; width: 100%; border-radius: 26px 26px 0 0; }
   .sheet-head h2 { font-size: 28px; }
   .sheet-tile { display: none; }
   .light-grid { grid-template-columns: 1fr 1fr; gap: 10px; }

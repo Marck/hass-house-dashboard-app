@@ -258,7 +258,6 @@ export function roomSheet(c, id) {
       ${configBanners(c, id, others)}
       ${body || `<p class="plan-empty">${t(c.cfg.rooms[id] && c.cfg.rooms[id].areas.length ? 'room.noDevices' : 'room.empty')}</p>`}
       <footer class="sheet-foot">${dataState(c)}
-        <span class="btn-row">${canEditConfig(c.s) ? `<button type="button" class="btn" ${act('room-config', id)}>${icon('gear')}<span>${t('roomcfg.open')}</span></button>` : ''}
-        <button type="button" class="btn" ${act('more')}>${icon('external')}<span>${t('room.more')}</span></button></span></footer>
+        <span class="btn-row">${canEditConfig(c.s) ? `<button type="button" class="btn" ${act('room-config', id)}>${icon('gear')}<span>${t('roomcfg.open')}</span></button>` : ''}</span></footer>
     </div>`;
 }

@@ -131,5 +131,9 @@ export function cardGrid(c, view, renderers, cls, only = () => true) {
   return `<div class="grid ${cls}">${slots}</div>`;
 }
 
-/** A screen that has no live data in live mode says that it shows demo data. */
-export const demoNote = (c) => (c.d.live ? `<p class="menu-note is-warn">${c.t('live.demoNote')}</p>` : '');
+/** The weather now, as "8 °C, cloudy"; what is not known is left out. */
+export function weatherText({ d, t, f }) {
+  const w = d.weather;
+  if (!w) return '';
+  return [w.temp === null ? '' : f.unit(w.temp, w.unit || '°C'), w.conditionKey ? t(w.conditionKey) : ''].filter(Boolean).join(', ');
+}

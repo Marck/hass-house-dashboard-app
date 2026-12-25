@@ -41,3 +41,14 @@ test('a switch is drawn 36 px high and can be touched 44 px high', () => {
   const extra = Number(/^\.toggle::before \{[^}]*position: absolute; inset: -(\d+)px 0/m.exec(css)[1]);
   assert.ok(height + 2 * extra >= 44, `${height} + 2 x ${extra}`);
 });
+
+test('on a phone on its side the camera cut-out covers nothing', () => {
+  const page = /^\.page \{[^}]*padding: ([^;]+);/m.exec(css)[1];
+  assert.match(page, /max\(var\(--page-x\), env\(safe-area-inset-right, 0px\)\).*max\(var\(--page-x\), env\(safe-area-inset-left, 0px\)\)/);
+  // Any rule after this one that sets the sides again would undo it.
+  for (const [, body] of css.matchAll(/^\s*\.page \{([^}]*)\}/gm)) if (!body.includes(page)) assert.doesNotMatch(body, /padding(-left|-right)?:/);
+  const nav = /\.nav \{ position: fixed;([^}]*)\}/.exec(css)[1];
+  for (const side of ['left', 'right', 'bottom']) assert.match(nav, new RegExp(`${side}: max\\(12px, env\\(safe-area-inset-${side}, 0px\\)\\)`));
+  const sheet = /\.sheet \{ --sheet-top: 10px;([^}]*)\}/.exec(css)[1];
+  assert.match(sheet, /--sheet-px: max\(16px, env\(safe-area-inset-left, 0px\), env\(safe-area-inset-right, 0px\)\)/);
+});
