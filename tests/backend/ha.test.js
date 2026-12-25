@@ -280,7 +280,7 @@ test('the allowlist covers every attribute the frontend reads from a state', asy
   const NOT_STATE = new Set(['floor', 'id', 'name', 'level', 'kwh']);
   const read = new Set(files.flatMap((src) => [...src.matchAll(/(?:\.a|\ba|attributes)\??\.([a-z_]+)/g)].map((m) => m[1])).filter((k) => !NOT_STATE.has(k)));
   assert.ok(read.size >= 15 && read.has('hvac_action') && read.has('volume_level'), 'the scan found the attributes it should');
-  const allowed = new Set(['climate', 'media_player', 'light', 'person', 'sun'].flatMap((d) => allowedAttributes(d)).concat('picture'));
+  const allowed = new Set(['climate', 'media_player', 'light', 'person', 'sun', 'weather'].flatMap((d) => allowedAttributes(d)).concat('picture'));
   assert.deepEqual([...read].filter((k) => !allowed.has(k)), [], 'add a key to ALLOWED_ATTR in ha.js when the frontend starts reading it');
 });
 
@@ -393,6 +393,7 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
     'person.one': { s: 'home', a: { friendly_name: 'One' }, lc: 1 }, 'person.two': { s: 'not_home', a: { friendly_name: 'Two' }, lc: 1 },
     'device_tracker.phone': { s: 'home', a: {}, lc: 1 }, 'zone.home': { s: '1', a: {}, lc: 1 }, 'camera.x': { s: 'idle', a: {}, lc: 1 },
     'automation.x': { s: 'on', a: {}, lc: 1 }, 'light.x': { s: 'on', a: {}, lc: 1 }, 'sun.sun': { s: 'above_horizon', a: {}, lc: 1 },
+    'weather.town': { s: 'rainy', a: { friendly_name: 'Test Town', temperature: 8.4, temperature_unit: '°C', humidity: 90, attribution: 'Test' }, lc: 1 },
   };
   const own = await startFakeHa({ states });
   const logged = quiet();
@@ -402,7 +403,8 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
   ha.start();
   try {
     await until(() => ha.states());
-    assert.deepEqual(Object.keys(ha.states()).sort(), ['camera.x', 'light.x', 'person.one', 'sun.sun']);
+    assert.deepEqual(Object.keys(ha.states()).sort(), ['camera.x', 'light.x', 'person.one', 'sun.sun', 'weather.town']);
+    assert.deepEqual(ha.states()['weather.town'].a, { temperature: 8.4, temperature_unit: '°C' }, 'the weather without its name, often the town');
     own.pushStates({ c: { 'person.two': { '+': { s: 'home' } } } });
     own.pushStates({ a: { 'light.y': { s: 'off', a: {}, lc: 2 } } });
     await until(() => changes.some((c) => c.set && 'light.y' in c.set));

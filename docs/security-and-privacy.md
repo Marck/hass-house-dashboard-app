@@ -43,6 +43,18 @@ CI does not print environment variables and has read-only repository permissions
 - Commands are allowlisted service calls, off unless `COMMANDS_ENABLED=true`, and then only for the entities in `COMMANDS_ENTITIES` (nothing listed: none).
 - Logs contain no entity ids, names, tokens or identity headers.
 
+### Sign-in with a Home Assistant account
+
+Only with `AUTH_MODE=hass` (off by default and off in production). Read in the source of Home Assistant 2026.12.3 and tested against that version, running for real; other versions are not tested.
+
+- People type their password on Home Assistant's own page. The dashboard never sees it, and no Home Assistant token reaches the browser: it gets the same `__Host-` session cookie as with OIDC.
+- The code is used once, with a state value and PKCE, so a code taken from someone else's address bar is worth nothing.
+- Kept on the server: Home Assistant's id of the person, the name for the settings screen, and the refresh token, sealed (AES-256-GCM) with a key made from the dashboard's own token.
+- Every 15 minutes the backend asks Home Assistant whether the account may still sign in, and signs out whoever may not. When Home Assistant is away or gives any other answer, nobody is signed out, and signing in says that it does not answer.
+- Signing out, here or everywhere, also ends the sign-in at Home Assistant.
+- Home Assistant counts every refused code as a failed login of the dashboard's address, and with `ip_ban_enabled` blocks an address after a few. Someone sending made-up codes could so cut the dashboard off. After a refusal the backend logs in once with its own token, which sets that count to zero. Checked both ways: without it Home Assistant blocked the dashboard after 4 made-up codes, with it never.
+- Every active account may sign in; there is no group. Choose OIDC with `OIDC_ACCESS_GROUP` to limit it.
+
 ## Audit 2026-11-23
 
 Checked without reproducing any value. This summary follows the rule of plan section 7.4: it says what was checked and the result, not how a weakness worked. The detailed notes are kept outside the repository.
@@ -135,7 +147,7 @@ The dashboard shows who is home, by zone (home, away or a zone's name), and a pe
 - Pictures and presence are never logged and are not part of a configuration export or the diagnostics. Screenshots of a live dashboard show the household: keep them out of the repository, issues and pull requests (use the demo).
 - Presence is derived from Home Assistant's own zones. The household chooses who the home screen shows (Settings, People; only a signed-in person can change it, a paired device cannot); a hidden person's state stays in the backend: it is never sent to a browser, not in the stream, a change or a removal, and the stream is sent again when the choice changes. The settings list a hidden person by their Home Assistant name so they can be shown again.
 
-Only the domains the dashboard shows reach a browser, as states and in the registry (`STREAM_DOMAINS` in `app/backend/ha.js`: lights, switches, climate, media players, binary sensors, sensors, the sun, people, cameras (their state only) and scenes (their name only: a scene's state is when it last ran, so that is replaced by whether it can be started) and scripts (their name and whether one runs now, not when it last ran)); device trackers, zones, calendars and every other domain stay in the backend. Within those, the live-state filter is an allowlist (`ALLOWED_ATTR`): a state carries only the attributes the dashboard reads, so a new attribute in Home Assistant never reaches the browser by accident. A test fails when the frontend starts reading an attribute that is not listed. Checked on the real instance on 2026-11-29: 1097 states, no address, no picture address.
+Only the domains the dashboard shows reach a browser, as states and in the registry (`STREAM_DOMAINS` in `app/backend/ha.js`: lights, switches, climate, media players, binary sensors, sensors, the sun, people, cameras (their state only) and scenes (their name only: a scene's state is when it last ran, so that is replaced by whether it can be started), scripts (their name and whether one runs now, not when it last ran) and the weather (its word, temperature and unit only: the name is often that of the town)); device trackers, zones, calendars and every other domain stay in the backend. Within those, the live-state filter is an allowlist (`ALLOWED_ATTR`): a state carries only the attributes the dashboard reads, so a new attribute in Home Assistant never reaches the browser by accident. A test fails when the frontend starts reading an attribute that is not listed. Checked on the real instance on 2026-11-29: 1097 states, no address, no picture address.
 
 ### What a guest sees on a paired tablet
 

@@ -1,0 +1,91 @@
+// A live house never shows the demo's invented one, and nothing on the screen only pretends to do something.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startWith } from '../../app/frontend/js/start.js';
+import { buildLive, applyStates, removeStates, CONDITIONS } from '../../app/frontend/js/live.js';
+import en from '../../app/frontend/js/i18n/en.js';
+import nl from '../../app/frontend/js/i18n/nl.js';
+import { appView } from '../../app/frontend/js/views/app.js';
+import { LAYOUTS, render, setup } from './helpers.js';
+
+const main = readFileSync(new URL('../../app/frontend/js/main.js', import.meta.url), 'utf8');
+
+test('only a demo server, or no server at all, gives the demo', () => {
+  assert.equal(startWith(200, { mode: 'live' }), 'live');
+  assert.equal(startWith(200, { mode: 'demo' }), 'demo');
+  assert.equal(startWith(404, null, true), 'demo'); // the files alone
+  assert.equal(startWith(404, null, false), 'again'); // a proxy without its routes yet
+  assert.equal(startWith(401, { error: 'sign in' }), 'signin');
+  for (const [status, info] of [[500, null], [502, null], [503, null], [429, null], [403, null], [200, null], [200, {}], [200, { mode: 'other' }], [undefined, undefined]]) {
+    assert.equal(startWith(status, info), 'again', `${status} ${JSON.stringify(info)}`);
+  }
+});
+
+test('nothing is drawn before there is a house to draw', () => {
+  assert.match(main, /^function render\([^)]*\) \{\n\s*if \(!booted\) return;/m);
+  assert.equal(main.match(/\bbooted = true;/g).length, 1);
+  assert.match(main, /^function boot\(\) \{\n\s*booted = true;/m);
+});
+
+const weatherOf = (states) => {
+  const { d } = setup();
+  buildLive(d, { floors: [], areas: [], entities: [] }, states);
+  return d;
+};
+const sky = (s, temperature, temperature_unit = '°C') => ({ s, a: { temperature, temperature_unit } });
+
+test('the weather comes from Home Assistant; what it does not know is left out, never the demo\'s', () => {
+  assert.equal(weatherOf({}).weather, null);
+  assert.deepEqual(weatherOf({ 'weather.x': sky('partlycloudy', 8.4) }).weather, { temp: 8, unit: '°C', conditionKey: 'weather.partlycloudy' });
+  assert.deepEqual(weatherOf({ 'weather.x': sky('sunny', 71.6, '°F') }).weather, { temp: 72, unit: '°F', conditionKey: 'weather.sunny' });
+  assert.deepEqual(weatherOf({ 'weather.x': sky('made-up', -0.4) }).weather.conditionKey, null);
+  assert.deepEqual(weatherOf({ 'weather.x': { s: 'fog', a: {} } }).weather, { temp: null, unit: '°C', conditionKey: 'weather.fog' });
+  assert.equal(weatherOf({ 'weather.x': sky('unavailable', 8) }).weather, null);
+  // Several: the home's own first, then the first that works; a change or a loss moves on.
+  const d = weatherOf({ 'weather.a': sky('rainy', 5), 'weather.forecast_home': sky('sunny', 6) });
+  assert.equal(d.weather.conditionKey, 'weather.sunny');
+  removeStates(d, ['weather.forecast_home']);
+  assert.equal(d.weather.conditionKey, 'weather.rainy');
+  applyStates(d, { 'weather.a': sky('snowy', -1) });
+  assert.deepEqual(d.weather, { temp: -1, unit: '°C', conditionKey: 'weather.snowy' });
+});
+
+test('every condition of Home Assistant has words in both languages', () => {
+  assert.equal(CONDITIONS.length, 15);
+  CONDITIONS.forEach((k) => assert.ok(en[`weather.${k}`] && nl[`weather.${k}`], k));
+});
+
+test('a value on the energy drawing is a button only when its card is on the screen', () => {
+  LAYOUTS.forEach((layout) => {
+    const { c, cfg } = setup({ state: { layout, view: 'energy' } });
+    const leads = () => {
+      const html = appView(c);
+      const to = [...html.matchAll(/<button[^>]*data-action="flow" data-arg="(\w+)"/g)].map((m) => m[1]);
+      to.forEach((card) => assert.ok(html.includes(`id="card-${card}"`), `${layout} ${card}`));
+      return to.sort();
+    };
+    assert.deepEqual(leads(), ['balance', 'battery', 'consumption'], layout);
+    cfg.cards.energy = cfg.cards.energy.filter((id) => id !== 'balance');
+    assert.deepEqual(leads(), ['battery', 'consumption'], layout);
+  });
+});
+
+test('every control on every screen has something that handles it', () => {
+  const drawn = new Set();
+  const see = (html) => [...html.matchAll(/data-(?:action|hold|input)="([\w-]+)"/g)].forEach((m) => drawn.add(m[1]));
+  LAYOUTS.forEach((layout) => [
+    {}, { edit: true }, { planEdit: true }, { room: 'room_01' }, { room: 'room_01', roomCfg: true }, { settings: true }, { grouping: true },
+    { view: 'energy' }, { view: 'energy', edit: true }, { view: 'network' }, { view: 'network', netTab: 'availability' }, { view: 'network', menu: 'net-filter' }, { locked: true },
+  ].forEach((state) => see(render({ state: { layout, ...state } }))));
+  assert.ok(drawn.size > 40, String(drawn.size));
+  const missing = [...drawn].filter((a) => !new RegExp(`(^\\s*(async )?'?${a}'?\\s*(\\(|:)|[=(] ?'${a}'|\\['?${a}'?\\]|'${a}')`, 'm').test(main));
+  assert.deepEqual(missing, []);
+});
+
+test('no text tells a person that something comes later or that nothing happened, outside the demo\'s own note', () => {
+  const said = Object.entries(en).filter(([, v]) => typeof v === 'string' && /demo/i.test(v)).map(([k]) => k).sort();
+  // Each of these is only reachable in the demo (the views' and main.js's own tests of d.live).
+  assert.deepEqual(said, ['data.demo', 'music.artist', 'music.artist2', 'music.artist3', 'music.radio', 'music.track', 'music.track2', 'music.track3', 'onboard.demoNote', 'theme.sun.title', 'toast.evening', 'toast.mock']);
+  assert.ok(!Object.values(en).some((v) => typeof v === 'string' && /available once|coming soon|not built/i.test(v)));
+});

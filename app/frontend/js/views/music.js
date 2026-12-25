@@ -92,12 +92,7 @@ function controls(c, tg) {
       ${volumeSlider(c, id, p.volume, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}</div>` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
-  const extras = `${can(p, 'playlist') && p.playlistKey ? `<button type="button" class="btn" ${act('music', 'playlist', id)}>${icon('play')}<span>${t(p.playlistKey)}</span></button>` : ''}
-    ${can(p, 'sound') ? `<div class="btn-row">
-      <button type="button" class="btn" ${act('music', 'sound', id)}><span>${t('music.sound')}</span></button>
-      <span class="toggle-row"><span>${t('music.loudness')}</span>${toggle({ on: Boolean(p.loudness), label: t('music.loudness'), action: 'music', arg: 'loudness', val: id, tone: 'amber' })}</span>
-    </div>` : ''}`;
-  return `${playButtons(c, tg)}${volume}${members}${stop}${extras}`;
+  return `${playButtons(c, tg)}${volume}${members}${stop}`;
 }
 
 /** The music in a room's sheet: what its speakers play, and the volume of those speakers only. */

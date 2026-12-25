@@ -93,8 +93,10 @@ function signin(c) {
   const pair = row('link', t('onboard.pair.title'), t('onboard.pair.help'),
     `<span class="pair-code" aria-label="${t('onboard.pair.code')}">${esc(PAIR_DEMO_CODE)}</span>`, ' ed-wrap');
   const live = s.me && s.me.signedIn;
+  // How people sign in is set on the server (AUTH_MODE), so a live dashboard offers no choice here.
+  if (live) return `${signedIn(c)}${devicesLive(c)}`;
   return `${signedIn(c)}<div class="ed-list" role="group" aria-label="${t('onboard.step.signin')}">${modes}</div>
-    ${live ? devicesLive(c) : `${eyebrow(t('onboard.pair.heading'))}${pair}${demo(t)}`}`;
+    ${eyebrow(t('onboard.pair.heading'))}${pair}${demo(t)}`;
 }
 
 function rooms(c) {

@@ -2,11 +2,11 @@
 
 A custom dashboard for Home Assistant: a whole-home overview with an interactive floor plan, a room detail sheet, an energy screen and a network screen. English and Dutch, light and dark.
 
-**Status: in production (Phase 3).** A small Node backend serves the UI with OIDC sign-in and device pairing for a wall tablet. In demo mode it shows synthetic data; in live mode it reads Home Assistant. Device commands (allowlisted service calls, step 10) are built but off by default: only `COMMANDS_ENABLED=true` turns them on, for the entities in `COMMANDS_ENTITIES` ([deployment](docs/deployment.md)). In production they are on. Step status: [PROJECT_PLAN.md](PROJECT_PLAN.md), section 11.
+**Status: in production (Phase 3).** A small Node backend serves the UI with sign-in (an OIDC identity provider, or Home Assistant accounts) and device pairing for a wall tablet. In demo mode it shows synthetic data; in live mode it reads Home Assistant. Device commands (allowlisted service calls, step 10) are built but off by default: only `COMMANDS_ENABLED=true` turns them on, for the entities in `COMMANDS_ENTITIES` ([deployment](docs/deployment.md)). In production they are on. Step status: [PROJECT_PLAN.md](PROJECT_PLAN.md), section 11.
 
 ## Features
 
-- **Home:** people, status chips, a floor plan per floor with lights, motion, doors and warnings, and cards for lights and climate, music, irrigation and the evening.
+- **Home:** people, status chips, a floor plan per floor with lights, motion, doors and warnings, the weather, and cards for lights and climate, music and the evening.
 - **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
 - **Music:** one card for every speaker that plays, with tabs or a list, speaker groups, temporary groups and a stop casting button per target.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
@@ -33,7 +33,9 @@ Requirements, decisions and the approval log are in [PROJECT_PLAN.md](PROJECT_PL
 | Run the checks | podman or docker, or Node 26 |
 | Use it | Safari 15 or newer, or a current Chrome, Edge or Firefox |
 
-The demo needs no account, API key or token. Live mode needs a Home Assistant token of a dedicated non-admin user; see [docs/deployment.md](docs/deployment.md).
+The demo needs no account, API key or token. Live mode needs a Home Assistant token of a dedicated non-admin user, and a way to sign in: an OIDC identity provider or the accounts of Home Assistant itself; see [docs/deployment.md](docs/deployment.md).
+
+**Signing in with a Home Assistant account was built and tested with Home Assistant 2026.12.3, and may break with a later release.** Home Assistant makes no promise about how its sign-in behaves for other programs. OIDC does not depend on it.
 
 ## Run it locally
 
@@ -77,7 +79,7 @@ Rules the UI follows:
 - A configured entity that does not exist shows "Entity not found" with its ID.
 - All configuration happens in the UI. There is no YAML or file editing. Export and import cover backup and moving to another device.
 
-In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network, music (speakers and Cast groups) and the chosen calendars (see [deployment](docs/deployment.md) for CalDAV). With commands on (`COMMANDS_ENABLED`, see [deployment](docs/deployment.md)) it switches them too. What Home Assistant does not provide is left out: there is no watering card, and an EV card only once a statistic is chosen.
+In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network, music (speakers and Cast groups) and the chosen calendars (see [deployment](docs/deployment.md) for CalDAV). With commands on (`COMMANDS_ENABLED`, see [deployment](docs/deployment.md)) it switches them too. What Home Assistant does not provide is left out: no weather without a weather entity, and an EV card only once a statistic is chosen. Some parts exist in the demo alone, as designs: the watering card, the alarm chip, the camera event chip, the string lights, the batteries of phones, the inverter's explanation on Energy and the Resilience tab on Network.
 
 With sign-in on, the configuration is kept by the backend and shared by every phone and tablet; the first person to sign in brings the configuration of their browser along. Without sign-in (the plain demo) it stays in the browser (`localStorage`), per device. A paired tablet shows the household's configuration and has no edit buttons; the layout is changed on a phone. Its own settings (language, theme, child lock) stay on the tablet.
 

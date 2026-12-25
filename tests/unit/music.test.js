@@ -151,7 +151,7 @@ test('only controls the selected player supports are shown', () => {
     const card = html.slice(html.indexOf('class="card mini music"'));
     const music = card.slice(0, card.indexOf('</section>'));
     const p = d.speakers[id];
-    [['prev', 'data-arg="prev"'], ['next', 'data-arg="next"'], ['play', 'data-arg="toggle"'], ['volume', 'data-input="volume"'], ['sound', 'data-arg="loudness"'], ['playlist', 'data-arg="playlist"']]
+    [['prev', 'data-arg="prev"'], ['next', 'data-arg="next"'], ['play', 'data-arg="toggle"'], ['volume', 'data-input="volume"']]
       .forEach(([feature, mark]) => assert.equal(music.includes(mark), p.features.includes(feature), `${id} ${feature}`));
     assert.equal(music.includes('data-arg="stop"'), p.features.includes('stop') && ['playing', 'paused'].includes(p.state), `${id} stop`);
   });

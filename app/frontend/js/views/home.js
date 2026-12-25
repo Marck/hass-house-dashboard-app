@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { homeSummary, roomSummary, outsideLights } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle } from './parts.js';
+import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { homeScenes } from './scenes.js';
@@ -136,7 +136,7 @@ export function homeView(c) {
   const landscape = s.layout === 'landscape';
   const household = (d.live && needsHousehold(s) && s.tablet && s.tablet.pins && s.tablet.pins.household
     ? `<button type="button" class="chip chip-btn" ${act('household-pin')}>${icon('user')}<span>${t('household.peopleChip')}</span></button>` : '') + householdOpen(c);
-  const weather = d.live ? '' : `${f.unit(d.weather.temp, '°C')}, ${t(d.weather.conditionKey)}`;
+  const weather = weatherText(c);
   const battery = !d.live && d.energy.battery && d.energy.battery.soc !== null ? `${t('home.battery')} <b>${f.pct(d.energy.battery.soc)}</b>` : '';
   const guard = d.live ? '' : `${t('guard.label')} <b>${t(d.guardKey)}</b>`;
   const chip = (body, dot = '') => (body ? `<span class="chip">${dot}${body}</span>` : '');

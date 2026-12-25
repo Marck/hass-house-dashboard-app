@@ -50,6 +50,8 @@ const ALLOWED_ATTR = {
   climate: [...BASE_ATTR, 'temperature', 'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'target_temp_low', 'target_temp_high',
     'hvac_modes', 'hvac_action', 'fan_mode', 'fan_modes'],
   sun: [...BASE_ATTR, 'next_rising', 'next_setting'],
+  // Not its name: that is often the town.
+  weather: ['temperature', 'temperature_unit'],
   // restored: Home Assistant only restored it after a restart; its integration no longer provides it.
   media_player: [...BASE_ATTR, 'media_title', 'media_artist', 'volume_level', 'supported_features', 'restored'],
   // People, their trackers and zones send their name only: a person's state is
@@ -65,7 +67,7 @@ const ALLOWED_ATTR = {
 // anything else Home Assistant has. Add a domain only with a documented reason.
 // Cameras: their state only (idle, recording, streaming, off); the image comes from camera.js.
 // Scenes and scripts: their name and whether they can be started, for the buttons a person chose (cleanState).
-export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'person', 'camera', 'scene', 'script']);
+export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'weather', 'person', 'camera', 'scene', 'script']);
 const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
 
 /** The attribute names an entity of this domain may send to the browser. */
@@ -250,7 +252,8 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
   const groups = new Set(devices.filter((d) => d.model === 'Google Cast Group').map((d) => d.id));
   // A room groups a device's entities under its name (the user's name first).
   const named = new Map(devices.map((d) => [d.id, d.name_by_user || d.name || null]).filter(([, name]) => name));
-  const shown = entities.filter((e) => !e.disabled_by && streamed(e.entity_id));
+  // The weather is read from its state; its name here is often the town.
+  const shown = entities.filter((e) => !e.disabled_by && streamed(e.entity_id) && !e.entity_id.startsWith('weather.'));
   const deviceNames = {};
   shown.forEach((e) => { if (named.has(e.device_id)) deviceNames[e.device_id] = named.get(e.device_id); });
   return {

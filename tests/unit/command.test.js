@@ -62,7 +62,7 @@ test('what has no command in step 10 stays unsent', () => {
     ['zone', 'zone.a', ''], // watering: no device yet
     ['lights-all', 'room', ''], // several devices: tapCommand
     ['scene', 'evening', ''], ['scene', 'ac-off', ''], ['scene', 'string-lights', ''],
-    ['music', 'loudness', 'media_player.a'], ['music', 'toggle', 'temp:1'], ['music-group', '', ''],
+    ['music', 'toggle', 'temp:1'], ['music-group', '', ''],
     ['ac-preset', 'climate.a', 'eco'],
     ['light', 'light.missing', ''], ['switch', 'switch.missing', ''], ['climate', 'climate.missing', ''],
     ['climate-target', 'climate.c', '20'], // no settable target

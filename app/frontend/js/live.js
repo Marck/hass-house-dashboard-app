@@ -4,7 +4,7 @@
 // come from Home Assistant as literal text (lit), not translation keys.
 //
 // Read-only: nothing here sends anything. Parts that are not live yet
-// (weather, watering) keep the demo data and the views say so.
+// (watering) are left out by the views.
 
 import { emptyNetwork } from './network-live.js';
 
@@ -147,13 +147,15 @@ export function buildLive(d, registry, states) {
     const named = e.area ? null : areaByName(kind, name, registry.areas);
     d.ha.entities[e.id] = { kind, area: named ? named.id : e.area, ...(named ? { byName: true } : {}), name, ...(device ? { device } : {}), ...(short ? { short } : {}), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
   });
-  // Not live yet: no camera event or weather in a real house. The network
+  // Not live yet: no camera event in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.
   d.live = true;
   d.tonight = { outside: false, stringLights: false, ...sunTimes(states && states['sun.sun']) }; // never the demo's sunset
   d.network = emptyNetwork();
   d.people = [];
   d.camera = { roomId: null };
+  d.weather = null;
+  d.weathers = {};
   applyStates(d, states);
 }
 
@@ -193,9 +195,25 @@ export function pickTarget(d, id, target) {
   return () => { if (d.picked[id] === pick) delete d.picked[id]; };
 }
 
+// Home Assistant's weather conditions (its weather integration, 2026.12.3). Another word is left out.
+export const CONDITIONS = ['clear-night', 'cloudy', 'exceptional', 'fog', 'hail', 'lightning', 'lightning-rainy', 'partlycloudy', 'pouring', 'rainy', 'snowy', 'snowy-rainy', 'sunny', 'windy', 'windy-variant'];
+
+/** The weather now. With several sources: Home Assistant's own for the home if it works, else the first that does. */
+function setWeather(d, id, st) {
+  d.weathers = { ...d.weathers, [id]: st };
+  const own = (x) => (x === 'weather.forecast_home' ? 0 : 1);
+  const from = Object.keys(d.weathers).filter((x) => usable(d.weathers[x])).sort((a, b) => own(a) - own(b) || (a < b ? -1 : 1))[0];
+  const at = from && d.weathers[from];
+  const temp = at && at.a ? num(at.a.temperature) : undefined;
+  const known = at && CONDITIONS.includes(at.s);
+  d.weather = at && (known || temp !== undefined)
+    ? { temp: temp === undefined ? null : Math.round(temp), unit: at.a.temperature_unit === '°F' ? '°F' : '°C', conditionKey: known ? `weather.${at.s}` : null } : null;
+}
+
 export function applyStates(d, states, now = Date.now() / 1000) {
   Object.keys(states).forEach((id) => {
     if (id.startsWith('person.')) return setPerson(d, id, states[id]);
+    if (id.startsWith('weather.')) return setWeather(d, id, states[id]);
     const e = d.ha.entities[id];
     if (!e) return;
     const st = states[id];
