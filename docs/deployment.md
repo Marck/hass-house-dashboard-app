@@ -84,6 +84,10 @@ For local development: `DASHBOARD_MODE=live HOST=127.0.0.1 HASS_URL=http://<addr
 
 In the identity provider (for example authentik), create an OAuth2/OpenID provider (confidential client, authorization code, redirect URI as above, scopes `openid profile`) and an application bound to the group that may use the dashboard. For the identity check (`OIDC_ACCESS_GROUP`), also allow the `refresh_token` grant and the `offline_access` scope (authentik issues a refresh token only for that scope), and make sure userinfo carries `groups` (authentik's default `profile` mapping does). The pod needs egress to the identity provider. A signed-in person can end all their sessions with "sign out everywhere" (`POST /auth/logout-everywhere`).
 
+### Open screens after a release
+
+An open screen reloads by itself once the backend serves another build, newer or older, so a rollback reaches it too. It checks every minute and waits until nobody has touched it for 2 minutes (10 with the settings or an editor open), until a screen with a child lock is locked, and until every change is saved. A screen that still runs a version before v0.26.0 needs one reload by hand.
+
 ## Intended design
 
 For production. To be reviewed and approved before any cluster change:

@@ -45,6 +45,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Sign-in | Sign in with OIDC. Close Safari, reopen: still signed in within the session time. |
 | Pairing | Pair the tablet. Close Safari, restart the tablet: still paired. Again after more than 7 days in use. Leave it switched off for more than 3 days: it asks to pair again and shows no household data. Remove it under Settings on a phone: the tablet is out at once, including the live view. |
 | Live updates | Switch a light by hand or in Home Assistant: the dashboard follows within seconds. Lock and wake the tablet, switch Wi-Fi off and on: the live view recovers without a reload. |
+| New release | Leave the tablet open while a release goes live: within about three minutes without a touch it shows the new version (Settings, About), on the screen it was on. |
 | Floor plan | Every room responds to the first tap; no tap lands on a neighbour. Pinch and scroll do not move the page sideways. |
 | Sheets and scrolling | Long sheets scroll inside; the page behind does not. Pull to close as above. |
 | Themes | Light, Dark and Automatic in the settings; the choice survives a reload and a Safari restart. Floor plan labels, error bar, dialogs and settings are readable in both themes. |

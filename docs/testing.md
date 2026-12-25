@@ -119,6 +119,7 @@ Status 2026-11-23. "Mocked" is the automated suite against the fake Home Assista
 | Session lifetime | Tested: a person session is renewed by use, ends after 7 days unused and 30 days after sign-in, survives a restart, is stored as a hash only (file mode 0600), and an unreadable file signs nobody in; a stream's check never uses up the cookie renewal, for persons and tablets (`auth.test.js`, `sessions.test.js`) | Not tested |
 | Unauthorized requests | Tested: every API path without a session answers 401; a device cannot write the configuration or manage devices | Not tested |
 | Several devices in sync | Tested: first sign-in moves the browser's configuration once, a device only reads, the next check brings another device's save, a stale save is refused and shown, saves go one at a time and the last wins (`sync.test.js`) | Reported: a fresh browser showed the stored configuration; not on the real devices |
+| New release on an open screen | Tested: the build is read from the file the image build writes; another build reloads an unused screen, its own build, no answer, an error or a sign-in page does not; never while in use, unlocked or with an unsaved change; at most 3 reloads for one build (`update.test.js`). In Chrome, against the real backend with a fake Home Assistant: a release while the page is open | Not tested |
 
 Commands exist in the code but are off unless `COMMANDS_ENABLED` is exactly `true`, and then only for the entities in `COMMANDS_ENTITIES`. Every check here runs against a fake Home Assistant, so none of them can switch anything.
 

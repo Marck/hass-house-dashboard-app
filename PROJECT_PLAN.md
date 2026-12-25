@@ -786,13 +786,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.25.3, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.26.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.25.3 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.26.0 (2026-12-25). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the preview | Verified on a device |
 |---|---|---|---|---|
@@ -1092,6 +1092,7 @@ Append an entry whenever meaningful work is completed:
   - Home Assistant's scripts can be buttons too, with the same safeguards as scenes: a person chooses each one, starting asks for a second tap, a tablet needs the scenes right and the household PIN. The button says when the script runs and waits for its end. Risk accepted by the owner: a script can do what the dashboard itself has no command for, such as opening a lock.
   - A tablet learns only of the scripts that have a button.
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
+- Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.25.3 (2026-12-25): the music card shows no volume for a speaker that is off. It showed 0, but Home Assistant does not say the volume of a speaker that is off; a room's sheet already left it out.
 - Released v0.25.2 (2026-12-25), after two real speakers played at once and a look through every screen with real data:
   - The biggest users of the day go by the device's name. They were called after the meter, such as "Energy consumed", the same for several devices; the sensors in the energy settings had the same problem.

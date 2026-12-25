@@ -13,7 +13,7 @@
  */
 export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, adopt, toast }) {
   // view: 'guest' when the backend left out private parts (a tablet without its household window).
-  const server = { on: false, revision: 0, view: 'full', pushing: false, again: false, config: null, saves: 0 };
+  const server = { on: false, revision: 0, view: 'full', pushing: false, again: false, config: null, saves: 0, failed: false };
 
   /** Use the backend's configuration when it is newer than what this browser shows. */
   function take(state) {
@@ -22,7 +22,13 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
     server.revision = state.revision;
     server.view = view;
     server.config = state.config;
+    server.failed = false; // an edit that could not be saved is replaced
     adopt(state.config);
+  }
+
+  function notSaved() {
+    server.failed = true;
+    toast('toast.configNotSaved');
   }
 
   /** Send this browser's configuration; one save at a time, the last one wins. */
@@ -45,14 +51,15 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
           // What the backend now holds is what was sent: a rebuild from config() must not bring back the old one.
           server.revision = body.revision;
           server.config = JSON.parse(sent);
+          server.failed = false;
         }
         else if (res.status === 409) {
           server.again = false;
           take(body);
           toast('toast.configNewer');
-        } else toast('toast.configNotSaved');
+        } else notSaved();
       })
-      .catch(() => toast('toast.configNotSaved'))
+      .catch(notSaved)
       .then(() => {
         server.pushing = false;
         if (server.again) {
@@ -88,6 +95,8 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
     pull,
     /** True once the backend keeps the configuration (sign-in is on). */
     on: () => server.on,
+    /** True while an edit is on its way, or only here because its save failed. */
+    unsaved: () => server.pushing || server.failed,
     /** The household's configuration as last received or saved, or null. */
     config: () => server.config,
   };

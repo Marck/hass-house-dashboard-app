@@ -132,6 +132,38 @@ test('a failed save says so and keeps the edit', async () => {
   assert.deepEqual(phone.config, { version: 1, label: 'kept' });
 });
 
+test('an edit counts as unsaved while it is on its way and after its save failed, until a save works or a newer configuration replaces it', async () => {
+  const api = backend({ version: 1, label: 'house' });
+  let broken = false;
+  const phone = device({ fetch: (...args) => (broken ? Promise.reject(new Error('offline')) : api.fetch(...args)) });
+  await phone.sync.pull();
+  assert.equal(phone.sync.unsaved(), false);
+  const save = async (label) => {
+    phone.config = { version: 1, label };
+    const sent = phone.sync.push();
+    assert.equal(phone.sync.unsaved(), true, 'on its way');
+    await sent;
+  };
+  await save('one');
+  assert.equal(phone.sync.unsaved(), false);
+  broken = true;
+  await save('two');
+  assert.equal(phone.sync.unsaved(), true, 'the save failed');
+  broken = false;
+  await save('three');
+  assert.equal(phone.sync.unsaved(), false);
+  broken = true;
+  await save('four');
+  broken = false;
+  const other = device(api);
+  await other.sync.pull();
+  other.config = { version: 1, label: 'from another device' };
+  await other.sync.push();
+  await phone.sync.pull();
+  assert.deepEqual(phone.config, { version: 1, label: 'from another device' });
+  assert.equal(phone.sync.unsaved(), false, 'replaced by the newer one');
+});
+
 test('after a save, config() is what was saved, so a rebuild keeps the edit', async () => {
   const api = backend({ version: 1, label: 'before', calendar: { ids: [] } });
   const phone = device(api);
