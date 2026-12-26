@@ -123,6 +123,11 @@ Additional requirements:
 - Floor and room editing opens from an "Edit" button to the right of the floor plan, in the same style and layout as the adjacent controls.
 - Dashboard cards (music, weather and the others) can be reordered, removed and restored. An "Edit layout" button sits directly left of the language button. Removed cards stay available in edit mode and a reset restores the default layout.
 - Every reorder or move works with buttons by touch, keyboard and screen reader. Drag and drop is optional and never the only way.
+- Added 2026-12-26 after the owner's review of the screens:
+  - A floor can be arranged by hand: rooms get a place and size on a grid seen from above, and parts that are no room of Home Assistant can be added (terrace, balcony, garden, pool, stairs, hallway, carport, shed). "Automatic layout" goes back to the generated plan.
+  - The floor plan is drawn as a see-through 3D model.
+  - Every home card can go to the left or right column, above or under the floor plan, or to the bottom row. The default stays as it was.
+  - The house on the energy screen is arranged by the household as well: the house, extension, sheds, carport, gardens in front and behind, terraces, paths, pool, trees, hedges, battery, generator and solar panels each get a place and size on a grid; panels are chosen per roof, watering per garden, and the drawing can be turned a quarter at a time. The labels and energy lines follow. The automatic layout is the arrangement the drawing always had: a made-up house that holds nothing about a real one.
 - User-entered labels are shown as typed in both languages, escaped on output, and never committed, logged or included in fixtures, screenshots or documentation.
 - Phase 1 stores this configuration in the browser only. Phase 2 stores it in the dashboard backend so all devices share it. The dashboard does not write to the Home Assistant floor or area registry.
 
@@ -399,7 +404,7 @@ Accepted when: the tabs and the overview follow playback without a reload; a gro
 
 ### Phase 1 acceptance criteria
 
-- [ ] Four screens are recognizably faithful to supplied references. (Built against them; the owner's judgement, pending review.)
+- [x] Four screens are recognizably faithful to supplied references. (The owner compared all four with them on 2026-12-26; the points from that review are built and their pictures approved the same day.)
 - [x] No German UI text remains. (Unit test.)
 - [x] English/Dutch switching updates all visible text instantly. (Unit test for key parity and complete rendering; browser check.)
 - [x] All three theme modes work; both themes are readable. (Unit tests for the resolver and for WCAG AA contrast; browser check.)
@@ -785,15 +790,15 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Area | Status | Notes |
 |---|---|---|
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
-| Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
+| Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.27.1, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.28.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.27.1 (2026-12-26). Work merged after that is not in production yet.
+Production runs release v0.28.0 (2026-12-27). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1097,6 +1102,12 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.28.0 (2026-12-27, owner's go), after the owner's review of the four screens:
+  - Floors, the cards on the home screen and the house on the energy screen can be arranged by hand, with buttons or by dragging (section 2.7). A floor and the plot are seen from above, on a grid.
+  - New parts: terrace, balcony, stairs, hallway, garden, pool, carport and shed on a floor; around the house also an extension, paths, trees, hedges and solar panels on the ground. Panels are chosen per roof, watering per garden.
+  - The floor plan is a see-through 3D model.
+  - The automatic layout is what it was: nothing moves for a household that arranges nothing.
+  - The moving energy lines have a layer of their own and move in small steps, so a screen redraws less: 39% of a processor core became 6% on a computer. Not measured on a tablet.
 - Released v0.27.1 (2026-12-26), after a run on Safari 15's own engine (`docs/testing.md`):
   - After a touch no button wears the blue focus ring any more; a sheet's close button did. A key brings the ring back.
   - On the network map the lines between two points pass beside the names under them, and a wireless link has its own lane next to a cable.

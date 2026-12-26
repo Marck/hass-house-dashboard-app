@@ -1,6 +1,8 @@
 // Generates a schematic floor layout from an ordered list of rooms, so the
 // plan stays valid when rooms are added, reordered or moved between floors.
 // It is a schematic, not a to-scale drawing of a real building.
+import { freeSpot } from '../plan.js';
+
 export const ROW_WIDTH = 7;
 const MAX_STRETCH = 1.6;
 const round = (v) => Math.round(v * 5) / 5;
@@ -10,7 +12,16 @@ const round = (v) => Math.round(v * 5) / 5;
  * rows of ROW_WIDTH units; a row is stretched to the full width when that
  * takes no more than MAX_STRETCH, so the footprint stays compact.
  */
-export function layoutFloor(rooms) {
+export function layoutFloor(rooms, parts = []) {
+  // Arranged by the household: a room without a place yet (just added) goes where there is space.
+  if (parts.length || rooms.some((r) => r.pos)) {
+    const taken = [...parts, ...rooms.filter((r) => r.pos)].map(({ pos, kind }, i) => ({ id: i, kind, pos }));
+    rooms.forEach((r) => {
+      r.geom = r.pos ? [...r.pos] : freeSpot(taken, {}, r.size.map((v) => Math.max(1, Math.round(v * 2) / 2)));
+      if (!r.pos) taken.push({ id: taken.length, pos: r.geom });
+    });
+    return;
+  }
   let y = 0;
   let row = [];
   let used = 0;

@@ -73,6 +73,7 @@ export function applyConfig(d, cfg) {
         size: [3, 3],
         ...d.roomDefs[id],
         label: cfg.rooms[id].label,
+        pos: cfg.rooms[id].pos,
         floor: fl.id,
         lights: refs('light'),
         switches: refs('switch'),
@@ -89,8 +90,8 @@ export function applyConfig(d, cfg) {
       };
       return d.rooms[id];
     });
-    layoutFloor(rooms);
-    return { ...d.floorDefs[fl.id], id: fl.id, label: fl.label, rooms: [...fl.rooms] };
+    layoutFloor(rooms, fl.parts);
+    return { ...d.floorDefs[fl.id], id: fl.id, label: fl.label, rooms: [...fl.rooms], parts: fl.parts || [] };
   });
 }
 

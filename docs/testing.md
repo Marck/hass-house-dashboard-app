@@ -186,3 +186,19 @@ Mocked: the private marker, week bounds, event shaping (no notes, location or ui
 
 Mocked: speakers, a permanent group, a TV, an account player and a restored player; defaults, group kind, members from the configuration only, capabilities, a member shown once under its playing group, odd and unavailable states in every layout and language, every music control classified as a command, and no service call in the backend's command list (`tests/unit/music-live.test.js`). Real instance: 13 players, 3 groups (one restored), 5 managed by default. Not tested: the screen on a device; any command (step 10).
 
+## Layout, 3D floor plan and configurable house, 2026-12-26
+
+Mocked: the grid rules (snapping, no overlap, a largest floor), every part added, moved, named and removed and still there after a reload, damaged and older stored configurations, every place for every home card in every layout with no card lost, 250 plots put together at random without anything overlapping, outside the drawing or two labels in one place, and all of the plot from four sides (`tests/unit/arrange.test.js`). Mistakes put in on purpose (eleven in the last round) each failed a test.
+
+Browser, demo data, Chrome: dragging and resizing with a mouse and by touch, a drop on something else refused, on the floor and on the plot, cards moved to every place and within a row; phone, landscape tablet and wide screen, light and dark. Not yet done on a real iPad.
+
+Processor use of the energy screen while nothing happens (Chrome, 1180 x 820 at 2x, 6 seconds, renderer and GPU process together, percent of one core):
+
+| Version | Use |
+|---|---|
+| v0.27, lines in the same drawing as the house | 42% |
+| Lines in a layer of their own, moving on every frame | 31% |
+| The same layer, moving in 14 steps per round (built) | 9% |
+| No movement | 1% |
+
+Measured again with the freely arranged plot, next to v0.27 on the same busy computer: v0.27 39%, the automatic layout 6%, a full plot with 18 parts 6%.

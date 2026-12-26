@@ -32,7 +32,7 @@ Below 1024 px the top bar keeps its icons and drops secondary labels.
 
 On a phone the screen's title is in the top bar and the language and theme menus are in the settings. Home shows only what can be tapped as a chip; the other facts are one line of text. The pencil in the top bar starts editing, and the floors' own edit button follows it.
 
-On a landscape tablet and a computer a card moves within its own group (beside the plan, under it, below both). The user's card order is one list for every layout. Both columns end at the same height. Cards on Energy are packed: each next card goes into the shortest column (`packCards` in `main.js`).
+On a landscape tablet and a computer every home card has a place: the left or right column, above or under the floor plan, or the bottom row. From 1280 px both columns can be used; below that there is one, on the left when all its cards are. The arrows move a card within its place; the menu or a drag moves it to another. The user's card order is one list for every layout, so a phone and an upright tablet show the same order in one column. Both columns end at the same height. Cards on Energy are packed: each next card goes into the shortest column (`packCards` in `main.js`).
 
 ## Components
 
@@ -43,12 +43,14 @@ Every card starts with the same header: an icon in a circle and a title; the sma
 Editing patterns:
 
 - A destructive action needs a second tap on the same button.
-- Reordering uses move buttons. Nothing depends on dragging.
+- Everything that can be dragged (a card by its handle, a room or part on the floor's grid) also has buttons or a menu. Nothing depends on dragging, and a drop that would overlap something is refused.
 - A missing reference uses the dashed amber tile with the id in mono.
 
 ## Icons and artwork
 
-Icons are inline 24 px stroke SVG in `js/icons.js`. The floor plan, the property illustration and the network map are generated SVG and positioned HTML. They are schematic and do not depict a real building or network.
+Icons are inline 24 px stroke SVG in `js/icons.js`. The floor plan, the property illustration and the network map are generated SVG and positioned HTML. They are schematic and do not depict a real building or network. The property is drawn from the household's own arrangement (`house.js`), and its scale and the places of the callouts follow from that; the default is a made-up house.
+
+Both drawings have to stay light for an old tablet: many small shapes of one colour are one `path`, there are no filters or blurs, and the moving energy lines are an SVG of their own over the house, so a frame never repaints the house. They move in small steps instead of on every frame. A test keeps the house under 330 elements for 250 plots put together at random.
 
 ## Accessibility
 

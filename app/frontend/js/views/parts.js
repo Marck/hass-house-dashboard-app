@@ -116,19 +116,20 @@ export const showId = (id) => esc(String(id).replace(/_/g, '-'));
  * The cards of one screen, in the user's order. In layout edit mode each card
  * gets move and hide buttons and its place in the order; every move works
  * without dragging. The arrows point the way the card goes (app.css). only: draw
- * just these cards, when a screen shows its cards in more than one place.
+ * just these cards, when a screen shows its cards in more than one place; place
+ * names it for dragging, and tools adds a control to each card (where it goes).
  */
-export function cardGrid(c, view, renderers, cls, only = () => true) {
+export function cardGrid(c, view, renderers, cls, only = () => true, { place = '', tools = () => '' } = {}) {
   const { s, cfg, t, tx } = c;
   const list = cfg.cards[view].filter((id) => renderers[id] && only(id));
   const slots = list.map((id) => [id, renderers[id](c)]).filter(([, body]) => body).map(([id, body], i, shown) => {
     if (!s.edit) return `<div class="card-slot slot-${id}">${body}</div>`;
     const name = tx(`card.${id}`);
     const btn = (action, val, ic, key, disabled) => `<button type="button" class="icon-btn is-small${val ? ' is-move' : ''}" aria-label="${t(key, { name })}"${disabled ? ' disabled' : ''} ${act(action, id, val)}>${icon(ic)}</button>`;
-    return `<div class="card-slot slot-${id} is-editing"><div class="card-tools" role="group" aria-label="${esc(name)}"><small>${id === 'stats' ? `${esc(name)}, ` : ''}${t('layout.position', { n: c.f.num(i + 1), total: c.f.num(shown.length) })}</small>
+    return `<div class="card-slot slot-${id} is-editing" data-card="${id}"><div class="card-tools" role="group" aria-label="${esc(name)}"><span class="drag-grip" data-drag="card" title="${t('layout.drag')}" aria-hidden="true">${icon('dots')}</span><small>${id === 'stats' ? `${esc(name)}, ` : ''}${t('layout.position', { n: c.f.num(i + 1), total: c.f.num(shown.length) })}</small>${tools(id, name)}
       ${btn('card-move', 'up', 'up', 'layout.earlier', i === 0)}${btn('card-move', 'down', 'down', 'layout.later', i === shown.length - 1)}${btn('card-hide', '', 'hide', 'layout.hide', false)}</div>${body}</div>`;
   }).join('');
-  return `<div class="grid ${cls}">${slots}</div>`;
+  return `<div class="grid ${cls}"${s.edit && place ? ` data-place="${place}"` : ''}>${slots}</div>`;
 }
 
 /** The weather now, as "8 °C, cloudy"; what is not known is left out. */

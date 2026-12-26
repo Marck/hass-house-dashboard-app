@@ -47,10 +47,11 @@ test('every action and input the app emits has been classified on purpose', () =
   const tweak = (cfg) => {
     evConfigured(cfg);
     cfg.rooms.room_01.include.push('switch_06');
+    cfg.floors[0].parts = [{ id: 'part_01', kind: 'pool', label: '', pos: [0, 30, 2, 2] }];
   };
   const lock = on({ method: 'pin', pin: hashPin('1234') });
   const html = [
-    { edit: true, planEdit: true, menu: 'lang' }, { menu: 'theme', theme: { mode: 'manual', manual: 'light' } }, { menu: 'theme' },
+    { edit: true, planEdit: true, menu: 'lang' }, { edit: true, planEdit: true, planItem: 'part_01' }, { view: 'energy', houseEdit: true }, { menu: 'theme', theme: { mode: 'manual', manual: 'light' } }, { menu: 'theme' },
     { view: 'energy', edit: true }, { view: 'network', edit: true }, { room: 'room_01' }, { room: 'room_02', roomCfg: true },
     { settings: true, diag: DIAG, lock }, { grouping: true }, { locked: true, lock }, { locked: true, pinPad: true, lock },
   ].map((state) => render({ tweak, state })).join('');

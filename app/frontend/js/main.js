@@ -8,12 +8,14 @@ import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './them
 import { commands, applyConfig, isScript, readOnlyEntity } from './model.js';
 import { musicCommands, groupable, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
-import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, planBeside } from './config.js';
+import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
 import { appView, context } from './views/app.js';
 import { markBlocked } from './views/lock.js';
 import { SETTINGS_TABS, SETTINGS_AT } from './views/editor.js';
 import { climateVisual, climateStatus } from './views/room.js';
 import { EV_PERIODS } from './views/ev.js';
+import { planFree } from './views/plangrid.js';
+import { enableDrag } from './drag.js';
 import {
   LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, HOLD_MS, PIN_LENGTH, PIN_TRIES, PIN_WAIT_MS,
   normalizeLock, tabletLock, isBlocked, isPin, hashPin, checkPin, unlockMethod, kindOf as actionKind,
@@ -102,6 +104,9 @@ const s = {
   menu: null,
   edit: false, // card layout edit mode
   planEdit: false, // floors and rooms editor
+  planItem: null, // the room or part chosen on its grid
+  houseEdit: false, // what the house on the Energy screen looks like
+  roomy: true, // wide enough for cards on both sides of the floor plan
   confirm: null, // a destructive action waiting for its second tap
   lock: normalizeLock((loadJson(DEVICE_KEY) || {}).lock),
   locked: false, // set below: a device with the child lock on starts locked
@@ -173,6 +178,9 @@ function toast(key, params) {
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toastEl.classList.remove('is-visible'), 3200);
 }
+
+/** On a smaller screen the floor plan has one column beside it. */
+const roomyNow = () => window.matchMedia('(min-width: 1280px)').matches;
 
 function currentLayout() {
   if (window.matchMedia('(max-width: 699px), (max-height: 499px)').matches) return 'phone';
@@ -431,6 +439,7 @@ function lockNow() {
   s.locked = true;
   s.edit = false;
   s.planEdit = false;
+  s.houseEdit = false;
   s.pinPad = false;
   s.pinEntry = '';
   if (go('#/home')) {
@@ -781,7 +790,7 @@ const actions = {
   'edit-layout'() {
     s.edit = !s.edit;
     // On a phone this is the only way into editing the floors, so it is the way out as well.
-    if (!s.edit && s.layout === 'phone') s.planEdit = false;
+    if (!s.edit && s.layout === 'phone') [s.planEdit, s.houseEdit] = [false, false];
   },
   'card-move'(id, dir) {
     if (edit.moveCard(cfg, s.view, id, dir, s.view === 'home' && planBeside(s.layout))) commit();
@@ -811,6 +820,50 @@ const actions = {
     s.planEdit = !s.planEdit;
     // The editor is below the floor plan: bring it into view, and the plan back afterwards.
     scrollNext = s.planEdit ? '.editor' : '.plan';
+  },
+  'plan-pick'(id) {
+    s.planItem = s.planItem === id ? null : id;
+  },
+  'plan-step'(id, step) {
+    if (edit.stepItem(cfg, d, id, step)) commit();
+  },
+  'part-add'(floorId, kind) {
+    const id = edit.addPart(cfg, d, floorId, kind);
+    if (!id) return toast('toast.noSpace');
+    s.planItem = id;
+    commit();
+  },
+  'part-remove'(id) {
+    if (edit.removePart(cfg, id)) commit();
+  },
+  'plan-auto'(floorId) {
+    if (!confirmed(`plan-auto:${floorId}`)) return true;
+    if (edit.autoPlan(cfg, d, floorId)) commit();
+  },
+
+  // ----- The house on the Energy screen -----
+  'house-edit'() {
+    s.houseEdit = !s.houseEdit;
+    scrollNext = s.houseEdit ? '.house-editor' : '.hero';
+  },
+  house(key, value) {
+    if (edit.setHouse(cfg, key, value)) commit();
+  },
+  'house-step'(id, step) {
+    if (edit.stepHouseItem(cfg, id, step)) commit();
+  },
+  'house-add'(_, kind) {
+    const id = edit.addHouseItem(cfg, kind);
+    if (!id) return toast('toast.noSpace');
+    s.planItem = id;
+    commit();
+  },
+  'house-remove'(id) {
+    if (edit.removeHouseItem(cfg, id)) commit();
+  },
+  'house-auto'() {
+    if (!confirmed('house-auto:house')) return true;
+    if (edit.autoHouse(cfg)) commit();
   },
   'floor-add'() {
     const id = edit.addFloor(cfg, i18n.tx('edit.newFloor'));
@@ -1174,6 +1227,15 @@ const actions = {
 };
 
 // Text fields and selects of the editors. Each runs when the value is committed.
+/** The card that now follows this one in the household's order. */
+const afterCard = (id) => cfg.cards.home[cfg.cards.home.indexOf(id) + 1] || null;
+/** With one column beside the floor plan, a card that changes sides takes that column along. */
+function placeHomeCard(id, place, before) {
+  const sides = ['left', 'right'];
+  const along = planBeside(s.layout) && !s.roomy && sides.includes(place) ? cfg.cards.home.filter((o) => o !== id && sides.includes(homePlace(cfg, o))) : [];
+  const moved = along.map((o) => edit.placeCard(cfg, 'home', o, place, afterCard(o)));
+  return edit.placeCard(cfg, 'home', id, place, before) || moved.some(Boolean);
+}
 const inputs = {
   'floor-label'(id, value) {
     const def = d.floorDefs[id];
@@ -1189,6 +1251,15 @@ const inputs = {
   },
   'room-floor'(id, floorId) {
     if (edit.setRoomFloor(cfg, id, floorId)) commit();
+  },
+  'part-label'(id, value) {
+    if (edit.renamePart(cfg, id, value)) commit();
+  },
+  'house-label'(id, value) {
+    if (edit.renameHouseItem(cfg, id, value)) commit();
+  },
+  'card-place'(id, place) {
+    if (placeHomeCard(id, place, afterCard(id))) commit();
   },
   // The focus goes to what was just added, not back to the picker.
   'area-pick'(roomId, areaId) {
@@ -1324,6 +1395,25 @@ root.addEventListener('change', (event) => {
   render();
 });
 
+// Dragging in the editors (drag.js). A drop that changes something is stored like any other edit.
+enableDrag(root, {
+  card(id, place, before) {
+    if (!s.edit || s.locked) return; // locked while it was being dragged
+    if (!(place ? placeHomeCard(id, place, before) : edit.placeCard(cfg, s.view, id, place, before))) return;
+    commit();
+    render();
+  },
+  planFree: (id, pos) => planFree(cfg, d, id, pos),
+  plan(id, pos) {
+    if (!(s.planEdit || s.houseEdit) || s.locked) return false;
+    s.planItem = id;
+    if (!edit.placeHouseItem(cfg, id, pos) && !edit.placeItem(cfg, d, id, pos)) return false;
+    commit();
+    render();
+    return true;
+  },
+});
+
 // Hold to unlock, by touch, mouse or keyboard. Letting go early cancels it.
 const holdButton = (event) => (event.target.closest ? event.target.closest('[data-hold="unlock"]') : null);
 root.addEventListener('pointerdown', activePing, { passive: true });
@@ -1417,8 +1507,9 @@ window.addEventListener('resize', () => {
   window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
     const layout = currentLayout();
-    if (layout !== s.layout) {
+    if (layout !== s.layout || roomyNow() !== s.roomy) {
       s.layout = layout;
+      s.roomy = roomyNow();
       render();
     } else {
       measure();
@@ -1792,7 +1883,7 @@ const followRelease = createUpdate({
   free: () => unused({
     now: Date.now(),
     usedAt: Math.max(usedAt, scrolledAt, releasedAt),
-    editing: Boolean(s.settings || s.roomCfg || s.edit || s.planEdit || s.onboard),
+    editing: Boolean(s.settings || s.roomCfg || s.edit || s.planEdit || s.houseEdit || s.onboard),
     unlocked: s.lock.enabled && !s.locked,
     unsaved: sync.unsaved(),
     busy: quiet() > 0,
@@ -1816,6 +1907,7 @@ const followRelease = createUpdate({
 function boot() {
   booted = true;
   s.layout = currentLayout();
+  s.roomy = roomyNow();
   loadWeek(); // from here on the calendars are the household's own
   route();
   render();

@@ -52,8 +52,18 @@
   --plan-edge: #ffffff;
   --plan-out: #eadfce;
   --plan-lit: #f3e3b5;
-  --plan-side-l: #a9d2c8;
-  --plan-side-r: #bcdcd4;
+  --plan-side-l: #8cc4b6;
+  --plan-side-r: #a9d6ca;
+  --plan-glass: #e6f5f1;
+  --plan-out-a: #f4ebdd;
+  --plan-out-side: #cdbda4;
+  --plan-out-side-r: #dacbb4;
+  --plan-tiles: rgba(150, 128, 96, 0.28);
+  --plan-grass-a: #d3e4c4;
+  --plan-grass: #bcd5ab;
+  --plan-water: #8cc7dc;
+  --plan-pool-wall: #5fa3bd;
+  --plan-rail: #7e8f89;
 
   --art-ground: #e9dccb;
   --art-ground-l: #d2c1ab;
@@ -72,6 +82,12 @@
   --art-tree: #8fb08d;
   --art-bush: #a5c09a;
   --art-trunk: #8a7560;
+  --art-lawn: #cbdcb8;
+  --art-trim: #faf5ec;
+  --art-joints: rgba(120, 100, 75, 0.24);
+  --art-deck: #d9b993;
+  --art-bloom: #dd8f7d;
+  --art-car: #6f9fb4;
 }
 
 :root[data-theme="dark"] {
@@ -118,8 +134,18 @@
   --plan-edge: #3f6f65;
   --plan-out: #3b3528;
   --plan-lit: #5c4d22;
-  --plan-side-l: #16302b;
-  --plan-side-r: #1c3a34;
+  --plan-side-l: #1a3b35;
+  --plan-side-r: #234a42;
+  --plan-glass: #2f564e;
+  --plan-out-a: #494235;
+  --plan-out-side: #28241b;
+  --plan-out-side-r: #302b21;
+  --plan-tiles: rgba(222, 205, 170, 0.16);
+  --plan-grass-a: #37543a;
+  --plan-grass: #2d4730;
+  --plan-water: #2f6f88;
+  --plan-pool-wall: #1f4c5f;
+  --plan-rail: #7f938d;
 
   --art-ground: #2d2b25;
   --art-ground-l: #1d1c18;
@@ -138,4 +164,10 @@
   --art-tree: #3f6a4c;
   --art-bush: #37593f;
   --art-trunk: #5a4a3a;
+  --art-lawn: #28402c;
+  --art-trim: #767061;
+  --art-joints: rgba(0, 0, 0, 0.28);
+  --art-deck: #5d4a35;
+  --art-bloom: #b2695a;
+  --art-car: #44697b;
 }

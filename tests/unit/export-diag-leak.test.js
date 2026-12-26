@@ -58,7 +58,7 @@ test('the diagnostics section shows only what the browser reports about itself',
 test('the export holds exactly these fields; the hint says it is private and not encrypted', async () => {
   const d = createFixture();
   const cfg = JSON.parse(serializeConfig(normalizeConfig(defaultConfig(d), d)));
-  assert.deepEqual(Object.keys(cfg).sort(), ['calendar', 'cards', 'energy', 'entities', 'ev', 'floors', 'music', 'net', 'people', 'rooms', 'version']);
+  assert.deepEqual(Object.keys(cfg).sort(), ['calendar', 'cards', 'energy', 'entities', 'ev', 'floors', 'house', 'music', 'net', 'people', 'places', 'rooms', 'version']);
   assert.deepEqual(Object.keys(Object.values(cfg.rooms)[0]).sort(), ['areas', 'exclude', 'include', 'label']);
   assert.deepEqual(Object.keys(cfg.floors[0]).sort(), ['id', 'label', 'rooms']);
   assert.deepEqual(Object.keys(cfg.music).sort(), ['members', 'multi', 'names', 'overview', 'players', 'preferred', 'show']);

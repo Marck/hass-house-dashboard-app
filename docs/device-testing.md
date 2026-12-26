@@ -38,10 +38,10 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Scenes and scripts | A chosen one asks for a second tap, on a tablet for the household PIN, and starts once. |
 | Weather | Home and Energy show the temperature and the weather in words, as Home Assistant does. |
 | Pull to close | Pull a sheet down by its handle: it follows the finger, closes when let go far enough or with a flick, and springs back after a short slow pull. In a sheet scrolled down, pulling scrolls first. The setup and the PIN pad cannot be pulled away. |
-| Energy | Illustration and callouts do not overlap. Charts are sharp. |
+| Energy | Illustration and callouts do not overlap. Charts are sharp. The dots on the energy lines keep moving, and scrolling stays smooth while they do. |
 | Network | The map is readable without zooming. All, UniFi and Zigbee switch at once. |
 | Settings | Opens from the gear, on the tab This device; Household and Maintenance are one tap away and the tabs stay in view while scrolling. Selects and text fields do not zoom the page. All diagnostics pass. |
-| Editing | Add a floor, move a room, reorder a card. Everything works with taps, nothing needs dragging. |
+| Editing | Add a floor, move a room, reorder a card. Everything works with taps, nothing needs dragging. Then by dragging: a card to another column, a room and a terrace on the floor, the house and a garden on the energy screen. The page does not scroll along, the piece lands where it was let go, and it is still there after a reload. |
 | Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. A new PIN is readable while it is typed and saved by its button. A wrong PIN is refused and the dots turn red. It locks again by itself after the set time. |
 | Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. On its side nothing is behind the camera cut-out. |
 | Endurance | Leave it open for an hour. It still responds and has not drifted. |
@@ -65,10 +65,10 @@ A failure is anything that needs a second tap, anything cut off or overlapping, 
 
 The full checklist is above; this order finds the most in about 30 minutes. Note what fails and carry on.
 
-1. **Tablet, 15 minutes.** Open the dashboard, then Settings, Maintenance, Diagnostics: everything passes, and About shows the expected version. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Set a child lock PIN, lock, try a wrong PIN, unlock.
+1. **Tablet, 15 minutes.** Open the dashboard, then Settings, Maintenance, Diagnostics: everything passes, and About shows the expected version. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Drag a card, a room and the house to another place, and put them back. Set a child lock PIN, lock, try a wrong PIN, unlock.
 2. **Tablet, pairing, 5 minutes.** Pair it from the phone, close Safari and restart the tablet: still paired. Set the household PIN on the phone; the Week card and the Network tab open with it and close by themselves.
 3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on. Sign out, then press the browser's back button: the sign-in page shows, and nothing of the house. Sign in again.
-4. **Overnight.** Leave the tablet on the wall for 24 hours: no reload by itself except for a new release, the live view still follows.
+4. **Overnight.** Leave the tablet on the wall for 24 hours, screen on (see "A wall tablet"): no reload by itself except for a new release, the live view still follows.
 
 Commands are on in production since 2026-12-24 (the owner's go, tested from a computer), so a tap on the tablet or the phone is a real one.
 
@@ -88,6 +88,7 @@ Measured on the devices themselves, live mode, signed in, over the LAN. A budget
 
 ## A wall tablet
 
+- The screen has to stay on: the dashboard does not keep it awake, and a locked tablet pauses the page. On an iPad: Settings, Display & Brightness, Auto-Lock, Never, with the charger connected and Low Power Mode off.
 - A paired tablet has its lock from the start. On another device, switch on the child lock in Settings; it belongs to that device only.
 - The lock keeps small hands off the controls. It does not stop a child from leaving the dashboard. For that, use the tablet's own app pinning: on an iPad, Guided Access (Settings, Accessibility), started with a triple click of the home button.
 - If the PIN is lost: clear the website data for the dashboard in the browser settings. In Phase 1 that also removes the configuration stored in that browser, so export it first when you can.
