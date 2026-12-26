@@ -7,11 +7,11 @@
 // and exactly what reaches Home Assistant.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCommands, MANY_MAX, RECENT_SIGN_IN_MS, HOUSEHOLD_IDLE_MS } from '../../app/backend/commands.js';
-import { jsonFile } from '../../app/backend/devices.js';
+import { createDevices, jsonFile } from '../../app/backend/devices.js';
 
 const T0 = Date.UTC(2026, 11, 20, 12, 0, 0);
 const DAY = 24 * 3600_000;
@@ -503,6 +503,43 @@ test('a tablet that is removed takes its settings and PIN hashes along; the othe
     t.mock.timers.tick(5000);
     assert.deepEqual(saved(), ['d2']);
   } finally { cmd.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a device list that cannot be read costs no tablet its settings; the next start has them again', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const dir = mkdtempSync(join(tmpdir(), 'commands-'));
+  const [list, file] = ['devices.json', 'c.json'].map((f) => join(dir, f));
+  const quiet = { info() {}, warn() {} };
+  const p = { kind: 'person', sub: 'p', signedIn: T0, key: 'k' };
+  const boot = () => {
+    const devices = createDevices({ store: jsonFile(list, quiet) });
+    const cmd = createCommands({ store: jsonFile(file), enabled: true, devices: () => devices.list(), devicesKnown: () => devices.known(), now: () => T0, log: quiet });
+    cmd.start();
+    return { devices, cmd };
+  };
+  const saved = () => Object.keys(JSON.parse(readFileSync(file, 'utf8')).tablets);
+  try {
+    const first = boot();
+    const { id } = first.devices.add('T').device;
+    assert.equal((await first.cmd.pin(p, id, 'household', '246802')).status, 200);
+    first.cmd.close();
+    const good = readFileSync(list);
+    for (const broken of ['', '{"version":1,"dev', '{}', null]) {
+      if (broken === null) rmSync(list); else writeFileSync(list, broken);
+      const { cmd, devices } = boot();
+      t.mock.timers.tick(15_000);
+      cmd.close();
+      assert.deepEqual([devices.list().length, saved()], [0, [id]], `kept with ${broken === null ? 'no file' : JSON.stringify(broken)}`);
+    }
+    writeFileSync(list, good);
+    const again = boot();
+    t.mock.timers.tick(15_000);
+    assert.deepEqual(saved(), [id]);
+    again.devices.revoke(id);
+    t.mock.timers.tick(5000);
+    assert.deepEqual(saved(), [], 'removed for real');
+    again.cmd.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('window changes are told to listeners: open, fall back, close', async () => {

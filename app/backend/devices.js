@@ -36,8 +36,9 @@ export function jsonFile(path, log = console) {
 
 export function createDevices({ store, ttlMs = DEVICE_IDLE_DAYS * DAY, now = Date.now }) {
   const loaded = store.read();
-  let devices = Array.isArray(loaded && loaded.devices) ? loaded.devices : [];
-  const save = () => store.write({ version: 1, devices });
+  let known = Array.isArray(loaded && loaded.devices);
+  let devices = known ? loaded.devices : [];
+  const save = () => { store.write({ version: 1, devices }); known = true; };
   const live = () => {
     const before = devices.length;
     devices = devices.filter((d) => d.expires > now());
@@ -50,6 +51,8 @@ export function createDevices({ store, ttlMs = DEVICE_IDLE_DAYS * DAY, now = Dat
       live();
       return devices.map(view);
     },
+    /** False while the stored list could not be read: "not in list()" then does not mean "removed". */
+    known: () => known,
     /** A new device. The token is returned once and never stored. */
     add(name) {
       const token = randomBytes(32).toString('base64url');
