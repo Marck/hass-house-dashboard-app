@@ -623,7 +623,7 @@ Result
 - [x] Each finding fixed in its own pull request with a test that fails before the fix, or accepted in writing by the owner. A fix's pull request describes the change, not the weakness: no reproduction steps, payloads or affected versions. Fixes: done, #101 to #110. The remaining low and info items were accepted in writing by the owner on 2026-12-21.
 - [x] No open critical or high finding. Done 2026-12-20, on `main` and in release v0.16.0.
 - [x] The owner approves the report. Only then may 7.5 end in a production rollout. Approved 2026-12-21.
-- [ ] Optional: a short public summary in `docs/security-and-privacy.md`, only after every finding is fixed, and only if it holds nothing an attacker can use and nothing that identifies the household. Not allowed in it: open or accepted findings, how a weakness worked, payloads, internal host or service names, addresses, ports beyond the documented defaults, network layout, cluster or ingress configuration, data schemas (configuration, API or storage formats), entity or area ids, software versions tied to a finding. Allowed: that the review was done, its date, the categories checked and that no finding is open. The owner reads it before it is merged.
+- [x] A short public summary in `docs/security-and-privacy.md`: not doing (owner, 2026-12-26). This plan already records that the review was done and approved, and that no critical or high finding is open; the report itself stays outside the repository.
 
 ### 7.5 Verification and rollback
 
