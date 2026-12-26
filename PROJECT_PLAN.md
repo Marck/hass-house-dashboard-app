@@ -696,7 +696,7 @@ Result
 - [x] Desktop tested.
 - [x] Core functionality does not depend on unsupported browser APIs. `eslint-plugin-compat` against the supported browsers.
 - [x] No avoidable heavy animation or excessive resource usage. Only the energy flow, off with reduced motion.
-- [ ] Long-running WebSocket behavior stable from Phase 2 onward.
+- [x] Long-running WebSocket behavior stable from Phase 2 onward. (In production, 2026-12-25 to 26: the backend held one connection to Home Assistant for more than 27 hours, without a restart or a reconnect. Its memory rose, but stayed under half of its limit. A paired browser had the dashboard open for 26 hours without a reload and was still connected; the page's memory did not grow. The 24 hours on the tablet itself are a check of their own, `docs/device-testing.md`.)
 
 ## 9. Suggested repository structure
 
@@ -787,13 +787,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. Two acceptance items stay open: fidelity to the references (owner's judgement) and touch on a real device |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.27.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.27.1, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.27.0 (2026-12-25). Work merged after that is not in production yet.
+Production runs release v0.27.1 (2026-12-26). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1097,10 +1097,10 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
-- Merged, for the next release (2026-12-25), after a run on Safari 15's own engine (`docs/testing.md`):
+- Released v0.27.1 (2026-12-26), after a run on Safari 15's own engine (`docs/testing.md`):
   - After a touch no button wears the blue focus ring any more; a sheet's close button did. A key brings the ring back.
   - On the network map the lines between two points pass beside the names under them, and a wireless link has its own lane next to a cable.
-- Merged, for the next release (2026-12-26, owner's go), after a second security review from outside. Most of its points were already closed; what it and the check of the code against it still gave:
+- Also in v0.27.1 (2026-12-26, owner's go), after a second security review from outside. Most of its points were already closed; what it and the check of the code against it still gave:
   - Sign-in and pairing: nothing is kept on the server for a sign-in under way, and at most 100 devices pair at once, where one that is waiting keeps its place.
   - Signed out, a phone forgets its copy of the configuration; the setup does not start again for that. Safari's back button, and a tab it reopens after the session ended, go to the sign-in page; they stayed blank. Found in Safari on a simulated phone, where signing in, out, back and in again now works.
   - What Home Assistant answers is measured while it is read; a camera image leaves the memory after its few seconds; a browser that stops reading its live stream is let go.

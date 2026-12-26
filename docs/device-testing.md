@@ -67,7 +67,7 @@ The full checklist is above; this order finds the most in about 30 minutes. Note
 
 1. **Tablet, 15 minutes.** Open the dashboard, then Settings, Maintenance, Diagnostics: everything passes, and About shows the expected version. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Set a child lock PIN, lock, try a wrong PIN, unlock.
 2. **Tablet, pairing, 5 minutes.** Pair it from the phone, close Safari and restart the tablet: still paired. Set the household PIN on the phone; the Week card and the Network tab open with it and close by themselves.
-3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on.
+3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on. Sign out, then press the browser's back button: the sign-in page shows, and nothing of the house. Sign in again.
 4. **Overnight.** Leave the tablet on the wall for 24 hours: no reload by itself except for a new release, the live view still follows.
 
 Commands are on in production since 2026-12-24 (the owner's go, tested from a computer), so a tap on the tablet or the phone is a real one.
