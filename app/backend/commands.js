@@ -17,6 +17,7 @@
 //   enabled    commands.enabled from the chart: only the boolean true turns commands on
 //   only       a Set with the ids that may be switched, or null for every one (openedEntities)
 //   devices    () => the paired devices ([{ id }]); a tablet that is not paired cannot be changed
+//   devicesKnown  () => false while that list could not be read: nobody's settings are cleaned up then
 //
 // A caller is what auth.session() returns: null, { kind: 'person', sub, signedIn, key }
 // or { kind: 'device', id }. Every method that acts answers { status, body }:
@@ -173,7 +174,7 @@ const plain = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const opaqueSub = (sub) => createHash('sha256').update(String(sub)).digest('hex').slice(0, 8);
 
 export function createCommands({
-  ha = null, household = () => ({}), call = null, store = null, enabled, only = null, devices = null, watering = false,
+  ha = null, household = () => ({}), call = null, store = null, enabled, only = null, devices = null, devicesKnown = () => true, watering = false,
   settleMs = SETTLE_MS, slowMs = SLOW_MS, answerMs = ANSWER_MS, now = Date.now, log = console,
 } = {}) {
   const on = enabled === true;
@@ -275,9 +276,12 @@ export function createCommands({
   const use = (id) => {
     if (level(id) !== 'locked') windows.get(id).lastUse = now();
   };
-  /** A tablet that is no longer paired takes its settings and PIN hashes along: its id never comes back. */
+  /**
+   * A tablet that is no longer paired takes its settings and PIN hashes along: its id never comes back.
+   * Not when the list of devices could not be read: the next start may read it, and then they are needed.
+   */
   function dropUnpaired() {
-    if (!devices) return;
+    if (!devices || !devicesKnown()) return;
     const ids = new Set(devices().map((d) => d.id));
     const gone = Object.keys(data.tablets).filter((id) => !ids.has(id));
     if (!gone.length) return;

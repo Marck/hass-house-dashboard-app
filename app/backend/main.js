@@ -73,7 +73,7 @@ try {
     configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend(), isPrivate: (id) => !commands || commands.isPrivate(id) });
     // The tablets' lock and private data, and the commands (off unless the chart says exactly true).
     commands = createCommands({
-      ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', only: openedEntities(process.env.COMMANDS_ENTITIES), devices: () => devices.list(),
+      ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', only: openedEntities(process.env.COMMANDS_ENTITIES), devices: () => devices.list(), devicesKnown: () => devices.known(),
       household: () => configStore.get().config || {},
       // The only holder of call_service; with commands off it is never used.
       call: ha ? ha.serviceCaller() : null,

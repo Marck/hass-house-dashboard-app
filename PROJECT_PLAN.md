@@ -1104,7 +1104,7 @@ Append an entry whenever meaningful work is completed:
   - Sign-in and pairing: nothing is kept on the server for a sign-in under way, and at most 100 devices pair at once, where one that is waiting keeps its place.
   - Signed out, a phone forgets its copy of the configuration; the setup does not start again for that.
   - What Home Assistant answers is measured while it is read; a camera image leaves the memory after its few seconds; a browser that stops reading its live stream is let go.
-  - The names of entities hidden in Home Assistant stay in the backend, not only their states. A tablet does not learn which private entities a person put in a room. A removed tablet's settings and PIN hashes are deleted.
+  - The names of entities hidden in Home Assistant stay in the backend, not only their states. A tablet does not learn which private entities a person put in a room. A removed tablet's settings and PIN hashes are deleted, but not while the list of paired devices cannot be read: a storage hiccup at a start costs no tablet its rights.
   - The export says what is in it. The privacy check fails on a file type it cannot read. The lint tools' `minimatch` is updated. The residual image findings of 2026-12-01 are fixed in production (`docs/security-and-privacy.md`).
   - The whole history (95 branches, 40 tags, every pull request) scanned again for private data: nothing found.
 - Released v0.27.0 (2026-12-25, owner's go):
