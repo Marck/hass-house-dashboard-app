@@ -15,8 +15,10 @@ import { SignInRefused } from './signin.js';
 
 const LOGIN_TTL = 10 * 60 * 1000;
 const PAIR_TTL = 5 * 60 * 1000;
-const MAX_PENDING = 200;
-const MAX_PAIRING = 50;
+const MAX_USED = 100; // sign-ins that came back, remembered until they expire so none is used twice
+const MAX_PAIRING = 100;
+// A tablet asks every 3 seconds whether it was approved. One that did so this recently is still waiting.
+const PAIR_WAITING_MS = 15 * 1000;
 // Failed approvals per person per pairing window: with 32^8 codes this keeps a
 // guess out of reach, and a typo or two costs nothing.
 const MAX_MISSES = 5;
@@ -68,9 +70,12 @@ export function authSettings(env) {
   return { ...shared, issuer, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, accessGroup };
 }
 
-/** Seals and opens a refresh token (AES-256-GCM) with a key derived from a secret the backend already has. */
-export function tokenSeal(secret) {
-  const key = Buffer.from(hkdfSync('sha256', String(secret), 'house-dashboard', 'refresh-token-v1', 32));
+/**
+ * Seals and opens a text (AES-256-GCM) with a key derived from a secret the backend already has.
+ * Each purpose has its own key: what was sealed for one cannot be opened as another.
+ */
+export function tokenSeal(secret, purpose = 'refresh-token-v1') {
+  const key = Buffer.from(hkdfSync('sha256', String(secret), 'house-dashboard', purpose, 32));
   return {
     seal(text) {
       const iv = randomBytes(12);
@@ -78,7 +83,7 @@ export function tokenSeal(secret) {
       const body = Buffer.concat([cipher.update(String(text), 'utf8'), cipher.final()]);
       return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
     },
-    /** The token, or null when it was sealed with another key or changed. */
+    /** The text, or null when it was sealed with another key or changed. */
     open(sealed) {
       try {
         const raw = Buffer.from(String(sealed), 'base64url');
@@ -149,10 +154,11 @@ export function createAuth({
   const LOGIN = name('hhd_login');
   const PAIR = name('hhd_pair');
   const DEVICE = name('hhd_device');
-  const pending = new Map();
-  const pairing = new Map(); // hash of the tablet's pairing secret -> { code, expires, approved }
+  const used = new Map(); // the state of a sign-in that came back -> { expires }
+  const pairing = new Map(); // hash of the tablet's pairing secret -> { code, expires, approved, asked }
   const misses = new Map(); // person session hash -> { count, until }
   const sealer = tokenSeal(secret);
+  const tickets = tokenSeal(secret, 'login-v1');
   let checkTimer = null;
   let checking = false;
 
@@ -160,7 +166,7 @@ export function createAuth({
 
   function prune() {
     const t = now();
-    for (const map of [pending, pairing]) for (const [key, value] of map) if (value.expires <= t) map.delete(key);
+    for (const map of [used, pairing]) for (const [key, value] of map) if (value.expires <= t) map.delete(key);
     for (const [key, value] of misses) if (value.until <= t) misses.delete(key);
   }
 
@@ -207,19 +213,21 @@ export function createAuth({
       log.warn(`sign-in: identity provider not reachable (${error.code || error.name})`);
       return fail(res, 503);
     }
-    // An anonymous visitor can start logins; the oldest unfinished one goes first.
-    while (pending.size >= MAX_PENDING) pending.delete(pending.keys().next().value);
-    pending.set(state, { keep: started.keep, expires: now() + LOGIN_TTL });
-    send(res, 302, { Location: started.url.href, 'Set-Cookie': cookie(LOGIN, state, LOGIN_TTL / 1000) });
+    // What the way back needs travels in this browser's own cookie, sealed. Nothing is kept here, so
+    // a visitor who starts many sign-ins cannot push out another person's.
+    const ticket = tickets.seal(JSON.stringify({ state, keep: started.keep, expires: now() + LOGIN_TTL }));
+    send(res, 302, { Location: started.url.href, 'Set-Cookie': cookie(LOGIN, ticket, LOGIN_TTL / 1000) });
   }
 
   async function callback(req, res, url) {
     prune();
-    const state = parseCookies(req.headers.cookie)[LOGIN];
-    const started = state && pending.get(state);
-    // The state must be the one this browser started, and is used once.
-    if (!started || url.searchParams.get('state') !== state) return fail(res);
-    pending.delete(state);
+    const ticket = tickets.open(parseCookies(req.headers.cookie)[LOGIN]);
+    const started = ticket && JSON.parse(ticket);
+    // The state must be the one this browser started, within ten minutes, and is used once.
+    if (!started || started.expires <= now() || used.has(started.state) || url.searchParams.get('state') !== started.state) return fail(res);
+    const { state } = started;
+    while (used.size >= MAX_USED) used.delete(used.keys().next().value);
+    used.set(state, { expires: started.expires });
     try {
       const who = await provider.finish(url.searchParams, state, started.keep);
       const { id, session: s } = sessions.add(who.sub, who.name.slice(0, 80), who.refresh ? sealer.seal(who.refresh) : null);
@@ -294,16 +302,27 @@ export function createAuth({
     send(res, 204, { 'Set-Cookie': cookie(SESSION, '', 0) });
   }
 
+  /**
+   * Makes room for one more pairing. The oldest one that nobody waits for goes first; a tablet that
+   * keeps asking, or was approved, is never pushed out. False when every one is waited for.
+   */
+  function pairRoom() {
+    if (pairing.size < MAX_PAIRING) return true;
+    const open = [...pairing].filter(([, p]) => !p.approved);
+    const left = open.find(([, p]) => !p.asked) || open.find(([, p]) => now() - p.asked > PAIR_WAITING_MS);
+    return Boolean(left) && pairing.delete(left[0]);
+  }
+
   /** The tablet asks for a code. Its pairing secret goes into a cookie only it holds. */
   function pairStart(req, res) {
     if (foreign(req)) return json(res, 403, { error: 'forbidden' });
     prune();
-    while (pairing.size >= MAX_PAIRING) pairing.delete(pairing.keys().next().value);
+    if (!pairRoom()) return json(res, 429, { error: 'too many devices are pairing, try again in a few minutes' });
     let code = newCode();
     const codes = new Set([...pairing.values()].map((p) => p.code));
     while (codes.has(code)) code = newCode();
     const secret = randomBytes(32).toString('base64url');
-    pairing.set(hash(secret), { code, expires: now() + PAIR_TTL, approved: null });
+    pairing.set(hash(secret), { code, expires: now() + PAIR_TTL, approved: null, asked: 0 });
     json(res, 200, { code, expiresIn: PAIR_TTL / 1000 }, { 'Set-Cookie': cookie(PAIR, secret, PAIR_TTL / 1000) });
   }
 
@@ -314,6 +333,7 @@ export function createAuth({
     const key = secret && hash(secret);
     const entry = key && pairing.get(key);
     if (!entry) return json(res, 200, { status: 'expired' });
+    entry.asked = now();
     if (!entry.approved) return json(res, 200, { status: 'pending' });
     pairing.delete(key);
     const { token } = devices.add(entry.approved);

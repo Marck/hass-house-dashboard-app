@@ -297,7 +297,6 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
   let parts = new Map(); // what belongs to a camera, alarm panel or lock (privateParts)
   let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
-  let guest = null; // the registry without private entities, made when first asked
   let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
   const contextListeners = new Set();
   let serviceCallerTaken = false;
@@ -358,7 +357,6 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       privateIds = privateEntities(entities);
       parts = privateParts(entities);
       hiddenIds = new Set(entities.filter((e) => e.hidden_by && !String(e.entity_id).startsWith('person.')).map((e) => e.entity_id));
-      guest = null;
       commandEntities = new Map(entities.filter((e) => COMMAND_DOMAINS.includes(String(e.entity_id).split('.')[0])).map((e) => [e.entity_id, {
         hidden: Boolean(e.hidden_by), disabled: Boolean(e.disabled_by),
         category: e.entity_category === 'config' || e.entity_category === 'diagnostic' ? e.entity_category : null,
@@ -436,6 +434,13 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   }
 
   const snapshot = () => cleanAll(states, withheldNow());
+
+  /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
+  function shownRegistry() {
+    if (!registry) return null;
+    const needed = keep();
+    return withoutPrivate(registry, (id) => hiddenIds.has(id) && !needed.has(id));
+  }
 
   /** The context id of a compressed state or diff (a string, or { id }), for commands.js to match its calls. */
   function tellContext(compressed) {
@@ -604,18 +609,14 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       const counts = registry && { floors: registry.floors.length, areas: registry.areas.length, devices: registry.devices, entities: registry.entities.length };
       return { state, since, version, loadedAt, counts: counts || null, states: state === 'connected' && !fresh ? states.size : null };
     },
-    registry: () => registry,
+    registry: shownRegistry,
     /**
      * The registry for a tablet without the household window: no private entities, no people's
      * names. `exempt`: private entities a person made visible to guests (commands.js).
      */
     guestRegistry(exempt = new Set()) {
-      if (!registry) return null;
-      const key = [...exempt].sort().join(',');
-      if (!guest || guest.key !== key) {
-        guest = { key, registry: withoutPrivate(registry, (id) => !exempt.has(id) && (privateIds.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0]))) };
-      }
-      return guest.registry;
+      const shown = shownRegistry();
+      return shown && withoutPrivate(shown, (id) => !exempt.has(id) && (privateIds.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0])));
     },
     privateIds: () => privateIds,
     privateParts: () => parts,

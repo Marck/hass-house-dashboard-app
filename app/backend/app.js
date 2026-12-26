@@ -72,6 +72,8 @@ const page = (res, status, title, body) => send(res, status, TYPES['.html'], not
 const STREAM_MAX = 20;
 // Per session or tablet, so one caller cannot take every slot (tabs of one browser share a session).
 const STREAM_PER_CALLER = 5;
+// A browser that stops reading (asleep, or a dead connection) is let go once this much waits for it: it reconnects.
+export const STREAM_BEHIND_MAX = 2_000_000;
 const KEEPALIVE_MS = 25_000;
 let streams = 0;
 const perCaller = new Map(); // caller key -> open streams
@@ -106,7 +108,14 @@ function stream(req, res, ha, allowed, view = null, caller = null) {
     return false;
   };
   const out = (text) => {
-    if (stillAllowed()) res.write(text);
+    if (!stillAllowed()) return;
+    // Measured before this write: what is still unsent now is from earlier ones.
+    if (res.writableLength > STREAM_BEHIND_MAX) {
+      close();
+      res.destroy();
+      return;
+    }
+    res.write(text);
   };
   const write = (event, data) => out(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   // A tablet without its household window gets no private states (view.filter);

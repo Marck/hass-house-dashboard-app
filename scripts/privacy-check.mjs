@@ -11,7 +11,7 @@
 // ordinary words to a pattern. Those are kept out by the rule that test data is
 // synthetic (docs/security-and-privacy.md), and by review, not by this script.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,12 +75,29 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** What git has or would add. Without git (the container of verify.sh) every file outside SKIP_DIRS. */
+function files() {
+  try {
+    const list = execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    return [...new Set(list.toString().split('\0').filter(Boolean))].map((file) => join(ROOT, file)).filter((path) => existsSync(path));
+  } catch {
+    return walk(ROOT);
+  }
+}
+
+/** True for a file this check can read. An image, a font or an archive can hold a place or a name it would never see. */
+export const readable = (file) => TEXT.test(file.split('/').pop());
+
 function scanTree() {
   const problems = [];
   let scanned = 0;
-  for (const path of walk(ROOT)) {
+  for (const path of files()) {
     const file = relative(ROOT, path);
-    if (SKIP_FILES.has(file) || !TEXT.test(file.split('/').pop())) continue;
+    if (SKIP_FILES.has(file)) continue;
+    if (!readable(file)) {
+      problems.push(`${file}: a file type this check cannot read; look at it (and its metadata) by hand before allowing the type`);
+      continue;
+    }
     scanned += 1;
     problems.push(...scanText(file, readFileSync(path, 'utf8')));
   }

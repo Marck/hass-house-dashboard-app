@@ -699,7 +699,7 @@ export default {
   'settings.net.use': 'Use {name}',
   'settings.net.hidden': 'No source is switched on, so the Network screen is hidden.',
   'settings.backup': 'Backup',
-  'settings.backup.hint': 'The configuration is stored in this browser. Export it to keep a copy or to move it to another device. The file holds the names you typed, so keep it private.',
+  'settings.backup.hint': 'Export the configuration to keep a copy or to move it to another device. The file is not encrypted. It names your rooms and speakers and holds names from Home Assistant, also of calendars and of people you hid. Keep it private.',
   'settings.backup.export': 'Export',
   'settings.backup.import': 'Import',
   'settings.backup.reset': 'Reset everything',

@@ -6,8 +6,11 @@
 // location or attendees. An item whose title starts with a lock (🔒) is
 // private: the browser gets "private" and the times, never its title.
 
+import { readLimited } from './limited.js';
+
 const CAL_ID = /^calendar\.[a-z0-9_]{1,80}$/;
 export const CALENDAR_MAX = 10;
+export const CALENDAR_MAX_BYTES = 2_000_000; // one calendar's week
 // Each miss is one query to the calendar's server (iCloud): a good answer is
 // kept 4 minutes and shared by every device, which checks each minute, so a
 // change shows within 5 minutes. A failure is asked again after a minute at
@@ -86,12 +89,14 @@ export function createCalendars({ base, token, fetchImpl = globalThis.fetch, now
     try {
       const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${token()}` }, redirect: 'error', signal: ctl.signal });
       if (!res.ok) return null;
-      const body = await res.json();
+      const raw = await readLimited(res, CALENDAR_MAX_BYTES);
+      const body = raw && JSON.parse(raw.toString('utf8'));
       return Array.isArray(body) ? body.map((e) => shapeEvent(id, e)).filter(Boolean) : null;
     } catch {
       return null;
     } finally {
       clearTimeout(timer);
+      ctl.abort(); // whatever was not read
     }
   }
 

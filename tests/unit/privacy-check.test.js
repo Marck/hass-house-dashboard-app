@@ -3,7 +3,7 @@
 // file does not trip the check itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scanText } from '../../scripts/privacy-check.mjs';
+import { readable, scanText } from '../../scripts/privacy-check.mjs';
 
 const j = (sep, ...parts) => parts.join(sep);
 const found = (text, file = 'docs/x.md') => scanText(file, text).map((p) => p.split(': ').pop());
@@ -42,4 +42,9 @@ test('a report names the file, line and check, never the matched text', () => {
   const report = scanText('docs/x.md', `one\nat ${secret}`);
   assert.deepEqual(report, ['docs/x.md:2: IPv4 address']);
   assert.ok(!report.join().includes(secret));
+});
+
+test('a file it cannot read is reported instead of skipped: a photo holds a place, an archive anything', () => {
+  for (const file of ['docs/plan.png', 'docs/a.jpg', 'x.zip', 'font.woff2', 'notes', 'export.csv']) assert.ok(!readable(file), file);
+  for (const file of ['app/a.js', 'docs/a.md', '.github/workflows/ci.yml', '.gitignore', 'Containerfile', 'LICENSE', 'icon.svg']) assert.ok(readable(file), file);
 });

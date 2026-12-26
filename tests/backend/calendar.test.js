@@ -59,7 +59,7 @@ function fakeFetch(handler) {
   };
   return { calls, fetchImpl };
 }
-const ok = (body) => ({ ok: true, json: async () => body });
+const ok = (body) => Response.json(body);
 
 test('reads only known calendar ids, with a GET and the token, never following a redirect', async () => {
   const { calls, fetchImpl } = fakeFetch(() => ok(EVENTS));
@@ -86,7 +86,7 @@ test('reads only known calendar ids, with a GET and the token, never following a
 test('a calendar that fails is reported unavailable and asked again after a minute; a good answer is kept four', async () => {
   let fail = true;
   let clock = NOW.getTime();
-  const { calls, fetchImpl } = fakeFetch((url) => (url.includes('calendar.b') && fail ? { ok: false, json: async () => ({}) } : ok(EVENTS.slice(0, 1))));
+  const { calls, fetchImpl } = fakeFetch((url) => (url.includes('calendar.b') && fail ? Response.json({}, { status: 500 }) : ok(EVENTS.slice(0, 1))));
   const cals = createCalendars({ base: 'http://ha.example', token: () => TOKEN, fetchImpl, now: () => new Date(clock) });
   const known = new Set(['calendar.a', 'calendar.b']);
   const first = await cals.week(['calendar.a', 'calendar.b'], MONDAY, known);

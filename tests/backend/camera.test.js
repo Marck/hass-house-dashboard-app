@@ -15,9 +15,7 @@ import { createHandler } from '../../app/backend/app.js';
 import { createConfigStore } from '../../app/backend/config-store.js';
 import { jsonFile } from '../../app/backend/devices.js';
 
-const image = (status = 200, type = 'image/jpeg', body = [1, 2, 3]) => ({
-  ok: status === 200, status, headers: { get: (k) => (k === 'content-type' ? type : null) }, arrayBuffer: async () => Uint8Array.from(body).buffer,
-});
+const image = (status = 200, type = 'image/jpeg', body = [1, 2, 3]) => new Response(Uint8Array.from(body), { status, headers: { 'content-type': type } });
 
 test('snapshots: from Home Assistant\'s own address with the token, off is off, anything else is no image', async () => {
   const asked = [];

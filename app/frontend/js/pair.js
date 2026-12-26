@@ -43,6 +43,8 @@ export const TEXT = {
 };
 
 const PREFS_KEY = 'hhd.prefs';
+const CONFIG_KEY = 'hhd.config';
+const SYNCED_KEY = 'hhd.synced';
 const LANGS = ['en', 'nl'];
 
 /** The stored choice of the dashboard first, else the browser's language. */
@@ -56,6 +58,15 @@ export const waitingText = (lang, min) => (min === 1 ? translate(lang, 'waitingO
 
 /** "ABCDEFGH" shown as "ABCD EFGH", easier to read off a wall. */
 export const formatCode = (code) => `${code.slice(0, 4)} ${code.slice(4)}`;
+
+/**
+ * Nobody is signed in here (any more): this browser forgets its copy of the household's configuration
+ * (room names, entity ids). Only a copy: one that was made without sign-in and never reached the backend
+ * stays, because the first person to sign in brings it along. Language and theme stay too.
+ */
+export function forgetHousehold(storage) {
+  if (storage.getItem(SYNCED_KEY) === 'true') storage.removeItem(CONFIG_KEY);
+}
 
 function readPrefs() {
   try {
@@ -80,6 +91,14 @@ if (typeof document !== 'undefined') {
   const t = (key, vars) => translate(lang, key, vars);
   const $ = (id) => document.getElementById(id);
   const pairing = Boolean(document.querySelector('[data-pair]'));
+  // The welcome, pairing and signed-out pages; a page like "not found" is also shown to someone who is signed in.
+  if (pairing || document.querySelector('[data-t="choose"], [data-t="signedOutTitle"]')) {
+    try {
+      forgetHousehold(window.localStorage);
+    } catch {
+      // Storage blocked: nothing was stored either.
+    }
+  }
 
   const apply = () => {
     document.documentElement.lang = lang;

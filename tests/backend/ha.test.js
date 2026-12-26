@@ -179,7 +179,7 @@ test('/api/ha serves status and registry without the token or address', async ()
   ha.stop();
   server.close();
   assert.equal(JSON.parse(status.body).state, 'connected');
-  assert.equal(JSON.parse(registry.body).entities.length, 3);
+  assert.deepEqual(JSON.parse(registry.body).entities.map((e) => e.id), ['light.lamp_one', 'switch.setting_one'], 'the hidden one is not named');
   for (const body of [status.body, registry.body]) {
     assert.ok(!body.includes(TOKEN) && !body.includes(String(fake.port)) && !body.includes('127.0.0.1'));
   }

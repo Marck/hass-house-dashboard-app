@@ -699,7 +699,7 @@ export default {
   'settings.net.use': '{name} gebruiken',
   'settings.net.hidden': 'Er staat geen bron aan, dus het scherm Netwerk is verborgen.',
   'settings.backup': 'Back-up',
-  'settings.backup.hint': 'De configuratie staat in deze browser. Exporteer hem om een kopie te bewaren of naar een ander apparaat te verplaatsen. Het bestand bevat de namen die je hebt getypt, dus houd het privé.',
+  'settings.backup.hint': 'Exporteer de configuratie om een kopie te bewaren of naar een ander apparaat te verplaatsen. Het bestand is niet versleuteld. Het noemt je kamers en speakers en bevat namen uit Home Assistant, ook van agenda\'s en van mensen die je hebt verborgen. Houd het privé.',
   'settings.backup.export': 'Exporteren',
   'settings.backup.import': 'Importeren',
   'settings.backup.reset': 'Alles terugzetten',
