@@ -20,7 +20,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
-import { startWith } from './start.js';
+import { startWith, signInPage } from './start.js';
 import { createUpdate, unused, CHECK_MS } from './update.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
@@ -1831,8 +1831,14 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
   .then((how) => {
     if (how === 'demo') return boot();
     if (how !== 'live') {
-      if (how === 'signin') checkMe(); // to the sign-in page
-      else liveMessage('live.server');
+      if (how === 'signin') {
+        // Safari's back button and a tab it reopens show this page from its cache, also without a session.
+        return checkMe().then((me) => {
+          const to = signInPage(me);
+          return to ? window.location.replace(to) : window.setTimeout(askInfo, 3000);
+        });
+      }
+      liveMessage('live.server');
       return window.setTimeout(askInfo, 3000);
     }
     liveState.on = true;

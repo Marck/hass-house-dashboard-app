@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { startWith } from '../../app/frontend/js/start.js';
+import { signInPage, startWith } from '../../app/frontend/js/start.js';
 import { buildLive, applyStates, removeStates, CONDITIONS } from '../../app/frontend/js/live.js';
 import en from '../../app/frontend/js/i18n/en.js';
 import nl from '../../app/frontend/js/i18n/nl.js';
@@ -10,6 +10,15 @@ import { appView } from '../../app/frontend/js/views/app.js';
 import { LAYOUTS, render, setup } from './helpers.js';
 
 const main = readFileSync(new URL('../../app/frontend/js/main.js', import.meta.url), 'utf8');
+
+// Safari shows this page from its cache after "back" and when it reopens a tab, also once nobody is signed in.
+test('a page without a session goes to the sign-in page instead of waiting for one', () => {
+  assert.equal(signInPage(null), '/welcome.html');
+  assert.equal(signInPage({ signedIn: false }), '/welcome.html');
+  assert.equal(signInPage({ signedIn: true }), null, 'signed in after all: it asks again');
+  const signin = main.slice(main.indexOf("how === 'signin'"), main.indexOf("liveMessage('live.server')"));
+  assert.match(signin, /checkMe\(\)\.then\(\(me\) => \{\s*const to = signInPage\(me\);\s*return to \? window\.location\.replace\(to\)/);
+});
 
 test('only a demo server, or no server at all, gives the demo', () => {
   assert.equal(startWith(200, { mode: 'live' }), 'live');

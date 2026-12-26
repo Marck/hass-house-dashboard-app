@@ -100,7 +100,7 @@ Checked again in production on 2026-12-25, from outside and as a paired tablet: 
 |  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
 | Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Not yet verified | n/a |
 |  | A sign-in under way is kept by the browser that started it, in a sealed cookie (AES-256-GCM, ten minutes, used once), so the number of them has no limit to run into | Yes | Yes | n/a | n/a |
-|  | Signed out, a browser forgets its copy of the configuration, and the back button shows no page of before | Yes | Yes (the copy) | n/a | Not yet verified |
+|  | Signed out, a browser forgets its copy of the configuration, and the back button shows no page of before but the sign-in page (seen in Safari on a simulated phone, 2026-12-26) | Yes | Yes (the copy) | n/a | Not yet verified |
 | Pairing | Short-lived codes, a guess limit, at most 100 devices pairing at once, and one that is waiting keeps its place; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
 |  | Removing a device refuses its next request, ends its stream and stops its pictures; its lock settings, rights and PIN hashes are deleted | Yes | Yes | Not yet verified | Not yet verified |
 | Lost or stolen device | A device session ends after 3 days without use (a tablet in use renews it) | Yes | Yes | Not yet verified | Not yet verified |

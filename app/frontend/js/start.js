@@ -12,3 +12,6 @@ export function startWith(status, info, files = false) {
   if (status !== 200 || !info) return 'again';
   return ['live', 'demo'].includes(info.mode) ? info.mode : 'again';
 }
+
+/** Where a page whose session is gone goes: the sign-in page, or nowhere (null) when somebody is signed in after all. */
+export const signInPage = (me) => (me && me.signedIn ? null : '/welcome.html');
