@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANCHORS, propertyArt } from '../../app/frontend/js/art/property.js';
+import { anchors, propertyArt as art } from '../../app/frontend/js/art/property.js';
+import { defaultHouse } from '../../app/frontend/js/house.js';
 import { buildEnergy, deviceNames, energySensors, reading } from '../../app/frontend/js/energy-live.js';
 import { acPhase } from '../../app/frontend/js/model.js';
 import { climateStatus } from '../../app/frontend/js/views/room.js';
@@ -169,8 +170,9 @@ test('the biggest users go by the name of the device, not of its meter', () => {
 
 test('the drawing has only what the house has, and no line without a label', () => {
   const count = (html, re) => (html.match(re) || []).length;
+  const propertyArt = (label, shown) => art(label, defaultHouse(), shown);
   const all = propertyArt('x');
-  assert.equal(count(all, /class="art-leader"/g), Object.keys(ANCHORS).length, 'the demo has everything');
+  assert.equal(count(all, /class="art-leader"/g), Object.keys(anchors(defaultHouse())).length, 'the demo has everything');
   const some = propertyArt('x', ['house', 'solar']);
   assert.equal(count(some, /class="art-leader"/g), 2);
   assert.equal(count(some, /class="art-leader-dot"/g), 2);

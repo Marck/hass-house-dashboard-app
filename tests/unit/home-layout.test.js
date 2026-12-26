@@ -49,7 +49,7 @@ test('landscape tablet: a card moves within its own column, and the arrows end w
   assert.deepEqual(cfg.cards.home, ['irrigation', 'lights', 'week', 'music'], 'past the lights card, which is in the other column');
   assert.ok(!edit.moveCard(cfg, 'home', 'lights', 'up', true));
   cfg.cards.home = ['week', 'tonight'];
-  assert.ok(edit.moveCard(cfg, 'home', 'tonight', 'up', true), 'without cards beside the plan there is one column again');
+  assert.ok(!edit.moveCard(cfg, 'home', 'tonight', 'up', true), 'another place is a choice of its own, not a step up');
 });
 
 test('phone: the title is in the top bar on every screen, once, and language and theme are in the settings', () => {

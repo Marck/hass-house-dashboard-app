@@ -148,7 +148,7 @@ test('hostile names from Home Assistant, devices and people are escaped in every
   const evil = '<img src=x onerror=1>"\'';
   const views = [
     // (The availability tab is demo text only: no names to show.)
-    {}, { edit: true, planEdit: true }, { view: 'energy' }, { view: 'energy', edit: true }, { view: 'network' },
+    {}, { edit: true, planEdit: true }, { planEdit: true, planItem: 'room_01' }, { view: 'energy', houseEdit: true }, { view: 'energy', edit: true }, { view: 'network' },
     { room: 'room_01' }, { room: 'room_02' }, { room: 'room_01', roomCfg: true }, { settings: true }, { layout: 'phone' }, { view: 'network', layout: 'phone' },
   ];
   for (const state of views) {

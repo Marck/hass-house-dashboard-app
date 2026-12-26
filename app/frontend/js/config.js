@@ -6,6 +6,10 @@
 // Phase 1 keeps it in this browser. Phase 2 moves it to the dashboard backend.
 // Everything here is pure, so it runs in tests without a browser.
 
+import { layoutFloor } from './art/planlayout.js';
+import * as plot from './house.js';
+import { PART_SIZES, PLAN_PARTS, PARTS_MAX, freeSpot, gridPos, isFree, nudged, onGrid, resized, settle } from './plan.js';
+
 export const CONFIG_VERSION = 1;
 export const LABEL_MAX = 40;
 export const CARDS = {
@@ -63,6 +67,8 @@ export function defaultConfig(d) {
     floors: Object.keys(d.floorDefs).map((id) => ({ id, label: '', rooms: [...d.floorDefs[id].rooms] })),
     rooms,
     cards,
+    places: {},
+    house: plot.defaultHouse(),
     ev: { map: Object.fromEntries(EV_SLOTS.map((slot) => [slot, null])), hide: [] },
     energy: { map: Object.fromEntries(ENERGY_SLOTS.map((slot) => [slot, 'auto'])) },
     net: { unifi: true, zigbee: true },
@@ -136,6 +142,17 @@ function defaultMusic(d) {
   return { multi: true, overview: false, players: all, names: {}, preferred: null, show: [...MUSIC_SHOW], members };
 }
 
+/** The parts of a floor that are no room; floors: those before it, an id is used once. */
+function normalizeParts(raw, floors) {
+  const seen = new Set(floors.flatMap((fl) => (fl.parts || []).map((part) => part.id)));
+  return (Array.isArray(raw) ? raw : []).slice(0, PARTS_MAX).flatMap((part) => {
+    const pos = part && gridPos(part.pos);
+    if (!pos || !isId(part.id) || seen.has(part.id) || !PLAN_PARTS.includes(part.kind)) return [];
+    seen.add(part.id);
+    return [{ id: part.id, kind: part.kind, label: cleanLabel(part.label), pos }];
+  });
+}
+
 /**
  * Turn anything (stored text, an imported file) into a valid configuration.
  * Unknown or malformed parts fall back to the defaults instead of throwing,
@@ -155,7 +172,8 @@ export function normalizeConfig(raw, d) {
     if (!label && !d.floorDefs[fl.id]) return; // a custom floor needs a name
     const own = ids(fl.rooms).filter((id) => !placed.has(id) && rawRooms[id] && typeof rawRooms[id] === 'object');
     own.forEach((id) => placed.add(id));
-    floors.push({ id: fl.id, label, rooms: own });
+    const parts = normalizeParts(fl.parts, floors);
+    floors.push({ id: fl.id, label, rooms: own, ...(parts.length ? { parts } : {}) });
   });
   if (!floors.length) return base;
 
@@ -164,7 +182,8 @@ export function normalizeConfig(raw, d) {
       const r = rawRooms[id];
       const label = cleanLabel(r.label);
       if (!label && !d.roomDefs[id]) return false; // a custom room needs a name
-      rooms[id] = { label, areas: ids(r.areas), include: ids(r.include), exclude: ids(r.exclude) };
+      const pos = gridPos(r.pos);
+      rooms[id] = { label, areas: ids(r.areas), include: ids(r.include), exclude: ids(r.exclude), ...(pos ? { pos } : {}) };
       return true;
     });
   });
@@ -174,6 +193,9 @@ export function normalizeConfig(raw, d) {
     const list = raw.cards && Array.isArray(raw.cards[view]) ? raw.cards[view] : base.cards[view];
     cards[view] = [...new Set(list.filter((id) => CARDS[view].includes(id)))];
   });
+
+  const rawPlaces = raw.places && typeof raw.places === 'object' ? raw.places : {};
+  const places = Object.fromEntries(CARDS.home.filter((id) => HOME_PLACES.includes(rawPlaces[id]) && rawPlaces[id] !== defaultPlace(id)).map((id) => [id, rawPlaces[id]]));
 
   const rawEv = raw.ev && typeof raw.ev === 'object' ? raw.ev : {};
   const rawMap = rawEv.map && typeof rawEv.map === 'object' ? rawEv.map : {};
@@ -216,7 +238,7 @@ export function normalizeConfig(raw, d) {
   // A configuration saved before calendars existed gets the Week card once; live, until a calendar is chosen it asks for one (hidden while Home Assistant has none).
   if (!raw.calendar && !cards.home.includes('week')) cards.home.unshift('week');
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
-  return { version: CONFIG_VERSION, floors, rooms, cards, ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
+  return { version: CONFIG_VERSION, floors, rooms, cards, places, house: plot.normalizeHouse(raw.house, cleanLabel), ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -255,22 +277,52 @@ function shift(list, item, dir) {
   return true;
 }
 
-/** Home cards that sit beside the floor plan on a wide screen, and those under it in the same column; the others need the width. */
+/** Home cards that start beside the floor plan on a wide screen, and those that start under it in the same column; the others start with the full width. */
 export const HOME_SIDE = ['lights', 'music'];
 export const HOME_UNDER = ['tonight'];
-/** Where a home card is on a wide screen: beside the plan, under it, or below both. */
-export const homePlace = (id) => (HOME_SIDE.includes(id) ? 'side' : HOME_UNDER.includes(id) ? 'under' : 'below');
+/** Where a home card is on a wide screen: beside the plan, above or under it, or below everything. The household chooses. */
+export const HOME_PLACES = ['left', 'right', 'top', 'under', 'below'];
+const defaultPlace = (id) => (HOME_SIDE.includes(id) ? 'right' : HOME_UNDER.includes(id) ? 'under' : 'below');
+export const homePlace = (cfg, id) => (cfg.places && cfg.places[id]) || defaultPlace(id);
 /** Whether the screen is wide enough for them there: a landscape tablet or a computer. */
 export const planBeside = (layout) => layout === 'landscape' || layout === 'desktop';
 
 /** Swap a card with its neighbour in the same column, so every move is one you see. */
-function shiftBeside(list, item, dir) {
-  const peers = list.filter((id) => homePlace(id) === homePlace(item));
+function shiftBeside(cfg, list, item, dir) {
+  const peers = list.filter((id) => homePlace(cfg, id) === homePlace(cfg, item));
   const other = peers[peers.indexOf(item) + (dir === 'up' ? -1 : 1)];
   if (!list.includes(item) || !other) return false;
   const from = list.indexOf(item);
   list[list.indexOf(other)] = item;
   list[from] = other;
+  return true;
+}
+
+/** Every room and part of a floor with its place: the household's own, or the generated one on the grid. */
+export const planItems = (cfg, d, fl) => fl.rooms.map((id) => ({ id, kind: 'room', pos: cfg.rooms[id].pos ? [...cfg.rooms[id].pos] : onGrid(d.rooms[id].geom) }))
+  .concat((fl.parts || []).map(({ id, kind, pos }) => ({ id, kind, pos: [...pos] })));
+/** Whether the household arranged this floor itself. */
+export const ownPlan = (cfg, fl) => Boolean(fl.parts) || fl.rooms.some((id) => cfg.rooms[id].pos);
+
+function keepPlaces(cfg, fl, items) {
+  items.forEach(({ id, pos }) => {
+    const part = (fl.parts || []).find((p) => p.id === id);
+    if (part) part.pos = pos;
+    else if (fl.rooms.includes(id)) cfg.rooms[id].pos = pos;
+  });
+}
+
+/** Give one item of a floor the place that find() returns, when it is free. The whole floor is then arranged by hand. */
+function arrange(cfg, d, id, find) {
+  const fl = cfg.floors.find((x) => x.rooms.includes(id) || (x.parts || []).some((p) => p.id === id));
+  if (!fl) return false;
+  const items = planItems(cfg, d, fl);
+  const item = items.find((i) => i.id === id);
+  const pos = find(items, item);
+  if (!pos || pos.join() === item.pos.join() || !isFree(items, item, pos)) return false;
+  item.pos = pos;
+  if (!settle(items)) return false;
+  keepPlaces(cfg, fl, items);
   return true;
 }
 
@@ -331,6 +383,7 @@ export const edit = {
     if (!from || !to || from === to) return false;
     from.rooms.splice(from.rooms.indexOf(id), 1);
     to.rooms.push(id);
+    delete cfg.rooms[id].pos; // its place was on the other floor
     return true;
   },
   removeRoom(cfg, id) {
@@ -406,8 +459,86 @@ export const edit = {
     toggleIn(cfg.rooms[roomId].exclude, entityId);
     return true;
   },
+  /** Put a room or a part somewhere else, or give it another size. False when something is in the way. */
+  placeItem(cfg, d, id, pos) {
+    return arrange(cfg, d, id, () => gridPos(pos));
+  },
+  /** One step left, right, up or down (past what is in the way), or wider, narrower, deeper, shallower. */
+  stepItem(cfg, d, id, step) {
+    return arrange(cfg, d, id, (items, item) => nudged(items, item, step) || resized(items, item, step));
+  },
+  addPart(cfg, d, floorId, kind) {
+    const fl = cfg.floors.find((x) => x.id === floorId);
+    if (!fl || !PLAN_PARTS.includes(kind) || (fl.parts || []).length >= PARTS_MAX) return null;
+    const items = planItems(cfg, d, fl);
+    const part = { id: nextId('part', cfg.floors.flatMap((x) => (x.parts || []).map((p) => p.id))), kind, label: '' };
+    part.pos = freeSpot(items, part, PART_SIZES[kind]);
+    if (!settle([...items, part])) return null;
+    keepPlaces(cfg, fl, items);
+    fl.parts = [...(fl.parts || []), part];
+    return part.id;
+  },
+  /** A part without a name of its own shows none: a terrace looks like one. */
+  renamePart(cfg, id, label) {
+    const part = cfg.floors.flatMap((fl) => fl.parts || []).find((p) => p.id === id);
+    if (!part) return false;
+    part.label = cleanLabel(label);
+    return true;
+  },
+  removePart(cfg, id) {
+    const fl = cfg.floors.find((x) => (x.parts || []).some((p) => p.id === id));
+    if (!fl) return false;
+    fl.parts = fl.parts.filter((p) => p.id !== id);
+    if (!fl.parts.length) delete fl.parts;
+    return true;
+  },
+  /** Back to the generated layout. The parts stay, moved only where a room now is. */
+  autoPlan(cfg, d, floorId) {
+    const fl = cfg.floors.find((x) => x.id === floorId);
+    if (!fl) return false;
+    const rooms = fl.rooms.map((id) => ({ id, kind: 'room', size: (d.rooms[id] && d.rooms[id].size) || [3, 3] }));
+    layoutFloor(rooms);
+    fl.rooms.forEach((id) => { delete cfg.rooms[id].pos; });
+    if (!fl.parts) return true;
+    const items = rooms.map(({ id, kind, geom }) => ({ id, kind, pos: onGrid(geom) }));
+    fl.parts.forEach((part) => {
+      if (!isFree(items, part, part.pos)) part.pos = freeSpot(items, part, [part.pos[2], part.pos[3]]);
+      items.push(part);
+    });
+    settle(items);
+    keepPlaces(cfg, fl, items);
+    return true;
+  },
   /** beside: the home cards are in groups (homePlace), a card moves within its own. */
-  moveCard: (cfg, view, id, dir, beside = false) => Boolean(cfg.cards[view]) && (beside && cfg.cards[view].some((card) => HOME_SIDE.includes(card)) ? shiftBeside : shift)(cfg.cards[view], id, dir),
+  moveCard: (cfg, view, id, dir, beside = false) => Boolean(cfg.cards[view]) && (beside ? shiftBeside(cfg, cfg.cards[view], id, dir) : shift(cfg.cards[view], id, dir)),
+  /** Drop a card before another one (or last), on the home screen also in another place. */
+  placeCard(cfg, view, id, place, before = null) {
+    const list = cfg.cards[view];
+    if (!list || !list.includes(id) || before === id || (view === 'home' ? !HOME_PLACES.includes(place) : Boolean(place))) return false;
+    const was = JSON.stringify([list, cfg.places]);
+    list.splice(list.indexOf(id), 1);
+    list.splice(list.includes(before) ? list.indexOf(before) : list.length, 0, id);
+    if (view === 'home') {
+      cfg.places = { ...cfg.places, [id]: place };
+      if (place === defaultPlace(id)) delete cfg.places[id];
+    }
+    return JSON.stringify([list, cfg.places]) !== was;
+  },
+  /** One choice about the house on the Energy screen. */
+  setHouse: (cfg, key, value) => plot.setHouse(cfg.house, key, value),
+  addHouseItem: (cfg, kind) => (plot.PLOT_KINDS.includes(kind) && cfg.house.items.length < plot.PLOT_MAX ? plot.addItem(cfg.house, kind) : null),
+  placeHouseItem: (cfg, id, pos) => plot.placeItem(cfg.house, id, pos),
+  stepHouseItem: (cfg, id, step) => plot.stepItem(cfg.house, id, step),
+  removeHouseItem: (cfg, id) => plot.removeItem(cfg.house, id),
+  renameHouseItem(cfg, id, label) {
+    const item = cfg.house.items.find((i) => i.id === id);
+    if (item) item.label = cleanLabel(label);
+    return Boolean(item);
+  },
+  autoHouse(cfg) {
+    cfg.house = plot.autoHouse(cfg.house);
+    return true;
+  },
   hideCard(cfg, view, id) {
     const list = cfg.cards[view];
     if (!list || !list.includes(id)) return false;
@@ -421,6 +552,7 @@ export const edit = {
   },
   resetCards(cfg, d) {
     cfg.cards = defaultConfig(d).cards;
+    cfg.places = {};
     return true;
   },
   /** 'auto', '' (nothing) or an entity id. */

@@ -12,7 +12,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
 - **Energy:** property overview, battery, daily balance, consumption, and an optional EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
-- **Yours to arrange:** floors, rooms, the areas and entities behind each room, and the cards on every screen, all from the UI.
+- **Yours to arrange:** floors, rooms, the areas and entities behind each room, the shape of each floor with its terrace, stairs, garden and more, the place of every card, and the house on the energy screen, all from the UI.
 - **Built for a wall tablet:** works on a tablet on Safari 15, a phone layout without the large artwork, and a desktop layout.
 
 ## Roadmap
@@ -65,8 +65,9 @@ The `uv` script also prints an address for a tablet or phone on the same network
 |---|---|
 | Language button, top right | Switches between EN and NL at once |
 | Theme button | Light, Dark or Automatic (dark while the sun is down). On a phone, language and theme are in the settings |
-| Edit layout, left of the language button | Move, hide and restore cards; reset the layout (a second tap confirms); open the data sources |
-| Edit, in the floor plan card | Add, rename, reorder and remove floors and rooms; move rooms between floors |
+| Edit layout, left of the language button | Move cards by dragging or with buttons, also to another column or row; hide and restore cards; reset the layout (a second tap confirms); open the data sources |
+| Edit, in the floor plan card | Add, rename, reorder and remove floors and rooms; move rooms between floors; arrange a floor seen from above: drag and resize rooms, and add a terrace, balcony, garden, pool, stairs, hallway, carport or shed |
+| Edit house, on the energy screen | Arrange the plot seen from above: drag the house and everything around it to its place and resize it; add gardens (front, back or both), terraces, paths, a pool, trees, hedges, an extension, sheds, a carport and solar panels on the ground; name them; choose which roofs have solar panels and which gardens have watering; choose floors and roof, and turn the drawing |
 | Room settings, in a room | Name, floor, linked Home Assistant areas, and which entities the room shows |
 | Settings, the gear at the top right | Three tabs. This device: language, theme and child lock. Household and Maintenance: which calendars the Week card shows and their colours, the optional EV charging card with an entity per statistic, the UniFi and Zigbee network sources, which speakers and speaker groups the music card manages, export and import, diagnostics, and the version and commit that is running |
 | First start on a clean device | A short setup: language, theme, rooms, optional features and child lock. Connection and sign-in are shown as designs. It runs once; everything in it is also in the settings |

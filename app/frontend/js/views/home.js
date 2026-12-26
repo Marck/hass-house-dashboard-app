@@ -1,11 +1,11 @@
 // Screen D: whole-home overview.
 import { weekCard } from './calendar.js';
-import { personHidden, homePlace, planBeside } from '../config.js';
+import { HOME_PLACES, personHidden, homePlace, planBeside } from '../config.js';
 import { icon } from '../icons.js';
 import { homeSummary, roomSummary, outsideLights } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText } from './parts.js';
+import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { homeScenes } from './scenes.js';
@@ -151,20 +151,35 @@ export function homeView(c) {
     facts = known ? `<p class="home-facts">${known}</p>` : '';
   }
 
-  const main = `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
+  const head = `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
     ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
-    ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}
-    <section class="card plan" aria-label="${t('plan.title')}">
+    ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}`;
+  const plan = `<section class="card plan" aria-label="${t('plan.title')}">
       <div class="plan-head">${floorTabs}${editBtn}</div>
       ${phone ? roomList(c, floor) : floorplan(c, floor) + legend(c, hasDoors)}
       ${s.planEdit && !s.locked ? planEditor(c) : ''}
     </section>`;
+  // Where a card goes on a wide screen; on a phone this chooses it for the tablet on the wall.
+  const tools = (id, name) => select({
+    label: t('layout.place', { name }), input: 'card-place', arg: id,
+    options: HOME_PLACES.map((place) => ({ value: place, label: t(`layout.place.${place}`), selected: homePlace(c.cfg, id) === place })),
+  });
+  // A phone and an upright tablet have one column: every card, in the household's order.
+  if (!planBeside(s.layout)) return `${head}${plan}${cardGrid(c, 'home', HOME_CARDS, 'grid-home', () => true, { tools })}`;
 
-  // Landscape tablet and computer: the cards for daily use sit beside the floor plan, on the first screen.
-  const at = (place) => (id) => homePlace(id) === place;
-  const side = planBeside(s.layout) ? cardGrid(c, 'home', HOME_CARDS, 'home-side', at('side')) : '';
-  if (!side.includes('card-slot')) return `${main}${cardGrid(c, 'home', HOME_CARDS, 'grid-home')}`;
-  const under = cardGrid(c, 'home', HOME_CARDS, 'home-under', at('under'));
-  return `<div class="home-split"><div class="home-main">${main}${under.includes('card-slot') ? under : ''}</div>${side}</div>
-    ${cardGrid(c, 'home', HOME_CARDS, 'grid-home', at('below'))}`;
+  // Wide: each card is where the household put it. While editing every place shows, also an empty one.
+  const group = (places, cls) => {
+    const grid = cardGrid(c, 'home', HOME_CARDS, cls, (id) => places.includes(homePlace(c.cfg, id)), { place: places[0], tools });
+    if (grid.includes('card-slot')) return grid;
+    return s.edit ? `<div class="grid ${cls} drop-zone" data-place="${places[0]}"><p>${t('layout.dropHere', { place: t(`layout.place.${places[0]}`) })}</p></div>` : '';
+  };
+  // On a smaller screen there is one column beside the plan. It is on the left when its cards were put there.
+  const beside = c.cfg.cards.home.map((id) => homePlace(c.cfg, id)).filter((place) => place === 'left' || place === 'right');
+  const flipped = beside.length > 0 && beside.every((place) => place === 'left');
+  const left = s.roomy || flipped ? group(['left'], 'home-side is-left') : '';
+  const right = s.roomy ? group(['right'], 'home-side') : flipped ? '' : group(['right', 'left'], 'home-side');
+  const above = group(['top'], 'home-top');
+  if (!left && !right) return `${head}${above}${plan}${group(['under', 'below'], 'grid-home')}`;
+  return `<div class="home-split${left ? ' has-left' : ''}${right ? ' has-right' : ''}${!s.roomy || (left && right) ? ' is-snug' : ''}">${left}<div class="home-main">${head}${above}${plan}${group(['under'], 'home-under')}</div>${right}</div>
+    ${group(['below'], 'grid-home')}`;
 }

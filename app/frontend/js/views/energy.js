@@ -1,10 +1,11 @@
 // Screen C: energy and property overview.
 import { icon } from '../icons.js';
-import { propertyArt, chipStyle } from '../art/property.js';
+import { anchors, chipStyle, propertyArt } from '../art/property.js';
 import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
 import { esc } from '../util.js';
 import { act, cardGrid, pageTitle, weatherText } from './parts.js';
 import { evCard } from './ev.js';
+import { houseButton, houseEditor } from './house.js';
 
 /**
  * Live: only what Home Assistant provides; irrigation and the generator are not live, so they are left out.
@@ -60,14 +61,15 @@ function callout(c, item, style) {
 function hero(c) {
   const { s, d, t, f } = c;
   const e = d.energy;
-  const items = flowItems(c);
+  const items = flowItems(c).filter((item) => !item.key.startsWith('zone_') || anchors(c.cfg.house)[item.key]);
   const art = s.layout === 'phone'
     ? `<div class="flow-grid">${items.map((item) => callout(c, item, '')).join('')}</div>`
-    : `<div class="property-art">${propertyArt(t('energy.artLabel'), items.map((item) => item.key))}${items.map((item) => callout(c, item, chipStyle(item.key))).join('')}</div>`;
+    : `<div class="property-art">${propertyArt(t('energy.artLabel'), c.cfg.house, items.map((item) => item.key))}${items.map((item) => callout(c, item, chipStyle(c.cfg.house, item.key))).join('')}</div>`;
   if (e.live) {
     return `<section class="card hero">
     ${liveStatus(c)}
-    <div class="hero-art">${d.weather ? `<div class="chips"><span class="chip">${weatherText(c)}</span></div>` : ''}${art}</div>
+    <div class="hero-art"><div class="chips">${d.weather ? `<span class="chip">${weatherText(c)}</span>` : ''}${houseButton(c)}</div>${art}</div>
+    ${houseEditor(c, items.map((item) => item.key))}
   </section>`;
   }
   return `<section class="card hero">
@@ -86,9 +88,10 @@ function hero(c) {
       </div>
     </aside>
     <div class="hero-art">
-      <div class="chips"><span class="chip">${icon('sun')}${weatherText(c)}</span></div>
+      <div class="chips"><span class="chip">${icon('sun')}${weatherText(c)}</span>${houseButton(c)}</div>
       ${art}
     </div>
+    ${houseEditor(c, items.map((item) => item.key))}
   </section>`;
 }
 

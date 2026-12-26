@@ -18,7 +18,7 @@ test('energy: the status comes before the artwork and the tiles, demo and live',
     assert.ok(html.indexOf('class="tile status"') > 0 && html.indexOf('class="tile status"') < html.indexOf('class="hero-art"'), layout);
   });
   const source = readFileSync(new URL('../../app/frontend/js/views/energy.js', import.meta.url), 'utf8');
-  assert.ok(source.indexOf('${liveStatus(c)}') < source.indexOf('<div class="hero-art">${d.weather'), 'live');
+  assert.ok(source.indexOf('${liveStatus(c)}') < source.indexOf('<div class="hero-art"><div class="chips">${d.weather'), 'live');
 });
 
 test('no button carries a state word: its text says what a tap does', () => {

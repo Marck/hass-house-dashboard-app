@@ -76,7 +76,8 @@ test('the 6-digit pad shows six dots and no digits typed', () => {
   const html = viewAll(c);
   assert.equal((html.match(/<i class="is-on"><\/i>/g) || []).length, 3);
   assert.equal((html.match(/<p class="pin-dots"[^>]*>(<i[^>]*><\/i>){6}<\/p>/g) || []).length, 1, 'six dots');
-  assert.ok(!html.includes('123'), 'what was typed never shows');
+  const words = html.replace(/<svg[^]*?<\/svg>| data-style="[^"]*"/g, ''); // a drawing is full of numbers
+  assert.ok(!words.includes('123'), 'what was typed never shows');
 });
 
 /** A person in the settings with one paired tablet, its panel open. */

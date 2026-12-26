@@ -9,6 +9,7 @@ import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../loc
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
 import { musicSettings } from './music.js';
+import { planGrid } from './plangrid.js';
 import { kindName, sceneSettings } from './scenes.js';
 import { deviceChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
@@ -56,6 +57,7 @@ export function planEditor(c) {
   }).join('');
   return `<div class="editor" role="group" aria-label="${t('edit.title')}">
     <div class="editor-head"><h2>${t('edit.title')}</h2><button type="button" class="btn btn-solid" ${act('plan-edit', 'done')}><span>${t('common.done')}</span></button></div>
+    ${planGrid(c, d.floors.find((fl) => fl.id === c.s.floor) || d.floors[0])}
     <p class="muted">${t('edit.hint')}</p>${floors}
     <button type="button" class="btn btn-dashed" ${act('floor-add')}>${icon('plus')}<span>${t('edit.addFloor')}</span></button></div>`;
 }

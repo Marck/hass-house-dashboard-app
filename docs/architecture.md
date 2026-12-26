@@ -41,16 +41,19 @@ Data flows one way: fixture and configuration go through `applyConfig()`, the vi
 | Plain ES modules, no framework, no build | The oldest target is Safari 15 on the wall tablet; nothing to transpile, nothing to load |
 | Views return strings | The whole UI renders in Node, so every screen is covered by unit tests without a browser |
 | Strict Content-Security-Policy, no inline styles | The page may only connect to its own backend (`connect-src 'self'`; Phase 1 had `'none'`); positions go through the CSSOM |
-| Generated floor plan | It stays correct when rooms are added or moved, and no real floor plan is ever published |
+| Generated floor plan | It stays correct when rooms are added or moved, and no real floor plan is ever published. A floor the household arranged itself keeps its places; `plan.js` holds the rules (a half-unit grid, nothing overlaps) |
 | Configuration is data, edited in the UI | No file editing; the same document moves to the backend in Phase 2 |
 | Fixtures live under `app/frontend/js/fixtures` | The browser loads them without a build step (the plan suggested a top-level folder) |
 
 ### Configuration model
 
 ```text
-floors[]            id, label, ordered room ids
-rooms{}             label, linked area ids, entities added by hand, entities switched off
+floors[]            id, label, ordered room ids, parts that are no room (id, kind, label, place)
+rooms{}             label, linked area ids, entities added by hand, entities switched off, place on the floor
 cards{}             visible cards per screen, in order
+places{}            home cards that are not in their default place (left, right, top, under, below)
+house               the drawing on Energy: floors, roof, side it is seen from, and what is on the plot
+                    (items: id, kind, label, place, solar panels, watering)
 ev                  entity per statistic, statistics the user hid
 net                 which network sources are used
 ```
