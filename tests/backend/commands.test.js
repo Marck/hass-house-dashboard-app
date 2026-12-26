@@ -486,6 +486,25 @@ test('only a paired tablet can be changed; rights are known categories with true
   } finally { w.done(); }
 });
 
+test('a tablet that is removed takes its settings and PIN hashes along; the others keep theirs', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const dir = mkdtempSync(join(tmpdir(), 'commands-'));
+  const file = join(dir, 'c.json');
+  let paired = [{ id: 'd1' }, { id: 'd2' }];
+  const cmd = createCommands({ store: jsonFile(file), enabled: true, devices: () => paired, now: () => T0, log: { info() {}, warn() {} } });
+  const saved = () => Object.keys(JSON.parse(readFileSync(file, 'utf8')).tablets);
+  try {
+    const p = { kind: 'person', sub: 'p', signedIn: T0, key: 'k' };
+    for (const id of ['d1', 'd2']) assert.equal((await cmd.pin(p, id, 'household', '246802')).status, 200);
+    cmd.start();
+    t.mock.timers.tick(5000);
+    assert.deepEqual(saved(), ['d1', 'd2'], 'paired: kept');
+    paired = [{ id: 'd2' }];
+    t.mock.timers.tick(5000);
+    assert.deepEqual(saved(), ['d2']);
+  } finally { cmd.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('window changes are told to listeners: open, fall back, close', async () => {
   const w = world();
   try {

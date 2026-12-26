@@ -212,6 +212,16 @@ test('a made-up code, another sign-in\'s code or none at all is refused', async 
   }
 });
 
+test('a good code comes in only with the state this browser was given', async () => {
+  const mine = await begin();
+  const other = await begin();
+  for (const state of [`&state=${other.query.get('state')}`, '&state=', '']) {
+    const res = await call(`/auth/callback?code=${pageGivesCode(mine.query, 'anna')}${state}`, { cookie: mine.cookie });
+    assert.equal(res.status, 400, state || 'none');
+  }
+  assert.equal((await call(`/auth/callback?code=${pageGivesCode(mine.query, 'anna')}&state=${mine.query.get('state')}`, { cookie: mine.cookie })).status, 303);
+});
+
 test('any number of wrong codes, also at once, does not get the dashboard banned at Home Assistant', async () => {
   const tries = await Promise.all(Array.from({ length: BAN_AFTER * 3 }, async () => {
     const { query, cookie } = await begin();

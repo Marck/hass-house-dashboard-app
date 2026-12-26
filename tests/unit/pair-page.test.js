@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXT, pickLang, waitingText, formatCode } from '../../app/frontend/js/pair.js';
+import { TEXT, pickLang, waitingText, formatCode, forgetHousehold } from '../../app/frontend/js/pair.js';
 
 test('the sign-in pages use the language stored by the dashboard, else the browser', () => {
   assert.equal(pickLang({ lang: 'en' }, 'nl-NL'), 'en');
@@ -23,4 +23,17 @@ test('both languages have the same texts', () => {
 
 test('the code is split in two halves', () => {
   assert.equal(formatCode('ABCDEFGH'), 'ABCD EFGH');
+});
+
+test('signed out, a browser forgets its copy of the household, not a configuration that only lives there', () => {
+  const store = (entries) => {
+    const map = new Map(Object.entries(entries));
+    return { getItem: (k) => map.get(k) ?? null, removeItem: (k) => map.delete(k), left: () => [...map.keys()] };
+  };
+  const copy = store({ 'hhd.config': '{"rooms":{}}', 'hhd.synced': 'true', 'hhd.prefs': '{"lang":"nl"}', 'hhd.setup': '{"done":true}' });
+  forgetHousehold(copy);
+  assert.deepEqual(copy.left(), ['hhd.synced', 'hhd.prefs', 'hhd.setup'], 'language, theme and the finished setup stay');
+  const own = store({ 'hhd.config': '{"rooms":{}}', 'hhd.prefs': '{}' });
+  forgetHousehold(own);
+  assert.deepEqual(own.left(), ['hhd.config', 'hhd.prefs'], 'made without sign-in: the first person to sign in brings it along');
 });

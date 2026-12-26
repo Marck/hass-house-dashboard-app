@@ -9,13 +9,32 @@ export const CONFIG_MAX_BYTES = 200_000;
 // Private parts (people and calendars name people): a tablet gets them only with its household window open.
 const PRIVATE_PARTS = ['people', 'calendar'];
 
+/** The rooms without the private entities a person added to one or left out of it by hand; the same object when there are none. */
+function guestRooms(rooms, isPrivate) {
+  if (!rooms || typeof rooms !== 'object') return rooms;
+  let changed = false;
+  const out = Object.fromEntries(Object.entries(rooms).map(([id, room]) => {
+    if (!room || typeof room !== 'object') return [id, room];
+    const kept = { ...room };
+    for (const key of ['include', 'exclude']) {
+      if (!Array.isArray(room[key]) || !room[key].some((e) => isPrivate(e))) continue;
+      kept[key] = room[key].filter((e) => !isPrivate(e));
+      changed = true;
+    }
+    return [id, kept];
+  }));
+  return changed ? out : rooms;
+}
+
 /** The state as a caller may see it: in full, or without the private parts and entities (marked as the guest view). */
 function viewOf(state, full, isPrivate) {
   if (full || !state.config) return state;
+  const rooms = guestRooms(state.config.rooms, isPrivate);
   const options = state.config.entities && typeof state.config.entities === 'object' ? state.config.entities : {};
   const named = Object.keys(options).filter((id) => isPrivate(id));
-  if (!named.length && !PRIVATE_PARTS.some((k) => Object.hasOwn(state.config, k))) return state;
+  if (!named.length && rooms === state.config.rooms && !PRIVATE_PARTS.some((k) => Object.hasOwn(state.config, k))) return state;
   const config = Object.fromEntries(Object.entries(state.config).filter(([k]) => !PRIVATE_PARTS.includes(k)));
+  if (rooms !== undefined) config.rooms = rooms;
   if (named.length) config.entities = Object.fromEntries(Object.entries(options).filter(([id]) => !named.includes(id)));
   return { revision: state.revision, config, view: 'guest' };
 }

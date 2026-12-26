@@ -16,17 +16,17 @@ Use synthetic labels and generated ids such as `room_01`, `area_01` and `dev_01`
 
 - It makes no requests to anything but its own backend. The page's Content-Security-Policy sets `connect-src 'self'` (`'none'` until Phase 2), allows scripts and styles from the same origin only, and forbids inline styles and scripts.
 - All data is synthetic and lives in `app/frontend/js/fixtures/synthetic.js`.
-- It stores two things in the browser's `localStorage`: the language and theme preference, and the dashboard configuration. The configuration holds the names you typed and the ids you linked. Without sign-in it stays in that browser and is sent nowhere. With sign-in (OIDC) the backend keeps the household's copy in `DATA_DIR/config.json` (mode 600) and the browser a cache; only a signed-in person may change it, a paired device reads it, and a save based on an older version is refused.
+- It stores two things in the browser's `localStorage`: the language and theme preference, and the dashboard configuration. The configuration holds the names you typed and the ids you linked. Without sign-in it stays in that browser and is sent nowhere. With sign-in (OIDC) the backend keeps the household's copy in `DATA_DIR/config.json` (mode 600) and the browser a cache, which it forgets on the first page it shows without a session (signed out, or the session ended); only a signed-in person may change it, a paired device reads it, and a save based on an older version is refused.
 - It also stores the child lock settings of that device, separately. They are never part of an export. The PIN is kept as a short fingerprint, not as digits.
 - `sessionStorage` holds one note: the build a tab last reloaded for, and how often.
 - The child lock is an accident guard for a wall tablet, not a security control: it runs in the browser and anyone who can open the browser's settings can remove it. Access control is the job of the login in front of the dashboard (Phase 3). From step 10 a paired tablet's lock is kept by the backend, which also holds back private data (calendar events, who is home, the network) until the household PIN is entered (design: `docs/phase-2-architecture.md`, step 10).
 - `scripts/serve.py` can make the demo reachable on the internal network for device testing. Never serve a live backend that way.
-- An export is a file with that same configuration. Keep it private.
+- An export is a file with that same configuration, not encrypted: names of floors, rooms and speakers, and Home Assistant ids of areas, entities, speakers, calendars and people, also hidden ones. Keep it private. A test lists its fields, so a new one is a decision.
 - Names you type are escaped on output and capped in length. An imported file is validated as a whole before it replaces anything.
 
 ## Checks
 
-`npm run privacy` (part of `scripts/verify.sh` and of CI) scans every file for IPv4, IPv6 and MAC addresses, coordinate pairs, phone numbers, email addresses, access tokens, private keys, credential assignments, private host names and em dashes; `package-lock.json` for credentials only (it is generated). Documentation ranges, Kubernetes' own suffix and a coordinate pair near 0,0 are allowed, for tests. `node scripts/privacy-check.mjs --history` checks every line ever added on every branch the same way; run it before a release and after a history rewrite. It reports the file (or commit) and line only, never the matched text. It cannot recognise names, street addresses, network names, calendar titles or real entity ids: those stay out because test data is synthetic, and by review. A pass is not proof that nothing identifying is in the repository.
+`npm run privacy` (part of `scripts/verify.sh` and of CI) scans every file git has or would add for IPv4, IPv6 and MAC addresses, coordinate pairs, phone numbers, email addresses, access tokens, private keys, credential assignments, private host names and em dashes; `package-lock.json` for credentials only (it is generated). Documentation ranges, Kubernetes' own suffix and a coordinate pair near 0,0 are allowed, for tests. `node scripts/privacy-check.mjs --history` checks every line ever added on every branch the same way; run it before a release and after a history rewrite. It reports the file (or commit) and line only, never the matched text. A file type it cannot read (a picture, an archive) fails the check instead of being skipped. It cannot recognise names, street addresses, network names, calendar titles or real entity ids: those stay out because test data is synthetic, and by review. A pass is not proof that nothing identifying is in the repository.
 
 Before every push:
 
@@ -87,7 +87,7 @@ Checked again in production on 2026-12-25, from outside and as a paired tablet: 
 | Area | Control | Implemented | Automated-tested | Verified in preview | Verified on physical device |
 |---|---|---|---|---|---|
 | Data minimisation | Only the shown domains reach a browser (states and registry); hidden people stay in the backend; nothing of them in changes, removals or logs | Yes | Yes | Yes | n/a |
-|  | Entities hidden in Home Assistant stay in the backend too (since 2026-12-21), except people and the sensors the Energy settings or the household's mappings name | Yes | Yes | Not yet verified | n/a |
+|  | Entities hidden in Home Assistant stay in the backend too (their states since 2026-12-21, their names since 2026-12-26), except people and the sensors the Energy settings or the household's mappings name | Yes | Yes | Not yet verified | n/a |
 |  | Attribute allowlist per domain; no coordinates, addresses, account ids, Wi-Fi names or picture addresses in browser responses | Yes | Yes | Yes | n/a |
 | Credential | Token only in the backend's mounted Secret; never in a page, browser storage, an API response, a log or an error; no raw Home Assistant response | Yes | Yes | Yes | n/a |
 |  | Missing or empty settings stop the backend with the setting's name, not its value; a refused token is retried every 5 minutes | Yes | Yes | Not yet verified | n/a |
@@ -99,16 +99,18 @@ Checked again in production on 2026-12-25, from outside and as a paired tablet: 
 |  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Yes | Not yet verified |
 |  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
 | Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Not yet verified | n/a |
-| Pairing | Short-lived codes, a guess limit, caps on pending sign-ins and pairings; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
-|  | Removing a device refuses its next request, ends its stream and stops its pictures | Yes | Yes | Not yet verified | Not yet verified |
+|  | A sign-in under way is kept by the browser that started it, in a sealed cookie (AES-256-GCM, ten minutes, used once), so the number of them has no limit to run into | Yes | Yes | n/a | n/a |
+|  | Signed out, a browser forgets its copy of the configuration, and the back button shows no page of before | Yes | Yes (the copy) | n/a | Not yet verified |
+| Pairing | Short-lived codes, a guess limit, at most 100 devices pairing at once, and one that is waiting keeps its place; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
+|  | Removing a device refuses its next request, ends its stream and stops its pictures; its lock settings, rights and PIN hashes are deleted | Yes | Yes | Not yet verified | Not yet verified |
 | Lost or stolen device | A device session ends after 3 days without use (a tablet in use renews it) | Yes | Yes | Not yet verified | Not yet verified |
 |  | A paired device keeps no household data at rest (only its language, theme, child lock and setup state) | Yes | Not yet verified | Yes | Not yet verified |
 |  | It wipes what it keeps once it has not reached its backend for 3 days, or its session was removed or expired (checked when it opens and every 15 minutes while open) | Yes | Yes (the rule) | Not yet verified | Not yet verified |
 |  | A person removes every device at once (two taps); each wipes itself when it next reaches home | Yes | Yes | Not yet verified | Not yet verified |
 | Pictures | Home Assistant paths only, fetched from Home Assistant's own address, no redirects, raster up to 1 MB, odd encodings refused, sign-in on every request | Yes | Yes | Yes | n/a |
 | Demo isolation | The public image runs as a demo and refuses Home Assistant settings, even with a reachable Home Assistant and a valid token | Yes | Yes | n/a | n/a |
-| Robustness | Body size limits, reconnect backoff, bounded registry reloads | Yes | Yes | Not yet verified | n/a |
-|  | At most 20 live streams: boundary, concurrent opens, slots freed on close | Yes | Yes | Not yet verified | n/a |
+| Robustness | Size limits on requests and on what Home Assistant answers (pictures, camera images, calendars), counted while reading; reconnect backoff, bounded registry reloads | Yes | Yes | Not yet verified | n/a |
+|  | At most 20 live streams: boundary, concurrent opens, slots freed on close; a browser that stops reading is let go | Yes | Yes | Not yet verified | n/a |
 |  | Read-command timeouts: a stuck command fails, nothing is left waiting, the connection resets and comes back | Yes | Yes | Not yet verified | n/a |
 |  | Memory and stability over long sessions | Yes | n/a | Not yet verified | Not yet verified |
 | Network isolation | Network policies exist in the chart | Yes | n/a | Yes | n/a |
@@ -125,19 +127,18 @@ Checked again in production on 2026-12-25, from outside and as a paired tablet: 
 |  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Not yet verified | n/a |
 | Commands | Built (step 10): allowlisted, confirmed, per tablet rights; off unless `COMMANDS_ENABLED=true`; on in production since 2026-12-24 | Yes | Yes | n/a | n/a |
 
-### Residual image findings, 2026-12-01
+### Residual image findings, 2026-12-26
 
-The release image is not free of known vulnerabilities. What is left, with the evidence:
+None known. The findings accepted on 2026-12-03 are fixed, checked in the running production image:
 
-| Where | Identifier | Severity | Fix | Exposure |
-|---|---|---|---|---|
-| busybox 1.37.0-r31 (Alpine package) | CVE-2025-60876 | Medium | none published | busybox `wget` request splitting; busybox runs only the image's start script (`sh`) and nothing runs `wget` |
-| Node's bundled OpenSSL 3.5.9 (inside the `node` binary, not seen by image scanners) | CVE-2026-107494, CVE-2026-124709 | High (as rated for OpenSSL) | with a Node release | QUIC only; the backend opens no QUIC connection |
-| | CVE-2026-121482 | High | with a Node release | CMS and PKCS#7 verification with CRL checks; Node's crypto API does not offer it |
-| | CVE-2026-84786 | High | with a Node release | DANE-enabled TLS clients; Node does not support DANE |
-| | CVE-2026-107493 | High | with a Node release | reading a failing PEM certificate list into a stack; the backend loads no external certificate files and sets no extra CAs |
+| Where | Identifier | Fixed in | Production runs |
+|---|---|---|---|
+| Node's bundled OpenSSL (inside the `node` binary, not seen by image scanners) | CVE-2026-84786, CVE-2026-107493, CVE-2026-107494, CVE-2026-121482, CVE-2026-124709 | OpenSSL 3.5.10 | 3.5.10, with Node 26.15.1 |
+| busybox (Alpine package) | CVE-2025-60876 | 1.38.0-r11 | 1.38.0-r13 |
 
-How this was established: the system OpenSSL packages (where the scanner reported the five identifiers ten times, once per library) are removed from the image together with the only two programs that linked them (`apk` and busybox's `ssl_client`, found by checking every executable and library in the image); Node links neither (checked with `ldd`) and uses its bundled CA certificates (no setting tells it otherwise; the identity provider's discovery loads over them). The exposure column for Node's bundled copy is an assessment from the published descriptions, not a test. The owner accepted these as monitored residual risk on 2026-12-03. They are reassessed on every Node and Alpine release (a new Node base image arrives through Renovate), and the image scan on every release fails on a critical finding that has a fix; one without a fix is only listed in the run's summary.
+This document rated the five OpenSSL findings high until 2026-12-26. OpenSSL's own release notes for 3.5.10 rate the most severe of them low.
+
+The system OpenSSL packages are not in the image, nor the two programs that linked them (`apk` and busybox's `ssl_client`); Node uses its bundled copy and its bundled CA certificates. A new Node base image arrives through Renovate. The scan on every release fails on a critical finding that has a fix; one without a fix is only listed in the run's summary, and the bundled OpenSSL has to be looked up by hand (`node -p process.versions.openssl`).
 
 ## People and pictures
 
@@ -160,6 +161,7 @@ A paired tablet without an open household window is made to hang where guests us
 - Never on a tablet: the list of paired devices, with or without the PIN.
 - Visible: lights, climate, music, energy, motion of separate motion sensors, and the names of rooms and devices.
 - A signed-in person can show a camera, alarm panel or lock to guests in the room settings ("Visible to guests"); what belongs to it comes along.
+- A room's own list of added and left out entities reaches a tablet without the ones it may not see.
 - What a tablet may not see it cannot switch either.
 
 ## Demo isolation

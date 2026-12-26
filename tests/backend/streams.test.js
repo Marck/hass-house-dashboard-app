@@ -4,7 +4,8 @@ import { createServer, request } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHandler } from '../../app/backend/app.js';
+import { connect } from 'node:net';
+import { createHandler, STREAM_BEHIND_MAX } from '../../app/backend/app.js';
 
 // A stand-in for the Home Assistant client: states loaded, no changes. The
 // handler's stream limit is what is tested, not Home Assistant.
@@ -85,6 +86,46 @@ test('with sign-in, one session or tablet holds at most 5 streams and cannot use
     assert.equal(again.status, 200, 'a closed stream frees its caller\'s slot');
   } finally {
     opened.forEach((s) => s.req.destroy());
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a browser that stops reading is let go instead of filling the memory; one that reads is not', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'streams-'));
+  const listeners = new Set();
+  const busy = { ...ha, onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
+  const server = createServer(createHandler({ mode: 'live', root: dir, ha: busy, log: { info() {}, warn() {}, error() {} } }));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  const asleep = connect(port, '127.0.0.1');
+  asleep.on('error', () => {});
+  asleep.write('GET /api/ha/stream HTTP/1.1\r\nHost: x\r\n\r\n');
+  asleep.pause();
+  let read = 0;
+  const awake = request({ host: '127.0.0.1', port, path: '/api/ha/stream' }, (res) => res.on('data', (c) => { read += c.length; }));
+  awake.on('error', () => {});
+  awake.end();
+  try {
+    for (let i = 0; i < 100 && listeners.size < 2; i += 1) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(listeners.size, 2);
+    const change = { set: { 'light.x': { s: 'on', a: { friendly_name: 'x'.repeat(500_000) }, lc: 1 } }, remove: [] };
+    let sent = 0;
+    // The system keeps some megabytes for a sleeping connection itself, so this takes more than the limit.
+    for (; sent < 100 && listeners.size === 2; sent += 1) {
+      listeners.forEach((fn) => fn(change));
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.equal(listeners.size, 1, `let go after ${sent} changes`);
+    assert.ok(sent * 500_000 > STREAM_BEHIND_MAX, 'not before the limit');
+    const before = read;
+    listeners.forEach((fn) => fn(change));
+    await new Promise((r) => setTimeout(r, 50));
+    assert.ok(read >= before + 500_000, 'the one that reads goes on');
+  } finally {
+    asleep.destroy();
+    awake.destroy();
+    server.closeAllConnections();
     server.close();
     rmSync(dir, { recursive: true, force: true });
   }

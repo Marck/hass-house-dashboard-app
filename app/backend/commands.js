@@ -275,6 +275,15 @@ export function createCommands({
   const use = (id) => {
     if (level(id) !== 'locked') windows.get(id).lastUse = now();
   };
+  /** A tablet that is no longer paired takes its settings and PIN hashes along: its id never comes back. */
+  function dropUnpaired() {
+    if (!devices) return;
+    const ids = new Set(devices().map((d) => d.id));
+    const gone = Object.keys(data.tablets).filter((id) => !ids.has(id));
+    if (!gone.length) return;
+    gone.forEach((id) => { delete data.tablets[id]; end(id); });
+    save();
+  }
 
   /** Checks a PIN against one of the tablet's two; wrong tries count across both, on disk. Null when right. */
   async function checkPin(id, which, pin) {
@@ -666,10 +675,13 @@ export function createCommands({
       return () => listeners.delete(fn);
     },
 
-    /** Tells onWindow listeners about windows that ended or fell back by time. */
+    /** Tells onWindow listeners about windows that ended or fell back by time, and forgets tablets that are gone. */
     start() {
       if (sweep) return;
-      sweep = setInterval(() => { new Set([...windows.keys(), ...told.keys()]).forEach(tell); }, SWEEP_MS);
+      sweep = setInterval(() => {
+        new Set([...windows.keys(), ...told.keys()]).forEach(tell);
+        dropUnpaired();
+      }, SWEEP_MS);
       if (sweep.unref) sweep.unref();
     },
     close() {

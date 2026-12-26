@@ -39,7 +39,7 @@ The demo needs no account, API key or token. Live mode needs a Home Assistant to
 
 ## Run it locally
 
-There is no build step and there are no runtime dependencies. Serve `app/frontend`:
+The frontend has no build step and no dependencies (the backend has one, `oauth4webapi`, for signing in). Serve `app/frontend`:
 
 ```bash
 uv run --no-project scripts/serve.py

@@ -121,9 +121,25 @@ test('hidden entities stay in the backend: states, stream, changes and removals'
   }
 });
 
+test('the registry does not name hidden entities either, nor a device that has nothing else', async () => {
+  const w = await world(() => new Set());
+  try {
+    const text = await w.get('/api/ha/registry');
+    const registry = JSON.parse(text);
+    assert.deepEqual(registry.entities.map((e) => e.id).filter((id) => !id.startsWith('person.')), ['light.lamp_one', 'switch.setting_one']);
+    assert.ok(!text.includes('sensor.temp_one') && !text.includes('sensor.power_one') && !text.includes('Sensor one'));
+    assert.ok(text.includes('person.hidden_one'), 'people keep their own setting');
+    assert.ok(!JSON.stringify(w.ha.guestRegistry()).includes('sensor.temp_one'), 'nor on a tablet');
+  } finally {
+    await w.done();
+  }
+});
+
 test('a hidden entity the dashboard needs (Energy settings, a mapping) is still sent', async () => {
   const w = await world(() => new Set(['sensor.power_one']));
   try {
+    const named = JSON.parse(await w.get('/api/ha/registry')).entities.map((e) => e.id);
+    assert.ok(named.includes('sensor.power_one') && !named.includes('sensor.temp_one'), 'in the registry too: the energy screen shows its name');
     const states = JSON.parse(await w.get('/api/ha/states'));
     const ids = Object.keys(states.states || states);
     assert.ok(ids.includes('sensor.power_one'), 'needed although hidden');

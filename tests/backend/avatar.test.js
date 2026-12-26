@@ -29,11 +29,7 @@ function fakeFetch(answer) {
   const fetchImpl = async (url, init) => {
     calls.push({ url, auth: init.headers.Authorization, redirect: init.redirect });
     const { status = 200, type = 'image/png', body = PNG, length } = answer();
-    return {
-      ok: status >= 200 && status < 300,
-      headers: { get: (k) => (k === 'content-type' ? type : k === 'content-length' ? (length ?? String(body.length)) : null) },
-      arrayBuffer: async () => body,
-    };
+    return new Response(body, { status, headers: { 'content-type': type, 'content-length': length ?? String(body.length) } });
   };
   return { calls, fetchImpl };
 }

@@ -182,7 +182,9 @@ test('the login request uses PKCE S256, a state, a nonce and the fixed redirect 
   assert.equal(q.get('redirect_uri'), 'http://dashboard.test/auth/callback');
   assert.ok(q.get('state').length >= 32 && q.get('nonce').length >= 32);
   assert.ok(!q.has('client_secret'));
-  assert.equal(loginCookie, `hhd_login=${q.get('state')}`);
+  // The browser carries its own sign-in, sealed: nothing in it can be read or used from the cookie alone.
+  const carried = Buffer.from(loginCookie.split('=')[1], 'base64url').toString('latin1');
+  for (const part of ['state', 'nonce', 'verifier', q.get('state'), q.get('nonce')]) assert.ok(!loginCookie.includes(part) && !carried.includes(part), `${part} is not readable`);
 });
 
 test('a full sign-in gives an HttpOnly session that opens the dashboard', async () => {
@@ -211,7 +213,9 @@ test('a callback is refused without the login cookie, with another state, or a s
   const c = await startLogin();
   const path = `/auth/callback?code=${c.code}&state=${c.q.get('state')}`;
   assert.equal((await call(path, { cookie: c.loginCookie })).status, 303);
+  const asked = idp.tokenCalls;
   assert.equal((await call(path, { cookie: c.loginCookie })).status, 400, 'used once');
+  assert.equal(idp.tokenCalls, asked, 'refused here, without asking the provider');
 });
 
 test('a wrong nonce, a wrong PKCE verifier or an error from the provider is refused', async () => {
@@ -283,11 +287,29 @@ test('the notice pages are styled, translatable and load only this site', async 
   }
 });
 
-test('unfinished logins are capped, the oldest goes first', async () => {
-  const first = await startLogin();
-  for (let i = 0; i < 200; i += 1) await call('/auth/login');
-  const res = await call(`/auth/callback?code=${first.code}&state=${first.q.get('state')}`, { cookie: first.loginCookie });
-  assert.equal(res.status, 400);
+const back = ({ code, q }, cookie) => call(`/auth/callback?code=${code}&state=${q.get('state')}`, { cookie });
+
+test('however many sign-ins a visitor starts or spoils, another person finishes theirs', async () => {
+  const mine = await startLogin();
+  for (let i = 0; i < 250; i += 1) {
+    const theirs = await call('/auth/login');
+    await call(`/auth/callback?error=access_denied&state=${new URL(theirs.headers.location).searchParams.get('state')}`, { cookie: valueOf(cookieOf(theirs, 'hhd_login')) });
+  }
+  assert.equal((await back(mine, mine.loginCookie)).status, 303);
+});
+
+test('a sign-in cookie that was changed, is ten minutes old or was sealed for something else is refused', async () => {
+  const a = await startLogin();
+  const [name, value] = a.loginCookie.split('=');
+  const at = value.length - 5;
+  const changed = value.slice(0, at) + (value[at] === 'A' ? 'B' : 'A') + value.slice(at + 1);
+  assert.equal((await back(a, `${name}=${changed}`)).status, 400, 'changed');
+  assert.equal((await back(a, `${name}=${a.q.get('state')}`)).status, 400, 'the bare state');
+  const forged = JSON.stringify({ state: a.q.get('state'), keep: { nonce: 'n', verifier: 'v' }, expires: clock + 60_000 });
+  assert.equal((await back(a, `${name}=${tokenSeal(SECRET).seal(forged)}`)).status, 400, 'sealed as a refresh token');
+  assert.equal(tokenSeal(SECRET, 'login-v1').open(tokenSeal(SECRET).seal('x')), null, 'each purpose has its own key');
+  clock += 10 * 60_000;
+  assert.equal((await back(a, a.loginCookie)).status, 400, 'too late');
 });
 
 test('settings: https only, all values required, none by default', () => {
@@ -405,6 +427,39 @@ test('a person can still sign out on a tablet without undoing its pairing', asyn
   const { device } = await pairDevice(person);
   assert.equal((await call('/auth/logout', { method: 'POST', cookie: device, headers: ORIGIN })).status, 204);
   assert.equal((await call('/api/me', { cookie: device })).status, 200);
+});
+
+test('many devices that start pairing do not push out a tablet that is waiting', async () => {
+  const start = () => call('/auth/pair/start', { method: 'POST', headers: ORIGIN });
+  const ask = (cookie) => call('/auth/pair/poll', { cookie }).then((res) => JSON.parse(res.body).status);
+  clock += 6 * 60_000; // earlier codes are gone
+  const person = await signIn();
+  const tablet = await startPairing();
+  assert.equal(await ask(tablet.pairCookie), 'pending');
+  for (let i = 0; i < 250; i += 1) assert.equal((await start()).status, 200, 'there is always room while nobody waits for the others');
+  assert.equal((await approve(person, tablet.code)).status, 200);
+  for (let i = 0; i < 100; i += 1) await start();
+  clock += 60_000; // approved, but its browser was slow to ask again
+  for (let i = 0; i < 100; i += 1) await start();
+  assert.equal(await ask(tablet.pairCookie), 'approved');
+});
+
+test('at most 100 devices wait for a code at once; one more is refused until one stops asking', async () => {
+  clock += 6 * 60_000;
+  const waiting = [];
+  for (let i = 0; i < 100; i += 1) {
+    const one = await startPairing();
+    await call('/auth/pair/poll', { cookie: one.pairCookie });
+    waiting.push(one);
+  }
+  const start = () => call('/auth/pair/start', { method: 'POST', headers: ORIGIN });
+  assert.equal((await start()).status, 429);
+  clock += 16_000;
+  for (const one of waiting.slice(1)) await call('/auth/pair/poll', { cookie: one.pairCookie });
+  assert.equal((await start()).status, 200, 'the first one stopped asking');
+  assert.equal(JSON.parse((await call('/auth/pair/poll', { cookie: waiting[1].pairCookie })).body).status, 'pending', 'the others still wait');
+  assert.equal(JSON.parse((await call('/auth/pair/poll', { cookie: waiting[0].pairCookie })).body).status, 'expired');
+  clock += 6 * 60_000;
 });
 
 test('codes are read without case or separators', () => {

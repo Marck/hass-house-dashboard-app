@@ -36,6 +36,7 @@ const DEVICE_KEY = 'hhd.device'; // child lock; belongs to this device, never ex
 const PAIRED_KEY = 'hhd.paired'; // this browser is a paired device: it keeps no household data
 const CONTACT_KEY = 'hhd.contact'; // when the backend last answered for this device
 const UPDATE_KEY = 'hhd.update'; // the new build this tab last reloaded for, and how often
+const SYNCED_KEY = 'hhd.synced'; // the backend has the configuration, so this browser forgets its copy once signed out (pair.js)
 const SETUP_KEY = 'hhd.setup'; // whether the first-run setup was started or finished on this device
 const IMPORT_MAX_BYTES = 200000;
 const THEME_COLORS = { light: '#e9efed', dark: '#0e1413' };
@@ -408,8 +409,14 @@ const sync = createConfigSync({
     renderSoon();
   },
 });
-const pushConfig = () => sync.push();
-const syncConfig = () => sync.pull();
+/** The backend has this configuration too, so signing out may clear it here; the setup is not shown again for that. */
+function markSynced() {
+  if (!s.me || s.me.kind !== 'person' || !sync.config() || sync.unsaved()) return;
+  saveJson(SYNCED_KEY, 'true');
+  if (!s.onboard) saveSetup('done');
+}
+const pushConfig = () => sync.push().then(markSynced);
+const syncConfig = () => sync.pull().then(markSynced);
 
 const go = (hash) => {
   if (window.location.hash === hash) return true;
@@ -995,7 +1002,7 @@ const actions = {
     return false;
   },
   'sign-out-everywhere'() {
-    api('POST', '/auth/logout-everywhere').then(() => window.location.assign('/auth/signed-out'));
+    api('POST', '/auth/logout-everywhere').then(({ status }) => ([204, 401].includes(status) ? leave() : toast('toast.signOutFailed')));
     return false;
   },
   'sign-in-again'() {
@@ -1082,7 +1089,7 @@ const actions = {
   'sign-out'() {
     // The backend ends the session; the page it sends to has no dashboard data.
     window.fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' })
-      .then(() => window.location.assign('/auth/signed-out'))
+      .then((res) => (res.ok || res.status === 401 ? leave() : toast('toast.signOutFailed')))
       .catch(() => toast('toast.signOutFailed'));
     return false;
   },
@@ -1906,6 +1913,14 @@ function checkMe() {
     })
     .catch(() => null);
 }
+
+/** Signed out: the page is emptied first, so the browser's back button has nothing to bring back. */
+function leave() {
+  root.textContent = '';
+  window.location.replace('/auth/signed-out');
+}
+// A page the back button brings back as it was: ask again who is signed in, and reload when nobody is.
+window.addEventListener('pageshow', (event) => { if (event.persisted) checkMe(); });
 
 function loadMe() {
   // Every 15 minutes: keeps the contact time current, and a removed device wipes itself while open.

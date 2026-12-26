@@ -6,6 +6,7 @@
 // fetch from anywhere else.
 
 import { createHash } from 'node:crypto';
+import { readLimited } from './limited.js';
 
 const PATH = /^\/(local|api\/image\/serve)\/[A-Za-z0-9._~\-/]{1,200}$/;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -40,15 +41,15 @@ export function createAvatars({ base, token, fetchImpl = globalThis.fetch, now =
     try {
       const res = await fetchImpl(`${root}${path}`, { headers: { Authorization: `Bearer ${token()}` }, redirect: 'error', signal: ctl.signal });
       const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const size = Number(res.headers.get('content-length'));
-      if (!res.ok || !TYPES.includes(type) || size > AVATAR_MAX_BYTES) return null;
-      const body = Buffer.from(await res.arrayBuffer());
-      if (!body.length || body.length > AVATAR_MAX_BYTES) return null;
+      if (!res.ok || !TYPES.includes(type)) return null;
+      const body = await readLimited(res, AVATAR_MAX_BYTES);
+      if (!body || !body.length) return null;
       return { type, body, etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"` };
     } catch {
       return null;
     } finally {
       clearTimeout(timer);
+      ctl.abort(); // whatever was not read
     }
   }
 

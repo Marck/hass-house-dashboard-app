@@ -7,6 +7,7 @@
 // Home Assistant (camera/__init__.py, CameraView): any authenticated user may
 // read /api/camera_proxy/<id>, the dashboard's non-admin token included; a
 // camera that is off answers 503; `width` scales the image.
+import { readLimited } from './limited.js';
 
 export const CAMERA_ID = /^camera\.[a-z0-9_]{1,200}$/;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -39,15 +40,14 @@ export function createCameras({ base, token, fetchImpl = globalThis.fetch, now =
       const res = await fetchImpl(`${root}/api/camera_proxy/${id}?width=${width}`, { headers: { Authorization: `Bearer ${token()}` }, redirect: 'error', signal: ctl.signal });
       if (res.status === 503) return { off: true };
       const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const size = Number(res.headers.get('content-length'));
-      if (!res.ok || !TYPES.includes(type) || size > CAMERA_MAX_BYTES) return null;
-      const body = Buffer.from(await res.arrayBuffer());
-      if (!body.length || body.length > CAMERA_MAX_BYTES) return null;
-      return { type, body };
+      if (!res.ok || !TYPES.includes(type)) return null;
+      const body = await readLimited(res, CAMERA_MAX_BYTES);
+      return body && body.length ? { type, body } : null;
     } catch {
       return null;
     } finally {
       clearTimeout(timer);
+      ctl.abort(); // whatever was not read
     }
   }
 
@@ -59,12 +59,17 @@ export function createCameras({ base, token, fetchImpl = globalThis.fetch, now =
       if (hit && now() - hit.at < CAMERA_CACHE_MS) return hit.answer;
       if (pending.has(key)) return pending.get(key);
       const job = load(id, width).then((answer) => {
-        cache.set(key, { at: now(), answer });
+        const entry = { at: now(), answer };
+        cache.set(key, entry);
         pending.delete(key);
+        // Gone once it is too old to serve: no image of a room stays behind in memory.
+        setTimeout(() => { if (cache.get(key) === entry) cache.delete(key); }, CAMERA_CACHE_MS).unref();
         return answer;
       });
       pending.set(key, job);
       return job;
     },
+    /** How many images are held now (tests). */
+    held: () => cache.size,
   };
 }

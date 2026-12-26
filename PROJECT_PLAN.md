@@ -1100,6 +1100,13 @@ Append an entry whenever meaningful work is completed:
 - Merged, for the next release (2026-12-25), after a run on Safari 15's own engine (`docs/testing.md`):
   - After a touch no button wears the blue focus ring any more; a sheet's close button did. A key brings the ring back.
   - On the network map the lines between two points pass beside the names under them, and a wireless link has its own lane next to a cable.
+- Merged, for the next release (2026-12-26, owner's go), after a second security review from outside. Most of its points were already closed; what it and the check of the code against it still gave:
+  - Sign-in and pairing: nothing is kept on the server for a sign-in under way, and at most 100 devices pair at once, where one that is waiting keeps its place.
+  - Signed out, a phone forgets its copy of the configuration; the setup does not start again for that.
+  - What Home Assistant answers is measured while it is read; a camera image leaves the memory after its few seconds; a browser that stops reading its live stream is let go.
+  - The names of entities hidden in Home Assistant stay in the backend, not only their states. A tablet does not learn which private entities a person put in a room. A removed tablet's settings and PIN hashes are deleted.
+  - The export says what is in it. The privacy check fails on a file type it cannot read. The lint tools' `minimatch` is updated. The residual image findings of 2026-12-01 are fixed in production (`docs/security-and-privacy.md`).
+  - The whole history (95 branches, 40 tags, every pull request) scanned again for private data: nothing found.
 - Released v0.27.0 (2026-12-25, owner's go):
   - Signing in with a Home Assistant account is a server setting (`AUTH_MODE=hass`, decision A6), off in production. Built from the source of Home Assistant 2026.12.3 and tested against it, running for real: the owner and an ordinary account, a wrong password, made-up and stolen codes, an account switched off, signing out, Home Assistant away. A later release may break it; the README and `docs/deployment.md` say so.
   - A live dashboard never shows the demo's invented house any more. It did when the first answer of its server failed, or when the page changed while it loaded; now it says that it is waiting and asks again.
