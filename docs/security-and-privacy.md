@@ -112,7 +112,7 @@ Checked again in production on 2026-12-25, from outside and as a paired tablet: 
 | Robustness | Size limits on requests and on what Home Assistant answers (pictures, camera images, calendars), counted while reading; reconnect backoff, bounded registry reloads | Yes | Yes | Not yet verified | n/a |
 |  | At most 20 live streams: boundary, concurrent opens, slots freed on close; a browser that stops reading is let go | Yes | Yes | Not yet verified | n/a |
 |  | Read-command timeouts: a stuck command fails, nothing is left waiting, the connection resets and comes back | Yes | Yes | Not yet verified | n/a |
-|  | Memory and stability over long sessions | Yes | n/a | Not yet verified | Not yet verified |
+|  | Memory and stability over long sessions | Yes | n/a | Yes | Not yet verified |
 | Network isolation | Network policies exist in the chart | Yes | n/a | Yes | n/a |
 |  | Their configuration matches the design (shown by the traffic they allow and refuse) | Yes | n/a | Yes | n/a |
 |  | The cluster enforces them inside the cluster: the dashboard reaches only DNS, the identity provider and Home Assistant's API; an unrelated workload reaches neither the dashboard nor Home Assistant's API (test pods, 2026-12-03, approved by the owner; report kept private) | Yes | n/a | Yes | n/a |
