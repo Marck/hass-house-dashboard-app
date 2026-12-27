@@ -280,8 +280,18 @@ h2 { font-size: 19px; font-weight: 600; }
 .plan-shed.is-r { fill: var(--art-wall-r); }
 .plan-shed.is-door { fill: var(--art-door); }
 .plan-shed.is-top { fill: var(--art-roof); }
+.plan-room.is-lit .plan-slab.is-top { fill: var(--plan-lit); }
+.plan-room.is-lit .plan-shed.is-door { fill: var(--amber-fill); }
 .property-art .plan-tag { padding: 1px 8px; border-radius: 10px; background: var(--surface); opacity: 0.9; }
 .plan-tag { position: absolute; padding: 0 6px; color: var(--text-2); font-size: 13px; white-space: nowrap; text-shadow: 0 0 5px var(--surface), 0 0 2px var(--surface); transform: translate(-50%, -50%); pointer-events: none; }
+/* A linked thing on the plot: the name is a button of 44 px, the chip in it stays as small as a plain name. */
+.plan-link { position: absolute; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
+.plan-link .plan-tag { position: static; display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 600; opacity: 1; transform: none; box-shadow: 0 0 0 1px var(--line-strong); }
+.plan-link .ic { width: 15px; height: 15px; }
+.plan-link.is-on .plan-tag { background: var(--plan-lit); box-shadow: 0 0 0 1px var(--amber-fill); }
+.art-room { cursor: pointer; }
+.art-room.is-on .art-window { fill: var(--amber-fill); }
+.art-glow { fill: var(--amber-fill); opacity: 0.38; }
 .plan-room.is-selected .plan-top { stroke: var(--teal); stroke-width: 3; }
 .plan-attn { fill: none; stroke: var(--orange-fill); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .plan-motion { fill: none; stroke: var(--purple-fill); stroke-width: 1.5; pointer-events: none; }
@@ -884,6 +894,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .ed-corner::after { content: ""; position: absolute; top: 7px; left: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px var(--raised); }
 .ed-grid, .drag-grip { -webkit-user-select: none; user-select: none; }
 .ed-tools { display: grid; gap: 10px; }
+.ed-tools .field + .muted, .form-grid + .muted { margin-top: 6px; }
 .ed-steps { display: inline-flex; gap: 6px; }
 .icon-btn.is-left .ic { transform: rotate(-90deg); }
 .icon-btn.is-right .ic { transform: rotate(90deg); }

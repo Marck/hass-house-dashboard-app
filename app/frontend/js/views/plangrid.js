@@ -3,10 +3,10 @@
 // the drawing follows at once.
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { ownPlan, planItems } from '../config.js';
-import { PLOT_KINDS, PLOT_MAX, canHavePanels, canHaveWater, canResize, isArranged, isFixture, plotFree, plotItems } from '../house.js';
-import { PARTS_MAX, PLAN_PARTS, isFree, nudged, overlaps, resized } from '../plan.js';
-import { act, floorNameRaw, roomNameRaw, textInput } from './parts.js';
+import { ownPlan, planItems, roomOfArea } from '../config.js';
+import { PLOT_KINDS, PLOT_MAX, canHavePanels, canHaveRoom, canHaveWater, canResize, isArranged, isFixture, plotFree, plotItems } from '../house.js';
+import { PARTS_MAX, PLAN_PARTS, ROOM_LOOKS, isFree, nudged, overlaps, resized } from '../plan.js';
+import { act, floorName, floorNameRaw, roomName, roomNameRaw, select, showId, textInput } from './parts.js';
 
 const PART_ICONS = {
   terrace: 'tiles', balcony: 'tiles', path: 'tiles', garden: 'tree', tree: 'tree', cypress: 'tree', bush: 'tree', hedge: 'tree', pool: 'drop', stairs: 'stairs', hallway: 'door', carport: 'car', shed: 'home', wing: 'home', solar: 'sun',
@@ -26,7 +26,13 @@ export function nameSpot(items, item) {
   return NAME_SPOTS.find(([u, v]) => !on.some((o) => overlaps(o.pos, [x + (w - nw) * u, y + (h - nh) * v, nw, nh]))) || NAME_SPOTS[0];
 }
 
-/** items: [{ id, kind, name, pos, fixed, remove, own, extra }]. does: the actions behind the buttons. */
+/** How a room looks: the choice in its own settings and under the grid. */
+export const lookSelect = ({ t, cfg }, id, name) => select({
+  label: t('edit.lookOf', { name }), input: 'room-look', arg: id,
+  options: [{ value: '', label: t('edit.look.auto'), selected: !cfg.rooms[id].look }].concat(ROOM_LOOKS.map((look) => ({ value: look, label: t(look === 'room' ? 'edit.look.room' : `part.${look}`), selected: cfg.rooms[id].look === look }))),
+});
+
+/** items: [{ id, kind, name, pos, fixed, remove, own, extra, link }]. link: what it is in Home Assistant, a choice. does: the actions behind the buttons. */
 function grid(c, { which, items, least, does, title, hint, auto, kinds, full, addTo }) {
   const { s, t } = c;
   const margin = s.layout === 'phone' ? MARGIN.phone : MARGIN.wide;
@@ -38,7 +44,7 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
     const [x, y, w, h] = item.pos;
     const on = item === chosen;
     const [across, down] = nameSpot(items, item);
-    return `<button type="button" class="ed-item is-${item.kind}${standsOn(item) ? ' is-up' : ''}${on ? ' is-on' : ''}" aria-pressed="${on}" data-item="${item.id}" data-pos="${item.pos.join()}" data-drag="plan"
+    return `<button type="button" class="ed-item is-${item.look || item.kind}${standsOn(item) ? ' is-up' : ''}${on ? ' is-on' : ''}" aria-pressed="${on}" data-item="${item.id}" data-pos="${item.pos.join()}" data-drag="plan"
       data-style="left:${pct(x + margin, cols)};top:${pct(y + margin, rows)};width:${pct(w, cols)};height:${pct(h, rows)};justify-content:${FLEX[across]};align-items:${FLEX[down]}" ${act('plan-pick', item.id)}><span>${esc(item.name)}</span>${on && !item.fixed ? '<i class="ed-corner" data-drag="size" aria-hidden="true"></i>' : ''}</button>`;
   }).join('');
 
@@ -49,7 +55,7 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
       <div class="ed-row">${chosen.kind === 'room' ? `<b class="ed-name">${esc(chosen.name)}</b>` : `<label class="field ed-name"><span>${label()}</span>${textInput(label(), does.label, chosen.id, chosen.own)}</label>`}
         ${chosen.kind === 'room' ? `<button type="button" class="icon-btn is-small" aria-label="${t('edit.roomSettings', { name: chosen.name })}" ${act('room-config', chosen.id)}>${icon('gear')}</button>`
     : chosen.remove ? `<button type="button" class="icon-btn is-small" aria-label="${t('edit.removePart', { name: chosen.name })}" ${act(does.remove, chosen.id)}>${icon('trash')}</button>` : ''}</div>
-      <div class="btn-row"><span class="ed-steps">${['left', 'up', 'down', 'right'].map(step).join('')}</span>${chosen.fixed ? '' : ['wider', 'narrower', 'deeper', 'shallower'].map(size).join('')}${chosen.extra || ''}</div></div>`;
+      <div class="btn-row"><span class="ed-steps">${['left', 'up', 'down', 'right'].map(step).join('')}</span>${chosen.fixed ? '' : ['wider', 'narrower', 'deeper', 'shallower'].map(size).join('')}${chosen.extra || ''}</div>${chosen.link || ''}</div>`;
   const add = kinds.map((kind) => `<button type="button" class="btn" ${full ? 'disabled ' : ''}${act(does.add, addTo, kind)}>${icon(PART_ICONS[kind])}<span>${t(`part.${kind}`)}</span></button>`).join('');
   const armed = s.confirm === `${does.auto}:${addTo}`;
   const autoBtn = auto ? `<button type="button" class="btn${armed ? ' btn-danger is-armed' : ''}" ${act(does.auto, addTo)}><span>${t(armed ? 'edit.autoConfirm' : 'edit.auto')}</span></button>` : '';
@@ -61,12 +67,42 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
     ${full ? `<p class="muted">${t('edit.partsFull')}</p>` : ''}</section>`;
 }
 
+const linkField = (label, field, hint) => `<div><label class="field"><span>${label}</span>${field}</label><p class="muted">${hint}</p></div>`;
+
+/** The areas of Home Assistant for a part, each with where it is now: choosing it moves it here. */
+function areaLink(c, part, name) {
+  const { t, d, cfg } = c;
+  const areas = Object.keys(d.ha.areas);
+  if (!areas.length || !ROOM_LOOKS.includes(part.kind)) return '';
+  const now = (areaId) => {
+    const room = roomOfArea(cfg, d, areaId);
+    if (!room || !d.rooms[room.id]) return '';
+    return ` (${room.whole ? floorName(c, d.floors.find((fl) => fl.id === d.rooms[room.id].floor)) : t('edit.linkPartOf', { name: roomNameRaw(c, room.id) })})`;
+  };
+  return linkField(t('edit.linkArea'), select({
+    label: t('edit.linkAreaOf', { name }), input: 'part-link', arg: part.id,
+    options: [{ value: '', label: t('edit.linkNone'), selected: true }].concat(areas.map((id) => ({ value: id, label: `${esc(c.tx(d.ha.areas[id].nameKey)) || showId(id)}${now(id)}` }))),
+  }), t('edit.linkAreaHint'));
+}
+
+/** The rooms for something on the plot: it then opens that room and shows its lights. */
+function roomLink(c, item, name) {
+  const { t, d } = c;
+  const rooms = d.floors.flatMap((fl) => fl.rooms.map((id) => ({ value: id, label: `${roomName(c, id)} (${floorName(c, fl)})`, selected: id === item.room })));
+  if (!rooms.length || !canHaveRoom(item.kind)) return '';
+  return linkField(t('house.room'), select({
+    label: t('house.roomOf', { name }), input: 'house-room', arg: item.id, options: [{ value: '', label: t('edit.linkNone'), selected: !item.room }].concat(rooms),
+  }), t('house.roomHint'));
+}
+
 export function planGrid(c, floor) {
   const fl = c.cfg.floors.find((x) => x.id === floor.id);
   const parts = fl.parts || [];
   const items = planItems(c.cfg, c.d, fl).map((item) => {
     const part = parts.find((p) => p.id === item.id);
-    return { ...item, name: part ? part.label || c.t(`part.${part.kind}`) : roomNameRaw(c, item.id), own: part ? part.label : '', remove: Boolean(part) };
+    const name = part ? part.label || c.t(`part.${part.kind}`) : roomNameRaw(c, item.id);
+    const link = part ? areaLink(c, part, name) : linkField(c.t('edit.look'), lookSelect(c, item.id, name), c.t('edit.lookHint'));
+    return { ...item, name, own: part ? part.label : '', remove: Boolean(part), link };
   });
   return grid(c, {
     which: 'floor', items, least: [9, 5], kinds: PLAN_PARTS, full: parts.length >= PARTS_MAX, addTo: fl.id, auto: ownPlan(c.cfg, fl),
@@ -74,12 +110,13 @@ export function planGrid(c, floor) {
   });
 }
 
+const plotName = (c, item) => item.label || (item.room && c.d.rooms[item.room] ? roomNameRaw(c, item.room) : c.t(`part.${item.kind}`));
 /** shown: the callouts on the drawing; a battery or generator the house does not have is not on the grid either. */
 export function plotGrid(c, shown) {
   const { t, cfg: { house } } = c;
   const toggle = (item, key, ic) => `<button type="button" class="btn${item[key] ? ' is-on' : ''}" aria-pressed="${item[key]}" ${act('house', key, item.id)}>${icon(ic)}<span>${t(`house.${key}`)}</span></button>`;
   const items = plotItems(house).filter(({ kind }) => !['battery', 'generator'].includes(kind) || shown.includes(kind)).map((item) => ({
-    ...item, name: item.label || t(`part.${item.kind}`), own: item.label, remove: !isFixture(item.kind), fixed: !canResize(item.kind),
+    ...item, name: plotName(c, item), own: item.label, remove: !isFixture(item.kind), fixed: !canResize(item.kind), link: roomLink(c, item, plotName(c, item)),
     extra: (canHavePanels(item.kind) ? toggle(item, 'panels', 'sun') : '') + (canHaveWater(item.kind) ? toggle(item, 'water', 'drop') : ''),
   }));
   return grid(c, {

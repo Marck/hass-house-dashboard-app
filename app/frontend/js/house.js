@@ -21,6 +21,8 @@ export const isFixture = (kind) => Object.keys(FIXTURES).includes(kind);
 export const canHavePanels = (kind) => ROOFED.includes(kind);
 export const hasPanels = (item) => item.kind === 'solar' || Boolean(item.panels);
 export const canHaveWater = (kind) => kind === 'garden';
+/** What can be a room of the household: a place with devices of its own. The house itself is all of them. */
+export const canHaveRoom = (kind) => ['garden', 'terrace', 'path', 'pool', 'wing', 'shed', 'carport'].includes(kind);
 
 const START = [
   ['house', [2, 1.5, 5, 3]], ['wing', [7, 2, 2.5, 2.5]], ['shed', [10, 7, 2, 2], 'panels'], ['battery', [9, 8, 1, 1]], ['generator', [8, 8, 1, 1]],
@@ -44,7 +46,8 @@ export const autoHouse = (house) => ({ ...defaultHouse(), floors: house.floors, 
 export const plotItems = (house) => house.items.map((item) => ({ ...item, pos: [...item.pos], layer: GROUND.includes(item.kind) ? 'ground' : 'up' }));
 const keep = (house, items) => items.forEach((item, i) => { house.items[i].pos = item.pos; });
 
-export function normalizeHouse(raw, clean = (label) => String(label ?? '')) {
+/** isRoom: whether the household has that room; a link to one that is gone is dropped. */
+export function normalizeHouse(raw, clean = (label) => String(label ?? ''), isRoom = () => true) {
   const base = defaultHouse();
   if (!raw || typeof raw !== 'object') return base;
   const out = { turn: [0, 1, 2, 3].includes(raw.turn) ? raw.turn : 0 };
@@ -57,7 +60,8 @@ export function normalizeHouse(raw, clean = (label) => String(label ?? '')) {
     if (isFixture(item.kind) && seen.has(item.kind)) return [];
     seen.add(item.id).add(item.kind);
     const size = ONE_SIZE.includes(item.kind) ? [1, 1] : pos.slice(2);
-    return [{ id: item.id, kind: item.kind, label: clean(item.label), pos: [pos[0], pos[1], ...size], panels: canHavePanels(item.kind) && item.panels === true, water: canHaveWater(item.kind) && item.water === true }];
+    return [{ id: item.id, kind: item.kind, label: clean(item.label), pos: [pos[0], pos[1], ...size], panels: canHavePanels(item.kind) && item.panels === true, water: canHaveWater(item.kind) && item.water === true,
+      ...(canHaveRoom(item.kind) && typeof item.room === 'string' && isRoom(item.room) ? { room: item.room } : {}) }];
   });
   // Two things in one place: the second one goes where there is room, the rest stays as it was.
   const placed = [];
@@ -110,6 +114,14 @@ export function removeItem(house, id) {
   if (at < 0) return false;
   house.items.splice(at, 1);
   settle(house.items);
+  return true;
+}
+
+export function linkRoom(house, id, roomId) {
+  const item = house.items.find((i) => i.id === id && canHaveRoom(i.kind));
+  if (!item || (item.room || '') === (roomId || '')) return false;
+  if (roomId) item.room = roomId;
+  else delete item.room;
   return true;
 }
 

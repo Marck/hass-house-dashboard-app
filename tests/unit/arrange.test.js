@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HOME_PLACES, edit, homePlace, normalizeConfig, parseConfig, planItems, serializeConfig } from '../../app/frontend/js/config.js';
-import { applyConfig } from '../../app/frontend/js/model.js';
-import { PARTS_MAX, PLAN_PARTS, SPAN, backToFront, gridPos, isFree, nudged, onGrid, overlaps, resized, settle } from '../../app/frontend/js/plan.js';
-import { HOUSE_CHOICES, PLOT_KINDS, PLOT_MAX, addItem, canHavePanels, canResize, defaultHouse, isArranged, isFixture, normalizeHouse, placeItem, plotFree, plotItems, removeItem, setHouse, stepItem, turned } from '../../app/frontend/js/house.js';
+import { HOME_PLACES, edit, homePlace, normalizeConfig, parseConfig, planItems, roomOfArea, serializeConfig } from '../../app/frontend/js/config.js';
+import { applyConfig, outsideLights } from '../../app/frontend/js/model.js';
+import { LOOK_ICONS, PARTS_MAX, PLAN_PARTS, ROOM_LOOKS, SPAN, backToFront, gridPos, isFree, nudged, onGrid, overlaps, resized, settle } from '../../app/frontend/js/plan.js';
+import { HOUSE_CHOICES, PLOT_KINDS, PLOT_MAX, addItem, canHavePanels, canHaveRoom, canResize, defaultHouse, isArranged, isFixture, normalizeHouse, placeItem, plotFree, plotItems, removeItem, setHouse, stepItem, turned } from '../../app/frontend/js/house.js';
 import { anchors, propertyArt } from '../../app/frontend/js/art/property.js';
 import { cardAfter, draggedPos, dropsBefore } from '../../app/frontend/js/drag.js';
 import { nameSpot, planFree } from '../../app/frontend/js/views/plangrid.js';
@@ -383,4 +383,178 @@ test('house: a drawing without watered gardens shows no zones; that says nothing
   const html = (water) => render({ state: { view: 'energy' }, tweak: (cfg) => { cfg.house.items.forEach((item) => { item.water = water && item.kind === 'garden'; }); } });
   assert.equal(count(html(true), /class="callout[ "]/g) - count(html(false), /class="callout[ "]/g), 2);
   assert.ok(!html(false).includes('art-water'));
+});
+
+// Links: a part of the floor plan or a thing on the plot is a room of Home Assistant.
+const onFloors = (cfg, id) => cfg.floors.filter((fl) => fl.rooms.includes(id)).map((fl) => fl.id);
+
+test('linking a part: the room of that area moves there, with its lamps, and is never there twice', () => {
+  const { d, cfg } = setup();
+  const fl = floorOf(cfg);
+  const lamps = [...d.rooms.room_13.lights];
+  assert.ok(lamps.length);
+  const part = edit.addPart(cfg, d, fl.id, 'garden');
+  const [, , ...rest] = [null, null, ...fl.parts[0].pos];
+  assert.deepEqual(roomOfArea(cfg, d, 'area_13'), { id: 'room_13', whole: true });
+  assert.deepEqual(edit.linkPart(cfg, d, part, 'area_13', 'Garden'), { id: 'room_13', from: 'floor_03', taken: null });
+  applyConfig(d, cfg);
+  assert.equal(fl.parts, undefined, 'the drawing is gone, the room took its place');
+  assert.deepEqual(onFloors(cfg, 'room_13'), [fl.id]);
+  assert.deepEqual(cfg.rooms.room_13.pos, rest, 'in the same spot and size');
+  assert.deepEqual([d.rooms.room_13.look, d.rooms.room_13.lights], ['garden', lamps]);
+  assert.ok(!anyOverlap(planItems(cfg, d, fl)));
+  assert.deepEqual(reload(cfg, d), cfg, 'and it survives a reload');
+});
+
+test('linking a part on the floor where the room already is: it goes from its old place to this one', () => {
+  const { d, cfg } = setup();
+  const outside = cfg.floors[2];
+  const part = edit.addPart(cfg, d, outside.id, 'pool');
+  assert.ok(edit.renamePart(cfg, part, 'Splash'));
+  assert.deepEqual(edit.linkPart(cfg, d, part, 'area_13', 'Garden'), { id: 'room_13', from: outside.id, taken: null });
+  applyConfig(d, cfg);
+  assert.equal(outside.rooms.filter((id) => id === 'room_13').length, 1);
+  assert.equal(cfg.rooms.room_13.label, 'Splash', 'the name the household gave this place');
+  const items = planItems(cfg, d, outside);
+  assert.ok(!anyOverlap(items));
+  assert.deepEqual([0, 1].map((axis) => Math.min(...items.map(({ pos }) => pos[axis]))), [0, 0], 'the floor still starts in its corner');
+});
+
+test('linking a part: a new room when the area has none, or is a piece of a larger room, which then loses it', () => {
+  const { d, cfg } = setup();
+  const fl = floorOf(cfg);
+  const add = () => edit.addPart(cfg, d, fl.id, 'terrace');
+  // area_15 is linked to the utility room together with area_06.
+  assert.deepEqual(roomOfArea(cfg, d, 'area_15'), { id: 'room_06', whole: false });
+  const first = edit.linkPart(cfg, d, add(), 'area_15', 'Meters');
+  assert.deepEqual([first.from, first.taken], [null, 'room_06']);
+  assert.deepEqual([cfg.rooms[first.id].label, cfg.rooms[first.id].areas], ['Meters', ['area_15']]);
+  assert.deepEqual(cfg.rooms.room_06.areas, ['area_06'], 'its lamps are not in two places');
+  // The carport is linked to an area that is gone, too: that does not make it a larger room.
+  const carport = edit.linkPart(cfg, d, add(), 'area_14', 'Carport');
+  assert.deepEqual([carport.id, onFloors(cfg, 'room_14')], ['room_14', [fl.id]]);
+  assert.ok(edit.removeRoom(cfg, 'room_13'));
+  applyConfig(d, cfg);
+  const second = edit.linkPart(cfg, d, add(), 'area_13', 'Garden');
+  applyConfig(d, cfg);
+  assert.ok(d.rooms[second.id].lights.length, 'a room that was removed comes back this way');
+  assert.deepEqual(reload(cfg, d), cfg);
+});
+
+test('linking a part: stairs, an unknown area and an unknown part change nothing', () => {
+  const { d, cfg } = setup();
+  const fl = floorOf(cfg);
+  const [stairs, shed] = ['stairs', 'shed'].map((kind) => edit.addPart(cfg, d, fl.id, kind));
+  const was = serializeConfig(cfg);
+  [[stairs, 'area_13'], [shed, 'area_99'], ['part_77', 'area_13'], [shed, 'constructor']].forEach(([part, areaId]) => assert.equal(edit.linkPart(cfg, d, part, areaId, 'X'), null, `${part} ${areaId}`));
+  assert.equal(serializeConfig(cfg), was);
+});
+
+test('how a room looks: it decides what is outside, by name without a choice, and a damaged one is dropped', () => {
+  const { d, cfg } = setup();
+  const outside = () => { applyConfig(d, cfg); return outsideLights(d); };
+  const before = outside();
+  const own = edit.addRoom(cfg, 'floor_01', 'Back');
+  edit.linkArea(cfg, own, 'area_02');
+  assert.deepEqual(outside(), before, 'a room the household added is inside at first');
+  assert.ok(edit.setLook(cfg, own, 'terrace'));
+  assert.deepEqual(new Set(outside()), new Set([...before, ...d.rooms[own].lights]));
+  assert.ok(!edit.setLook(cfg, own, 'terrace'), 'nothing changed');
+  assert.ok(!edit.setLook(cfg, own, 'stairs'));
+  edit.setLook(cfg, 'room_13', 'room');
+  assert.ok(!outside().includes(d.rooms.room_13.lights[0]), 'a garden room is inside');
+  edit.setLook(cfg, 'room_13', 'shed');
+  assert.ok(outside().includes(d.rooms.room_13.lights[0]), 'a shed goes by its name, as before');
+  assert.ok(edit.setLook(cfg, own, ''));
+  assert.ok(!('look' in cfg.rooms[own]));
+  const raw = JSON.parse(serializeConfig(cfg));
+  raw.rooms.room_01.look = 'castle';
+  assert.equal(normalizeConfig(raw, d).rooms.room_01.look, undefined);
+});
+
+test('floor plan: a room is drawn as it looks, opens with a tap in every look, and lights up', () => {
+  ROOM_LOOKS.forEach((look) => {
+    const draw = (on) => render({ tweak: (cfg, d) => { cfg.rooms.room_02.look = look; Object.keys(d.lights).forEach((id) => { d.lights[id].on = on; }); } });
+    const [dark, lit] = [draw(false), draw(true)];
+    const group = (html) => html.split('<g class="plan-room').slice(1).find((part) => part.includes('data-arg="room_02">'));
+    assert.match(dark, /<button[^>]*data-action="room" data-arg="room_02"/, look);
+    assert.notEqual(group(dark), group(lit), `${look} shows its lamps`);
+    assert.ok(!dark.includes('undefined') && !dark.includes('NaN'), look);
+    if (look !== 'room') assert.ok(LOOK_ICONS[look], look);
+    assert.match(group(lit), /class="plan-room[^"]* is-lit"|^[^>]* is-lit"/, look);
+  });
+});
+
+test('floor editor: a part offers the areas with where their room is now, a room offers its look', () => {
+  const state = { planEdit: true, planItem: 'part_01' };
+  const html = render({ state, tweak: (cfg, d) => { applyConfig(d, cfg); edit.addPart(cfg, d, 'floor_01', 'garden'); } });
+  assert.match(html, /data-input="part-link" data-arg="part_01"/);
+  assert.match(html, /<option value="area_13">Garden \(Outside\)<\/option>/);
+  assert.match(html, /<option value="area_15">[^<]* \(part of Utility room\)<\/option>/);
+  assert.ok(!html.includes('data-input="room-look"'));
+  const stairs = render({ state, tweak: (cfg, d) => { applyConfig(d, cfg); edit.addPart(cfg, d, 'floor_01', 'stairs'); } });
+  assert.ok(!stairs.includes('data-input="part-link"'));
+  const room = render({ state: { planEdit: true, planItem: 'room_01' }, tweak: (cfg) => { cfg.rooms.room_01.look = 'terrace'; } });
+  assert.match(room, /data-input="room-look" data-arg="room_01"[^>]*>.*?<option value="terrace" selected>/s);
+  assert.ok(!room.includes('data-input="part-link"'));
+  assert.match(render({ state: { room: 'room_01', roomCfg: true } }), /data-input="room-look" data-arg="room_01"/, 'also in the settings of the room');
+});
+
+const gardenOf = (cfg) => cfg.house.items.find((item) => item.kind === 'garden');
+test('house: a garden linked to a room opens it, shows its name and lights up; the drawing alone does not', () => {
+  const draw = (on, link = true) => render({ state: { view: 'energy' }, tweak: (cfg, d) => {
+    if (link) assert.ok(edit.linkHouseItem(cfg, gardenOf(cfg).id, 'room_13'));
+    Object.keys(d.lights).forEach((id) => { d.lights[id].on = on; });
+  } });
+  const tag = /<button type="button" class="plan-link( is-on)?"[^>]*aria-label="([^"]*)" data-action="room" data-arg="room_13"/;
+  const [dark, lit, plain] = [draw(false), draw(true), draw(true, false)];
+  assert.equal(tag.exec(dark)[1], undefined);
+  assert.equal(tag.exec(lit)[1], ' is-on');
+  assert.match(tag.exec(lit)[2], /^Garden, .*light/, 'not by colour alone');
+  assert.match(lit, /<g class="art-room is-on" data-action="room" data-arg="room_13">.*?art-glow/s);
+  assert.ok(!dark.includes('art-glow'));
+  assert.ok(!tag.test(plain) && !plain.includes('art-room'));
+});
+
+test('house: links are for places with devices, survive a reload, and go when the room goes', () => {
+  const { d, cfg } = setup();
+  const kinds = PLOT_KINDS.filter(canHaveRoom);
+  assert.ok(['house', 'tree', 'solar', 'battery'].every((kind) => !canHaveRoom(kind)));
+  kinds.forEach((kind) => assert.ok(edit.linkHouseItem(cfg, edit.addHouseItem(cfg, kind), 'room_13'), kind));
+  assert.ok(!edit.linkHouseItem(cfg, cfg.house.items.find((i) => i.kind === 'house').id, 'room_13'));
+  assert.ok(!edit.linkHouseItem(cfg, gardenOf(cfg).id, 'room_99'));
+  assert.deepEqual(reload(cfg, d), cfg);
+  render({ state: { view: 'energy' }, tweak: (c) => { c.house = cfg.house; } });
+  const raw = JSON.parse(serializeConfig(cfg));
+  raw.house.items.filter((i) => i.room).slice(0, 2).forEach((item, i) => { item.room = ['room_gone', 'constructor'][i]; });
+  assert.equal(normalizeConfig(raw, d).house.items.filter((i) => i.room).length, kinds.length - 2);
+  assert.ok(edit.removeRoom(cfg, 'room_13'));
+  assert.ok(cfg.house.items.every((i) => !('room' in i)));
+});
+
+test('house editor: a garden offers the rooms, a tree does not, and a room opens over the screen it was tapped on', () => {
+  const at = (kind) => render({ state: { view: 'energy', houseEdit: true, planItem: defaultHouse().items.find((i) => i.kind === kind).id } });
+  assert.match(at('garden'), /data-input="house-room"[^>]*>.*?<option value="room_13">Garden \(Outside\)/s);
+  assert.ok(!at('tree').includes('data-input="house-room"'));
+  assert.match(render({ state: { view: 'energy', room: 'room_13' } }), /id="sheet-title"[^>]*>Garden/);
+  assert.match(main, /const ROOM_VIEWS = \['home', 'energy'\];/);
+  assert.ok(!main.includes('go(`#/home/${arg}`)'));
+});
+
+test('house: the name of a garden behind the house stands on the garden, not on the roof', () => {
+  // Per garden also a small one in its middle, which has nowhere else to go: that is where the middle is.
+  const names = (pos) => {
+    const [x, y, w, h] = pos;
+    const html = render({ state: { view: 'energy' }, tweak: (cfg) => {
+      const beds = [{ label: 'Bed', pos }, { label: 'Middle', pos: [x + w / 2 - 0.5, y + h / 2 - 0.5, 1, 1] }].map((bed, i) => ({ id: `item_9${i}`, kind: 'garden', water: false, ...bed }));
+      cfg.house.items = cfg.house.items.filter((i) => ['house', 'battery', 'generator'].includes(i.kind)).concat(beds);
+      cfg.house.items.find((i) => i.kind === 'house').pos = [4, 5, 5, 3];
+    } });
+    return ['Bed', 'Middle'].map((name) => new RegExp(`data-style="left:([\\d.]+)%;top:([\\d.]+)%">${name}<`).exec(html).slice(1).map(Number));
+  };
+  const [front, frontMiddle] = names([4, 9, 5, 2]);
+  assert.deepEqual(front, frontMiddle, 'in the middle when nothing stands before it');
+  const [back, backMiddle] = names([0, 0, 12, 4]);
+  assert.notDeepEqual(back, backMiddle);
+  assert.ok(back.every((v) => v > 0 && v < 100));
 });

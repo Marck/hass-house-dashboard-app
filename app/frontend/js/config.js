@@ -8,7 +8,7 @@
 
 import { layoutFloor } from './art/planlayout.js';
 import * as plot from './house.js';
-import { PART_SIZES, PLAN_PARTS, PARTS_MAX, freeSpot, gridPos, isFree, nudged, onGrid, resized, settle } from './plan.js';
+import { PART_SIZES, PLAN_PARTS, PARTS_MAX, ROOM_LOOKS, freeSpot, gridPos, isFree, nudged, onGrid, resized, settle } from './plan.js';
 
 export const CONFIG_VERSION = 1;
 export const LABEL_MAX = 40;
@@ -183,7 +183,7 @@ export function normalizeConfig(raw, d) {
       const label = cleanLabel(r.label);
       if (!label && !d.roomDefs[id]) return false; // a custom room needs a name
       const pos = gridPos(r.pos);
-      rooms[id] = { label, areas: ids(r.areas), include: ids(r.include), exclude: ids(r.exclude), ...(pos ? { pos } : {}) };
+      rooms[id] = { label, areas: ids(r.areas), include: ids(r.include), exclude: ids(r.exclude), ...(ROOM_LOOKS.includes(r.look) ? { look: r.look } : {}), ...(pos ? { pos } : {}) };
       return true;
     });
   });
@@ -238,7 +238,7 @@ export function normalizeConfig(raw, d) {
   // A configuration saved before calendars existed gets the Week card once; live, until a calendar is chosen it asks for one (hidden while Home Assistant has none).
   if (!raw.calendar && !cards.home.includes('week')) cards.home.unshift('week');
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
-  return { version: CONFIG_VERSION, floors, rooms, cards, places, house: plot.normalizeHouse(raw.house, cleanLabel), ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
+  return { version: CONFIG_VERSION, floors, rooms, cards, places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -257,6 +257,16 @@ export const serializeConfig = (cfg) => JSON.stringify(cfg, null, 2);
 
 // ---------- Queries ----------
 
+/**
+ * The room an area is in, as { id, whole }: whole when the room is nothing but that area, apart from areas that are
+ * gone in Home Assistant. Such a room comes first, and of those the area's own. null: in no room.
+ */
+export function roomOfArea(cfg, d, areaId) {
+  const known = Object.keys(d.ha.areas);
+  const found = Object.keys(cfg.rooms).filter((id) => cfg.rooms[id].areas.includes(areaId))
+    .map((id) => ({ id, whole: cfg.rooms[id].areas.every((other) => other === areaId || !known.includes(other)) }));
+  return found.sort((a, b) => Number(b.whole) - Number(a.whole) || Number(b.id === areaId) - Number(a.id === areaId))[0] || null;
+}
 export const floorOf = (cfg, roomId) => cfg.floors.find((fl) => fl.rooms.includes(roomId)) || null;
 export const hiddenCards = (cfg, view) => CARDS[view].filter((id) => !cfg.cards[view].includes(id));
 export const netSources = (cfg) => NET_SOURCES.filter((src) => cfg.net[src]);
@@ -299,7 +309,7 @@ function shiftBeside(cfg, list, item, dir) {
 }
 
 /** Every room and part of a floor with its place: the household's own, or the generated one on the grid. */
-export const planItems = (cfg, d, fl) => fl.rooms.map((id) => ({ id, kind: 'room', pos: cfg.rooms[id].pos ? [...cfg.rooms[id].pos] : onGrid(d.rooms[id].geom) }))
+export const planItems = (cfg, d, fl) => fl.rooms.map((id) => ({ id, kind: 'room', look: cfg.rooms[id].look, pos: cfg.rooms[id].pos ? [...cfg.rooms[id].pos] : onGrid(d.rooms[id].geom) }))
   .concat((fl.parts || []).map(({ id, kind, pos }) => ({ id, kind, pos: [...pos] })));
 /** Whether the household arranged this floor itself. */
 export const ownPlan = (cfg, fl) => Boolean(fl.parts) || fl.rooms.some((id) => cfg.rooms[id].pos);
@@ -391,6 +401,7 @@ export const edit = {
     if (!fl) return false;
     fl.rooms.splice(fl.rooms.indexOf(id), 1);
     delete cfg.rooms[id];
+    cfg.house.items.forEach((item) => { if (item.room === id) delete item.room; });
     return true;
   },
   linkArea(cfg, roomId, areaId) {
@@ -492,6 +503,43 @@ export const edit = {
     if (!fl.parts.length) delete fl.parts;
     return true;
   },
+  /** How a room is drawn, and with that whether it is outside. '' is by its name. */
+  setLook(cfg, id, look) {
+    const room = cfg.rooms[id];
+    if (!room || (look && !ROOM_LOOKS.includes(look)) || (room.look || '') === (look || '')) return false;
+    if (look) room.look = look;
+    else delete room.look;
+    return true;
+  },
+  /**
+   * A part becomes the room of a Home Assistant area: in the same place, looking as it did. The area's room is moved
+   * here; an area that is part of a larger room is taken out of it. So its lamps are never in two places.
+   * name: the area's, for a new room. Returns { id, from, taken }: the room, the floor it came from (null when new)
+   * and the larger room that lost the area (null when none).
+   */
+  linkPart(cfg, d, partId, areaId, name) {
+    const fl = cfg.floors.find((x) => (x.parts || []).some((p) => p.id === partId));
+    const part = fl && fl.parts.find((p) => p.id === partId);
+    if (!part || !ROOM_LOOKS.includes(part.kind) || !Object.keys(d.ha.areas).includes(areaId)) return null;
+    const items = planItems(cfg, d, fl);
+    const now = roomOfArea(cfg, d, areaId);
+    let id = now && now.whole ? now.id : null;
+    const from = id && floorOf(cfg, id);
+    if (!id) {
+      if (now) cfg.rooms[now.id].areas = cfg.rooms[now.id].areas.filter((other) => other !== areaId);
+      id = d.roomDefs[areaId] && !cfg.rooms[areaId] ? areaId : nextId('room', Object.keys(cfg.rooms));
+      cfg.rooms[id] = { label: d.roomDefs[id] ? '' : cleanLabel(name) || areaId, areas: [areaId], include: [], exclude: [] };
+    } else from.rooms.splice(from.rooms.indexOf(id), 1);
+    const room = cfg.rooms[id];
+    if (part.label) room.label = part.label; // what the household called this place
+    room.look = part.kind;
+    edit.removePart(cfg, partId);
+    fl.rooms.push(id);
+    const placed = items.filter((item) => item.id !== id && item.id !== partId).concat({ id, kind: 'room', pos: [...part.pos] });
+    settle(placed);
+    keepPlaces(cfg, fl, placed);
+    return { id, from: from ? from.id : null, taken: now && !now.whole ? now.id : null };
+  },
   /** Back to the generated layout. The parts stay, moved only where a room now is. */
   autoPlan(cfg, d, floorId) {
     const fl = cfg.floors.find((x) => x.id === floorId);
@@ -535,6 +583,8 @@ export const edit = {
     if (item) item.label = cleanLabel(label);
     return Boolean(item);
   },
+  /** What this thing on the plot is: a room, opened from there. '' for none. */
+  linkHouseItem: (cfg, id, roomId) => (!roomId || Object.keys(cfg.rooms).includes(roomId)) && plot.linkRoom(cfg.house, id, roomId),
   autoHouse(cfg) {
     cfg.house = plot.autoHouse(cfg.house);
     return true;

@@ -14,6 +14,7 @@ import { markBlocked } from './views/lock.js';
 import { SETTINGS_TABS, SETTINGS_AT } from './views/editor.js';
 import { climateVisual, climateStatus } from './views/room.js';
 import { EV_PERIODS } from './views/ev.js';
+import { roomNameRaw } from './views/parts.js';
 import { planFree } from './views/plangrid.js';
 import { enableDrag } from './drag.js';
 import {
@@ -369,7 +370,7 @@ function route({ background = false } = {}) {
   s.settings = sub === 'settings' && !s.locked;
   s.grouping = sub === 'speakers' && s.view === 'home';
   if (!s.grouping) s.musicPick = [];
-  s.room = sub && sub !== 'settings' && s.view === 'home' && d.rooms[sub] ? sub : null;
+  s.room = sub && sub !== 'settings' && ROOM_VIEWS.includes(s.view) && d.rooms[sub] ? sub : null;
   s.roomCfg = Boolean(s.room && match[3]) && !s.locked;
   s.diag = s.settings ? diagnostics() : null;
   if (!s.settings) s.pinNew = '';
@@ -431,6 +432,10 @@ const go = (hash) => {
   window.location.hash = hash;
   return false; // the hashchange handler renders
 };
+
+/** A room opens over the screen it was tapped on: the floor plan, or the house on the Energy screen. */
+const ROOM_VIEWS = ['home', 'energy'];
+const roomHash = (id, more = '') => `#/${ROOM_VIEWS.includes(s.view) ? s.view : 'home'}/${id}${more}`;
 
 /** Lock the device and go back to the home screen, with sheets and edit modes closed. */
 function lockNow() {
@@ -659,7 +664,7 @@ const actions = {
   floor(arg) {
     if (d.floors.some((fl) => fl.id === arg)) s.floor = arg;
   },
-  room: (arg) => (d.rooms[arg] ? go(`#/home/${arg}`) : true),
+  room: (arg) => (d.rooms[arg] ? go(roomHash(arg)) : true),
   'close-sheet': () => go(`#/${s.view}`),
   /** at: a section to open the settings at (SETTINGS_AT). */
   settings(at) {
@@ -889,14 +894,14 @@ const actions = {
   'room-move'(id, dir) {
     if (edit.moveRoom(cfg, id, dir)) commit();
   },
-  'room-config': (id) => (d.rooms[id] ? go(`#/home/${id}/config`) : true),
-  'room-back': (id) => go(`#/home/${id}`),
+  'room-config': (id) => (d.rooms[id] ? go(roomHash(id, '/config')) : true),
+  'room-back': (id) => go(roomHash(id)),
   'room-remove'(id) {
     if (!confirmed(`room:${id}`)) return true;
     edit.removeRoom(cfg, id);
     commit();
     toast('toast.roomRemoved');
-    return go('#/home');
+    return go(`#/${s.view}`);
   },
   'area-unlink'(roomId, areaId) {
     if (edit.unlinkArea(cfg, roomId, areaId)) commit();
@@ -1251,6 +1256,23 @@ const inputs = {
   },
   'room-floor'(id, floorId) {
     if (edit.setRoomFloor(cfg, id, floorId)) commit();
+  },
+  'room-look'(id, look) {
+    if (edit.setLook(cfg, id, look)) commit();
+  },
+  // The part is now that room: it stays chosen, and the focus goes to it.
+  'part-link'(partId, areaId) {
+    const area = d.ha.areas[areaId];
+    const linked = area && edit.linkPart(cfg, d, partId, areaId, i18n.tx(area.nameKey));
+    if (!linked) return;
+    s.planItem = linked.id;
+    const taken = linked.taken && roomNameRaw({ d, tx: i18n.tx }, linked.taken);
+    commit();
+    toast(taken ? 'toast.partTaken' : linked.from ? 'toast.partMoved' : 'toast.partLinked', { name: taken || '' });
+    focusNext = `plan-pick:${linked.id}:`;
+  },
+  'house-room'(id, roomId) {
+    if (edit.linkHouseItem(cfg, id, roomId)) commit();
   },
   'part-label'(id, value) {
     if (edit.renamePart(cfg, id, value)) commit();
