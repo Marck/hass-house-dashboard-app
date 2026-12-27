@@ -578,6 +578,50 @@ test('outcomes: done with a matching state change, unknown without one, failed o
   } finally { w.done(); }
 });
 
+// As seen in Home Assistant (2026-12-27): a group and its lamps switched in one tap. Home Assistant keeps the last
+// context set on a lamp, and the group takes the lamp's, so the group's own call never sees a change of its own.
+test('a group switched together with its lamps is done: they are as asked, although one context never comes back', async () => {
+  const w = world({ settleMs: 400 });
+  const lampsAre = (s) => ['light.lamp', 'light.onoff', 'light.kitchen'].forEach((id) => { w.states[id] = { ...STATES[id], s }; });
+  try {
+    for (const [command, from, to] of [['light.turn_on', 'off', 'on'], ['light.turn_off', 'on', 'off']]) {
+      lampsAre(from);
+      const group = w.calls.length + 1; // the first of the three calls
+      w.answer = (n) => {
+        if (n === group) setTimeout(() => { lampsAre(to); w.change(`ctx${group + 1}`); w.change(`ctx${group + 2}`); }, 30);
+        return { context: `ctx${n}` };
+      };
+      assert.equal((await w.cmd.run(w.person, { command, entities: ['light.lamp', 'light.onoff', 'light.kitchen'] })).body.outcome, 'done', command);
+      w.tick(1100);
+    }
+    // All lights off has the same groups and lamps in it.
+    lampsAre('on');
+    w.answer = (n) => { setTimeout(() => lampsAre('off'), 30); return { context: `ctx${n}` }; };
+    const { body } = await w.cmd.run(w.person, { command: 'light.all_off' });
+    assert.equal((await w.cmd.run(w.person, { command: 'light.all_off', confirm: body.confirm })).body.outcome, 'done');
+  } finally { w.done(); }
+});
+
+test('a light that is not as asked stays unknown: one of several that did nothing, or another brightness', async () => {
+  const w = world({ settleMs: 60 });
+  const lampAt = (brightness) => { w.states['light.lamp'] = { s: 'on', a: { ...STATES['light.lamp'].a, brightness }, lc: 2 }; };
+  try {
+    w.answer = (n) => { w.states['light.lamp'] = { ...STATES['light.lamp'], s: 'on' }; return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, { command: 'light.turn_on', entities: ['light.lamp', 'light.onoff'] })).body.outcome, 'unknown', 'light.onoff is still off');
+    w.tick(1100);
+    lampAt(255);
+    w.answer = (n) => ({ context: `ctx${n}` });
+    assert.equal((await w.cmd.run(w.person, light('light.lamp', { brightness_pct: 40 }))).body.outcome, 'unknown', 'on, but still at full');
+    w.tick(1100);
+    w.answer = (n) => { lampAt(100); return { context: `ctx${n}` }; };
+    assert.equal((await w.cmd.run(w.person, light('light.lamp', { brightness_pct: 40 }))).body.outcome, 'done', '102 asked, the lamp made 100 of it');
+    w.tick(1100);
+    lampAt(undefined);
+    w.answer = (n) => ({ context: `ctx${n}` });
+    assert.equal((await w.cmd.run(w.person, light('light.lamp', { brightness_pct: 40 }))).body.outcome, 'unknown', 'no brightness known');
+  } finally { w.done(); }
+});
+
 const heatTo = (temperature) => ({ command: 'climate.set_temperature', entity: 'climate.heat', params: { temperature } });
 const heatAt = (temperature, s = 'heat') => ({ s, a: { ...STATES['climate.heat'].a, temperature }, lc: 2 });
 
