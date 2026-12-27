@@ -9,7 +9,7 @@ import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../loc
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
 import { musicSettings } from './music.js';
-import { planGrid } from './plangrid.js';
+import { lookSelect, planGrid } from './plangrid.js';
 import { kindName, sceneSettings } from './scenes.js';
 import { deviceChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
@@ -150,7 +150,8 @@ export function roomConfigSheet(c, id) {
   const back = `<button type="button" class="icon-btn sheet-back" aria-label="${t('roomcfg.back')}" ${act('room-back', id)}>${icon('back')}</button>`;
   return sheet(c, head, `<section>${eyebrow(t('roomcfg.basics'))}
       <div class="form-grid"><label class="field"><span>${t('roomcfg.name')}</span>${textInput(t('roomcfg.name'), 'room-label', id, name)}</label>
-        <label class="field"><span>${t('roomcfg.floor')}</span>${select({ label: t('roomcfg.floor'), input: 'room-floor', arg: id, options: floorOptions(c, room.floor) })}</label></div></section>
+        <label class="field"><span>${t('roomcfg.floor')}</span>${select({ label: t('roomcfg.floor'), input: 'room-floor', arg: id, options: floorOptions(c, room.floor) })}</label>
+        <label class="field"><span>${t('edit.look')}</span>${lookSelect(c, id, name)}</label></div><p class="muted">${t('edit.lookHint')}</p></section>
     <section>${eyebrow(t('roomcfg.areas'), tn('roomcfg.linkedCount', roomConfig.areas.length))}
       <p class="muted">${t('roomcfg.areasHint')}</p><ul class="ed-list">${areaRows}</ul>${areaPick}</section>
     <section>${eyebrow(t('roomcfg.entities'), tn('roomcfg.shownCount', shownCount))}

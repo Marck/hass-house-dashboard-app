@@ -3,6 +3,7 @@
 import { clamp } from './util.js';
 import { layoutFloor } from './art/planlayout.js';
 import { netSources, EV_SLOTS } from './config.js';
+import { LOOK_ICONS, lookOutside } from './plan.js';
 
 /** The area an entity belongs to: its own, or else the area of its device. */
 export const entityArea = (ha, e) => e.area || (e.device && ha.devices[e.device] ? ha.devices[e.device].area : null) || null;
@@ -51,6 +52,14 @@ function roomMotion(d, shown) {
   return { state: best ? best.motion || null : null, history: best ? best.history : undefined };
 }
 
+/** What the household's choice of how a room looks changes: its icon, and whether it is outside. */
+function lookOf(def, look) {
+  if (!look) return {};
+  const outside = lookOutside(look);
+  const icon = LOOK_ICONS[look] || (def && def.icon) || 'home';
+  return { look, icon, outdoor: outside === null ? Boolean(def && def.outdoor) : outside };
+}
+
 /** Rebuild d.floors and d.rooms from the configuration and the registries. */
 export function applyConfig(d, cfg) {
   // Per-entity options (read-only, ignore when unavailable), for the views and summaries.
@@ -72,6 +81,7 @@ export function applyConfig(d, cfg) {
         icon: 'door',
         size: [3, 3],
         ...d.roomDefs[id],
+        ...lookOf(d.roomDefs[id], cfg.rooms[id].look),
         label: cfg.rooms[id].label,
         pos: cfg.rooms[id].pos,
         floor: fl.id,

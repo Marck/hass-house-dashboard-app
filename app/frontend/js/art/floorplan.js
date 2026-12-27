@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { act, roomName, floorNameRaw } from '../views/parts.js';
 import { roomSummary, lightState } from '../model.js';
 import { playingRooms } from '../music.js';
-import { backToFront, overlaps } from '../plan.js';
+import { backToFront, liesLow, overlaps } from '../plan.js';
 import { iso, groundEllipse, percent } from './iso.js';
 
 const W = 1000;
@@ -93,7 +93,7 @@ function stairs(P, [x, y, w, h], base) {
   return path(`plan-step ${alongY ? 'is-r' : 'is-l'}`, ring(edge)) + path(`plan-step ${alongY ? 'is-l' : 'is-r'}`, fronts) + path('plan-step is-top', tops);
 }
 
-/** What is no room: it is drawn, not tapped. */
+/** What is no ordinary room. Without a link to Home Assistant it is only drawn; a room can look like one too. */
 const PART_ART = {
   terrace: (o) => o.slab(LOW, 'out') + tiles(o.P, o.pos, LOW),
   garden: (o) => o.slab(LOW - 0.08, 'grass') + greenery(o.P, o.pos, LOW - 0.08, o.unit),
@@ -120,7 +120,7 @@ const PART_ART = {
     return slab(LOW - 0.1, 'out') + path('plan-post', posts) + box(P, pos, z, z + 0.12, 'plan-canopy');
   },
   shed({ P, pos: [x, y, w, h] }) {
-    const [front, back] = [0.3, 0.75];
+    const [back, front] = SHED_ROOF;
     return shape('plan-shed is-l', [P(x, y + h, -THICK), P(x + w, y + h, -THICK), P(x + w, y + h, front), P(x, y + h, front)])
       + shape('plan-shed is-r', [P(x + w, y, -THICK), P(x + w, y + h, -THICK), P(x + w, y + h, front), P(x + w, y, back)])
       + shape('plan-shed is-door', [P(x + w * 0.32, y + h, -THICK), P(x + w * 0.62, y + h, -THICK), P(x + w * 0.62, y + h, 0.12), P(x + w * 0.32, y + h, 0.12)])
@@ -128,6 +128,7 @@ const PART_ART = {
   },
 };
 const TALL = ['shed', 'carport', 'stairs'];
+const SHED_ROOF = [0.75, 0.3]; // its height at the back and at the front
 
 /** Soft without a blur filter, which an old tablet repaints slowly: a few larger outlines over each other. */
 function shadow(P, items) {
@@ -150,9 +151,10 @@ export function floorplan(c, floor) {
   const H = Math.max(400, Math.round(((maxX + maxY) * 0.5 + THICK + 0.6) * unit) + PIN_SPACE);
   const P = iso(unit, W / 2 - ((maxX - maxY) * unit * Math.cos(Math.PI / 6)) / 2, (H + PIN_SPACE - ((maxX + maxY) * 0.5 + THICK + 0.6) * unit) / 2);
   // Neighbours at the same height hide each other's sides; outside lies lower.
-  const isLow = (i) => (i.kind === 'room' ? Boolean(i.room.outdoor) : !['hallway', 'balcony'].includes(i.kind));
+  const looks = (i) => (i.kind === 'room' ? i.room.look || 'room' : i.kind);
+  const isLow = (i) => (i.kind === 'room' && !i.room.look ? Boolean(i.room.outdoor) : liesLow(looks(i)));
   const hidden = (item) => {
-    const same = items.filter((o) => o !== item && o.kind !== 'stairs' && isLow(o) === isLow(item) && !TALL.includes(o.kind));
+    const same = items.filter((o) => o !== item && o.kind !== 'stairs' && isLow(o) === isLow(item) && !TALL.includes(looks(o)));
     return (x, y) => same.some(({ pos: [ox, oy, w, h] }) => x > ox && x < ox + w && y > oy && y < oy + h);
   };
 
@@ -188,10 +190,12 @@ export function floorplan(c, floor) {
 
     const small = w * unit < 110 || depth * unit < 90;
     const sum = roomSummary(d, item.id);
-    const z = room.outdoor ? LOW : 0;
-    const [cx, cy] = P(x + w / 2, y + depth / 2, z);
+    const z = isLow(item) ? LOW : 0;
+    // Everything about a shed is on its roof: that covers the ground.
+    const roof = looks(item) === 'shed';
+    const [cx, cy] = P(x + w / 2, y + depth / 2, roof ? (SHED_ROOF[0] + SHED_ROOF[1]) / 2 : z);
     const classes = ['plan-room'];
-    if (room.outdoor) classes.push('is-outdoor');
+    if (isLow(item)) classes.push('is-outdoor');
     if (sum.on) classes.push('is-lit');
     if (s.room === item.id) classes.push('is-selected');
 
@@ -207,17 +211,19 @@ export function floorplan(c, floor) {
     }
     room.lights.forEach((lid, i, all) => {
       if (lightState(d, lid) !== 'on') return;
-      const [lx, ly] = P(x + (w * (i + 1)) / (all.length + 1), y + depth * 0.78, z);
+      const [lx, ly] = P(x + (w * (i + 1)) / (all.length + 1), y + depth * 0.78, roof ? SHED_ROOF[1] + 0.1 : z);
       marks += `<circle class="plan-lamp" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5"/>`;
     });
     // The pin floats above the room: its shadow says where.
     if (!small) marks += oval('plan-spot', unit * 0.3, unit * 0.15);
 
     const green = room.icon === 'tree';
-    const ground = !room.outdoor ? glass('', sum.on ? 'lit' : 'top')
+    const lit = (paint) => (z2, fill) => paint(z2, sum.on ? 'lit' : fill);
+    const ground = PART_ART[looks(item)] ? PART_ART[looks(item)]({ P, pos, unit, slab: lit(slab), glass: lit(glass), inside: false })
+      : !isLow(item) ? glass('', sum.on ? 'lit' : 'top')
       : slab(LOW, sum.on ? 'lit' : green ? 'grass' : 'out') + (green ? greenery(P, pos, LOW, unit) : tiles(P, pos, LOW));
     shapes += `<g class="${classes.join(' ')}" data-action="room" data-arg="${item.id}">${ground}${marks}</g>`;
-    if (sum.attention) outlines += shape('plan-attn', top(z));
+    if (sum.attention) outlines += shape('plan-attn', roof ? [P(x, y, SHED_ROOF[0]), P(x + w, y, SHED_ROOF[0]), P(x + w, y + depth, SHED_ROOF[1]), P(x, y + depth, SHED_ROOF[1])] : top(z));
 
     const name = roomName(c, item.id);
     const temp = room.temp === undefined ? '' : f.temp(room.temp, 0);

@@ -5,7 +5,7 @@ import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
 import { esc } from '../util.js';
 import { act, cardGrid, pageTitle, weatherText } from './parts.js';
 import { evCard } from './ev.js';
-import { houseButton, houseEditor } from './house.js';
+import { houseButton, houseEditor, plotRoom } from './house.js';
 
 /**
  * Live: only what Home Assistant provides; irrigation and the generator are not live, so they are left out.
@@ -64,7 +64,7 @@ function hero(c) {
   const items = flowItems(c).filter((item) => !item.key.startsWith('zone_') || anchors(c.cfg.house)[item.key]);
   const art = s.layout === 'phone'
     ? `<div class="flow-grid">${items.map((item) => callout(c, item, '')).join('')}</div>`
-    : `<div class="property-art">${propertyArt(t('energy.artLabel'), c.cfg.house, items.map((item) => item.key))}${items.map((item) => callout(c, item, chipStyle(c.cfg.house, item.key))).join('')}</div>`;
+    : `<div class="property-art">${propertyArt(t('energy.artLabel'), c.cfg.house, items.map((item) => item.key), true, plotRoom(c))}${items.map((item) => callout(c, item, chipStyle(c.cfg.house, item.key))).join('')}</div>`;
   if (e.live) {
     return `<section class="card hero">
     ${liveStatus(c)}

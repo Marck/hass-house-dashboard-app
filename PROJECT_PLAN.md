@@ -128,6 +128,10 @@ Additional requirements:
   - The floor plan is drawn as a see-through 3D model.
   - Every home card can go to the left or right column, above or under the floor plan, or to the bottom row. The default stays as it was.
   - The house on the energy screen is arranged by the household as well: the house, extension, sheds, carport, gardens in front and behind, terraces, paths, pool, trees, hedges, battery, generator and solar panels each get a place and size on a grid; panels are chosen per roof, watering per garden, and the drawing can be turned a quarter at a time. The labels and energy lines follow. The automatic layout is the arrangement the drawing always had: a made-up house that holds nothing about a real one.
+- Added 2026-12-27, at the owner's request: what is drawn and what is in Home Assistant are one.
+  - A part on a floor (all but stairs) can be linked to a Home Assistant area. It is then that area's room, in the same place, with its devices. The area's room moves there; an area of a larger room is taken out of it, so its devices are never in two places.
+  - A room has a look: room, garden, terrace, balcony, pool, hallway, carport or shed. Without a choice the name of its area decides, as before. A garden, terrace, balcony, pool or carport is outside, for the lights-outside buttons too; a room or hallway is not; a shed goes by its name.
+  - A garden, terrace, path, pool, extension, shed or carport of the house on the energy screen can open a room, and lights up when a lamp there is on. The floor plan and the plot stay two arrangements: one shows a floor, the other the plot.
 - User-entered labels are shown as typed in both languages, escaped on output, and never committed, logged or included in fixtures, screenshots or documentation.
 - Phase 1 stores this configuration in the browser only. Phase 2 stores it in the dashboard backend so all devices share it. The dashboard does not write to the Home Assistant floor or area registry.
 
@@ -792,13 +796,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.28.1, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.29.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.28.1 (2026-12-27). Work merged after that is not in production yet.
+Production runs release v0.29.0 (2026-12-27). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1102,6 +1106,7 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.29.0 (2026-12-27, owner's go): parts of a floor linked to Home Assistant areas, a look per room, and the house on the energy screen linked to rooms (section 2.7). A garden on a floor was only a drawing until now, next to the garden that is a room. In that drawing the name of a garden behind the house now stands on the garden instead of on the roof.
 - Released v0.28.1 (2026-12-27): switching a room's lights or the lights outside said "The device did not report a change" while every lamp had switched within a second. It happened when a light group and its own lamps were switched in one tap: Home Assistant then reports the change under one of the two commands only. A light now also counts as done when it is on or off (and as bright) as asked; one that is not still gives the message after 5 seconds.
 - Released v0.28.0 (2026-12-27, owner's go), after the owner's review of the four screens:
   - Floors, the cards on the home screen and the house on the energy screen can be arranged by hand, with buttons or by dragging (section 2.7). A floor and the plot are seen from above, on a grid.

@@ -3,6 +3,8 @@
 // site. Two drawings over each other: the plot, which stands still, and the
 // moving lines, so a tablet repaints only those.
 import { esc, pts } from '../util.js';
+import { icon } from '../icons.js';
+import { act } from '../views/parts.js';
 import { hasPanels, turned } from '../house.js';
 import { backToFront, isFree } from '../plan.js';
 import { iso, percent } from './iso.js';
@@ -12,6 +14,7 @@ const SUN = [850, 96];
 const EDGE = 0.5; // ground around everything that stands on the plot
 const WING_H = 1.35;
 const CANOPY = 1.25;
+const lying = ['garden', 'terrace', 'path', 'pool']; // flat on the ground
 
 const poly = (cls, points) => `<polygon class="${cls}" points="${pts(points)}"/>`;
 const area = (points) => `M${points.map((p) => pts([p])).join('L')}Z`;
@@ -46,6 +49,23 @@ function scene(house) {
 }
 
 const middle = ({ pos: [x, y, w, d] }) => [x + w / 2, y + d / 2];
+/**
+ * Where to point at something that lies on the ground: its middle, or the nearest spot of it that no building stands in
+ * front of. A back garden is there as much as a front one, and its name on the roof would be the name of the house.
+ */
+function groundSpot({ P, house, items }, item) {
+  const [mx, my] = middle(item);
+  if (!lying.includes(item.kind)) return P(mx, my);
+  const tall = items.filter((o) => ['house', 'wing', 'shed'].includes(o.kind)).map((o) => ({ pos: o.pos, h: heightOf(house, o) }));
+  const near = 0.4; // room for the name itself
+  // Seen from here a point at height t covers the ground t further back in both directions.
+  const covered = ([gx, gy]) => tall.some(({ pos: [x, y, w, d], h }) => Math.max(x - near - gx, y - near - gy, 0) <= Math.min(x + w + near - gx, y + d + near - gy, h));
+  const [x, y, w, d] = item.pos;
+  const along = (from, size) => steps(Math.floor((size - 0.8) / 0.25) + 1).map((i) => from + 0.4 + i * 0.25);
+  const far = ([a, b]) => (a - mx) ** 2 + (b - my) ** 2;
+  const spots = [[mx, my]].concat(along(x, w).flatMap((a) => along(y, d).map((b) => [a, b]))).filter((spot) => !covered(spot));
+  return P(...(spots.length ? spots.reduce((best, spot) => (far(spot) < far(best) ? spot : best)) : [mx, my]));
+}
 function panelSpot({ P, house }, item) {
   const [x, y] = middle(item);
   if (item.kind === 'house' && house.roof === 'gable') {
@@ -67,7 +87,7 @@ function labels(sc) {
     solar: panels ? panelSpot(sc, panels) : [SUN[0], SUN[1] + 46],
     battery: P(...middle(one('battery')), 0.5), generator: P(...middle(one('generator')), 0.4),
   };
-  items.filter((item) => item.water).slice(0, 4).forEach((item, i) => { at[`zone_0${i + 1}`] = P(...middle(item)); });
+  items.filter((item) => item.water).slice(0, 4).forEach((item, i) => { at[`zone_0${i + 1}`] = groundSpot(sc, item); });
   const [T, L, B, R] = [P(0, 0), P(0, Y), P(X, Y), P(X, 0)];
   const spot = (a, b, k, dx, dy) => [Math.min(W - 112, Math.max(112, between(a[0], b[0], k) + dx)), Math.min(H - 36, Math.max(40, between(a[1], b[1], k) + dy))];
   const free = [spot(L, T, 0.5, 0, -115), spot(L, T, 0.12, 0, -90), spot(T, R, 0.78, 0, -62), spot(L, B, 0.04, 10, 72), spot(L, B, 0.4, -34, 84), spot(L, B, 0.8, -56, 104),
@@ -130,7 +150,7 @@ function solar(corner, wide, deep) {
   return poly('art-panel', [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)]) + poly('art-shine', [corner(0.06, 0), corner(0.3, 0), corner(0.62, 1), corner(0.38, 1)]) + path('art-panel-grid', grid);
 }
 
-function drawing({ P, X, Y, house, items, front }, has) {
+function drawing({ P, X, Y, house, items, front }, has, roomOf) {
   const { flat, box, joints, oval, shade } = tools(P);
   const plane = (x0, x1, y0, z0, y1, z1) => (u, v) => P(between(x0, x1, u), between(y0, y1, v), between(z0, z1, v));
   const row = (len) => steps(Math.max(1, Math.round(len / 1.65))).map((i, _, all) => ((i + 0.5) * len) / all.length);
@@ -223,14 +243,20 @@ function drawing({ P, X, Y, house, items, front }, has) {
     },
   };
 
-  const lying = ['garden', 'terrace', 'path', 'pool'];
   const standing = items.filter((item) => !lying.includes(item.kind));
   // A parasol on a terrace, unless something stands there.
   items.filter((item) => item.kind === 'terrace').forEach(({ id, pos }) => {
     const table = { id: `${id}-table`, kind: 'table', layer: 'up', pos: [pos[0] + pos[2] / 2 - 0.5, pos[1] + pos[3] / 2 - 0.5, 1, 1] };
     if (isFree(standing.concat(items.filter((i) => i.kind === 'pool')), table, table.pos)) standing.push(table);
   });
-  const show = (item) => draw[item.kind](item.pos, item);
+  const show = (item) => {
+    const room = item.room && roomOf(item.room);
+    const art = draw[item.kind](item.pos, item);
+    if (!room) return art;
+    const [x, y, w, d] = item.pos;
+    const glow = room.on && (lying.includes(item.kind) || item.kind === 'carport') ? flat('art-glow', x, y, x + w, y + d) : '';
+    return `<g class="art-room${room.on ? ' is-on' : ''}" data-action="room" data-arg="${esc(item.room)}">${lying.includes(item.kind) ? art + glow : glow + art}</g>`;
+  };
   const small = ({ kind, pos: [x, y] }) => ({ tree: oval('art-shade', x + 0.5, y + 0.5, 7, 0, 21, 8), cypress: oval('art-shade', x + 0.5, y + 0.5, 5, 0, 13, 5), bush: oval('art-shade', x + 0.5, y + 0.5, 4, -1, 18, 7), table: oval('art-shade', x + 0.5, y + 0.5, 4, 2, 30, 12) }[kind] || '');
   const shadows = path('art-shade', standing.filter((item) => ['house', 'wing', 'shed', 'carport', 'solar'].includes(item.kind)).map((item) => shade(item.pos, Math.min(2, heightOf(house, item) * 0.6))).join('')) + standing.map(small).join('');
   return poly('art-ground-l', [P(0, Y), P(X, Y), P(X, Y, -0.5), P(0, Y, -0.5)]) + poly('art-ground-r', [P(X, 0), P(X, Y), P(X, Y, -0.5), P(X, 0, -0.5)]) + flat('art-ground', 0, 0, X, Y)
@@ -240,9 +266,10 @@ function drawing({ P, X, Y, house, items, front }, has) {
 /**
  * The drawing. `shown` are the callouts on it: what a house does not have (a
  * battery, watering) is not drawn either, and no line leads to nothing. A
- * drawing without callouts has no lines to them.
+ * drawing without callouts has no lines to them. roomOf(id): the linked room as { name, on, status }, so it can be
+ * opened from here and lights up with its lamps.
  */
-export function propertyArt(label, house, shown = Object.keys(anchors(house)), callouts = true) {
+export function propertyArt(label, house, shown = Object.keys(anchors(house)), callouts = true, roomOf = () => null) {
   const sc = scene(house);
   const { P, H, items } = sc;
   const spots = sc.anchors;
@@ -251,7 +278,15 @@ export function propertyArt(label, house, shown = Object.keys(anchors(house)), c
   const sun = `<circle class="art-sun-halo" cx="${sx}" cy="${sy}" r="46"/><circle class="art-sun" cx="${sx}" cy="${sy}" r="22"/>
     <path class="art-sun-rays" d="M${sx},${sy - 34}v-10M${sx},${sy + 34}v10M${sx - 34},${sy}h-10M${sx + 34},${sy}h10M${sx - 24},${sy - 24}l-7,-7M${sx + 24},${sy - 24}l7,-7M${sx - 24},${sy + 24}l-7,7M${sx + 24},${sy + 24}l7,7"/>`;
   const leaders = !callouts ? '' : Object.keys(spots).filter(has).map((key) => spots[key]).map(({ at, chip }) => `<path class="art-leader" d="${line(at, chip)}"/><circle class="art-leader-dot" cx="${at[0].toFixed(1)}" cy="${at[1].toFixed(1)}" r="3"/>`).join('');
-  const names = items.filter((item) => item.label).map((item) => { const [x, y] = P(...middle(item)); return `<span class="plan-tag" data-style="left:${percent(x, W)};top:${percent(y, H)}">${esc(item.label)}</span>`; }).join('');
+  const names = items.map((item) => {
+    const room = item.room && roomOf(item.room);
+    if (!room && !item.label) return '';
+    const [x, y] = groundSpot(sc, item);
+    const at = `data-style="left:${percent(x, W)};top:${percent(y, H)}"`;
+    const name = esc(item.label || room.name);
+    return room ? `<button type="button" class="plan-link${room.on ? ' is-on' : ''}" ${at} aria-label="${[name, room.status].filter(Boolean).join(', ')}" ${act('room', item.room)}><span class="plan-tag">${room.on ? icon('bulb') : ''}${name}</span></button>`
+      : `<span class="plan-tag" ${at}>${name}</span>`;
+  }).join('');
 
   // Only what flows: the sun to everything with panels, the panels to the battery, the water through the gardens.
   const panels = items.filter(hasPanels);
@@ -259,7 +294,7 @@ export function propertyArt(label, house, shown = Object.keys(anchors(house)), c
   const store = has('solar') && panels.length && has('battery') ? path('art-flow is-store', line(spots.solar.at, spots.battery.at)) : '';
   const beds = items.filter((item) => item.water).map(({ pos: [x, y, w, d] }) => (w >= d ? [P(x + 0.35, y + d / 2), P(x + w - 0.35, y + d / 2)] : [P(x + w / 2, y + 0.35), P(x + w / 2, y + d - 0.35)]));
   const water = has('zone_01') || has('zone_02') ? path('art-water', beds.map(([a, b]) => line(a, b)).join('')) : '';
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${drawing(sc, has)}${leaders}${sun}</svg><svg class="art-moving" viewBox="0 0 ${W} ${H}" aria-hidden="true">${sunlight}${store}${water}</svg>${names}`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${drawing(sc, has, roomOf)}${leaders}${sun}</svg><svg class="art-moving" viewBox="0 0 ${W} ${H}" aria-hidden="true">${sunlight}${store}${water}</svg>${names}`;
 }
 
 export function chipStyle(house, key) {

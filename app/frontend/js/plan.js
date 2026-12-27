@@ -8,6 +8,17 @@ export const PART_SIZES = {
 };
 export const PLAN_PARTS = Object.keys(PART_SIZES);
 export const PARTS_MAX = 20;
+/**
+ * How a room can look: as an ordinary room or as one of the parts. Without a choice the name of its Home Assistant
+ * area decides. Stairs stand in a room, so they stay a part: their lamps belong to that room.
+ */
+export const ROOM_LOOKS = ['room', ...PLAN_PARTS.filter((kind) => kind !== 'stairs')];
+const OUTSIDE = ['terrace', 'balcony', 'garden', 'pool', 'carport'];
+/** Whether a room with that look is outside; null: the look does not say (a shed goes by its name). */
+export const lookOutside = (look) => (OUTSIDE.includes(look) ? true : ['room', 'hallway'].includes(look) ? false : null);
+export const LOOK_ICONS = { terrace: 'sun', balcony: 'sun', garden: 'tree', pool: 'drop', hallway: 'stairs', carport: 'car', shed: 'home' };
+/** What lies lower than the floor of the house: everything that is no room, hallway or balcony. */
+export const liesLow = (kind) => !['room', 'hallway', 'balcony'].includes(kind);
 export const GRID = 0.5;
 export const MIN_SIZE = 1;
 export const MAX_SIZE = 14;
