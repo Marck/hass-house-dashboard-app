@@ -57,6 +57,7 @@ const ANSWER_MS = 10_000; // no answer from Home Assistant: unknown
 const SETTLE_MS = 5_000; // a state change with the call's context within this: done
 const SLOW_MS = 15_000; // the same for heating and air conditioning, by the state itself
 const LOOK_MS = 200;
+const BRIGHTNESS_OFF = 4; // of 255: a lamp rounds to its own steps
 
 // Media player features (Home Assistant's MediaPlayerEntityFeature).
 const FEATURE = { PAUSE: 1, VOLUME_SET: 4, PREVIOUS: 16, NEXT: 32, STOP: 4096, PLAY: 16384 };
@@ -72,16 +73,20 @@ const bound = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const EVERYDAY = 'everyday';
 const ELEVATED = 'elevated';
 // params: each allowed key with its type, bounds or list; needs: a capability the entity must have now;
-// reached: whether the entity is as asked, for devices that can be slow to say so.
+// reached: whether the entity is as asked. For a light that is done too, next to a change with the call's context:
+// a lamp that is commanded together with its group reports only one of the two contexts.
+// slow: only `reached` counts, and it gets longer (heating and air conditioning).
 // many: one request may name several entities, each checked as if it came alone.
 // enable: the household must have enabled the entity for commands; group: no entity, every one of a domain.
 const media = (bit) => ({ category: 'music', class: EVERYDAY, needs: supports(bit), params: {} });
-const mode = (key, list, more = {}) => ({ ...more, category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } },
+const lamp = (on) => (params, st) => st.s === (on ? 'on' : 'off')
+  && (!on || params.brightness_pct === undefined || Math.abs(Number(st.a && st.a.brightness) - params.brightness_pct * 2.55) <= BRIGHTNESS_OFF);
+const mode = (key, list, more = {}) => ({ ...more, slow: true, category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } },
   reached: (params, st) => (key === 'hvac_mode' ? st.s : st.a && st.a[key]) === params[key] });
 export const COMMANDS = Object.freeze({
-  'light.turn_on': { category: 'lights', class: EVERYDAY, many: true, params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
-  'light.turn_off': { category: 'lights', class: EVERYDAY, many: true, params: {} },
-  'light.all_off': { category: 'lights', class: ELEVATED, confirm: true, group: 'light', params: {} },
+  'light.turn_on': { category: 'lights', class: EVERYDAY, many: true, reached: lamp(true), params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
+  'light.turn_off': { category: 'lights', class: EVERYDAY, many: true, reached: lamp(false), params: {} },
+  'light.all_off': { category: 'lights', class: ELEVATED, confirm: true, group: 'light', reached: lamp(false), params: {} },
   'media_player.media_play': media(FEATURE.PLAY),
   'media_player.media_pause': media(FEATURE.PAUSE),
   'media_player.media_next_track': media(FEATURE.NEXT),
@@ -89,7 +94,7 @@ export const COMMANDS = Object.freeze({
   'media_player.media_stop': media(FEATURE.STOP),
   'media_player.volume_set': { ...media(FEATURE.VOLUME_SET), params: { volume_level: { type: 'number', min: 0, max: 1, required: true } } },
   'climate.set_temperature': {
-    category: 'climate', class: EVERYDAY,
+    category: 'climate', class: EVERYDAY, slow: true,
     reached: (params, st) => Boolean(st.a) && Math.abs(st.a.temperature - params.temperature) < 0.01,
     params: { temperature: { type: 'number', required: true, range: (st) => [bound(st.a && st.a.min_temp), bound(st.a && st.a.max_temp)] } },
   },
@@ -385,14 +390,15 @@ export function createCommands({
 
   /**
    * What became of an accepted call: done with a state change that carries its context, unknown without one in time.
-   * A thermostat can take longer than the 5 seconds Home Assistant keeps that context (CONTEXT_RECENT_TIME_SECONDS),
-   * so a command with `reached` is done when the entity is as asked. A newer command to the entity ends the wait.
+   * A light is also done when it is as asked: Home Assistant keeps one context per entity, so of a lamp and its group
+   * switched together one call never sees its own. A thermostat (`slow`) can take longer than the 5 seconds that
+   * context is kept (CONTEXT_RECENT_TIME_SECONDS), so there only its state counts. A newer command ends the wait.
    */
   function settle({ outcome, context }, entity, spec, params) {
     if (outcome !== 'accepted' || !settleMs) return outcome;
-    const asAsked = () => { const st = ha.rawState(entity); return Boolean(st && spec.reached(params, st)); };
+    const asAsked = () => { const st = spec.reached && ha.rawState(entity); return Boolean(st && spec.reached(params, st)); };
     let changed = seen.delete(context);
-    if (spec.reached ? asAsked() : changed) return 'done';
+    if ((changed && !spec.slow) || asAsked()) return 'done';
     if (!context && !spec.reached) return 'unknown';
     return new Promise((done) => {
       let look;
@@ -403,14 +409,13 @@ export function createCommands({
         if (settling.get(entity) === end) settling.delete(entity);
         done(result);
       };
-      // A lamp that was on already, for one, is not reported as done.
-      const wait = setTimeout(() => end(changed ? 'done' : 'unknown'), spec.reached ? slowMs : settleMs);
+      const wait = setTimeout(() => end(changed ? 'done' : 'unknown'), spec.slow ? slowMs : settleMs);
       if (wait.unref) wait.unref();
       if (spec.reached) {
         look = setInterval(() => { if (asAsked()) end('done'); }, LOOK_MS);
         if (look.unref) look.unref();
       }
-      if (context) waiters.set(context, () => { changed = true; if (!spec.reached || asAsked()) end('done'); });
+      if (context) waiters.set(context, () => { changed = true; if (!spec.slow || asAsked()) end('done'); });
       settling.set(entity, end);
     });
   }
