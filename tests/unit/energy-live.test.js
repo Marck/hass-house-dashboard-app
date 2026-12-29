@@ -46,6 +46,18 @@ test('a house without a battery: totals, shares and power from the chosen sensor
   assert.deepEqual(utilities.water, { today: 0.2, unit: 'm³', flow: { value: 6, unit: 'L/min' } });
 });
 
+test('the shares name their kWh: the same solar power is a small part of the use and a large part of the production', () => {
+  const today = { 'sensor.solar_total': 3, 'sensor.in_t1': 5, 'sensor.in_t2': 3, 'sensor.out_t1': 1 };
+  const { energy } = buildEnergy({ ...SNAP, today }, STATES, AUTO, {}, NOW);
+  const { own, solarHome, autarky, solarUsed, consumed } = energy.balance;
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a}, not ${b}`);
+  near(own, 2, 'used without the grid');
+  near(solarHome, own, 'without a battery both are the solar power that stayed at home');
+  near(autarky, (100 * own) / consumed, 'a share of the use');
+  near(solarUsed, (100 * solarHome) / 3, 'a share of the production');
+  assert.ok(autarky <= 20 && solarUsed > 60);
+});
+
 test('unavailable is never 0: one missing part makes a total unknown', () => {
   const snap = { ...SNAP, today: { ...SNAP.today, 'sensor.out_t1': null } };
   const states = { ...STATES, 'sensor.pv_power': st('unavailable', 'W', { device_class: 'power' }) };
@@ -56,6 +68,7 @@ test('unavailable is never 0: one missing part makes a total unknown', () => {
   assert.equal(energy.today.consumed, null);
   assert.equal(energy.balance.autarky, null);
   assert.equal(energy.balance.solarUsed, null);
+  assert.deepEqual([energy.balance.own, energy.balance.solarHome], [null, null]);
   assert.equal(reading({ x: st(5, 'BTU/h') }, 'x'), null, 'an unknown power unit is not guessed');
 });
 

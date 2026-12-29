@@ -34,7 +34,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 |---|---|
 | Home | The floor plan is sharp and every room can be tapped. No sideways scrolling. The top bar fits. |
 | Room sheet | Opens and closes. The temperature slider follows the finger for AC and heating. Lights and switches toggle on the first tap. A lamp that can dim has a slider: it follows the finger, and the lamp ends where it was let go. |
-| Music | Play, pause, previous and next answer at once. The volume follows the finger; each speaker of a playing group has its own. Stopping one speaker leaves the others playing. |
+| Music | Play, pause, previous and next answer at once. The volume follows the finger; each speaker of a playing group has its own. Minus and plus change it by one, also when tapped quickly, and never zoom the page. Stopping one speaker leaves the others playing. |
 | Scenes and scripts | A chosen one asks for a second tap, on a tablet for the household PIN, and starts once. |
 | Weather | Home and Energy show the temperature and the weather in words, as Home Assistant does. |
 | Pull to close | Pull a sheet down by its handle: it follows the finger, closes when let go far enough or with a flick, and springs back after a short slow pull. In a sheet scrolled down, pulling scrolls first. The setup and the PIN pad cannot be pulled away. |
@@ -101,4 +101,7 @@ One row per check, never a single overall pass: a check counts as verified only 
 
 | Date | Device and system | Commit | Check (row of the checklist or budget) | Result: pass, fail or limited | Notes |
 |---|---|---|---|---|---|
-| | | | | | |
+| 2026-12-28 to 29 | The tablet, a real device, Safari 15.6.8 | v0.29.0 (`92735bf`) | Endurance, 24 hours: live view | Pass | Still live after 24 hours, reported by the owner. The backend did not restart, lost no connection and logged no error |
+| 2026-12-28 to 29 | Same | Same | Endurance, 24 hours: speed | Pass | As fast as at the start, by feel; the budgets were not measured |
+| 2026-12-28 to 29 | Same | Same | Screen stays on | Pass | With the settings under "A wall tablet" |
+| 2026-12-28 to 29 | Same | Same | Endurance, 24 hours: no reload by itself | Limited | None noticed, but nobody watched it all the time and neither the page nor the server records a reload |

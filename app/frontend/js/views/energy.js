@@ -158,8 +158,8 @@ function liveBalanceCard({ d, t, f }) {
   const b = d.energy.balance;
   const row = (cls, title, sub, value) => `<li><i class="dot ${cls}"></i><span><b>${title}</b><small>${sub}</small></span><strong>${value}</strong></li>`;
   const rows = [
-    b.autarky !== null && row('is-teal', t('balance.autarky'), t('balance.autarkyLive'), f.pct(b.autarky)),
-    b.solarUsed !== null && row('is-amber', t('balance.solarUsed'), t('balance.solarUsedLive'), f.pct(b.solarUsed)),
+    b.autarky !== null && row('is-teal', t('balance.autarky'), t('balance.autarkyLive', { own: f.num(b.own, 1), total: f.unit(b.consumed, 'kWh', 1) }), f.pct(b.autarky)),
+    b.solarUsed !== null && row('is-amber', t('balance.solarUsed'), t('balance.solarUsedLive', { own: f.num(b.solarHome, 1), total: f.unit(d.energy.today.solar, 'kWh', 1) }), f.pct(b.solarUsed)),
     b.forecastPct !== null && row('is-blue', t('balance.forecast'), t('balance.forecastSub', { done: f.num(d.energy.today.solar, 1), total: f.unit(b.forecastTotal, 'kWh', 1) }), f.pct(b.forecastPct)),
     b.consumed !== null && row('is-muted', t('balance.consumed'), t('balance.consumedSub'), f.unit(b.consumed, 'kWh', 1)),
   ].filter(Boolean);

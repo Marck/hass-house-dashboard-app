@@ -46,6 +46,13 @@ export function volumeMembers(d, t) {
 /** Whether a player's volume is known and can be set. Home Assistant leaves the volume out for a player that is off. */
 export const hasVolume = (p) => can(p, 'volume') && p.state !== 'off';
 
+/** The volume after a tap on plus (1) or minus (-1), from the one on the screen; null when it cannot go there. */
+export function stepVolume(p, by) {
+  if (!p || !hasVolume(p)) return null;
+  const next = clamp(p.volume + Number(by), 0, 100);
+  return Number.isFinite(next) && next !== p.volume ? next : null;
+}
+
 /** Managed players that exist, in the user's order, and the configured ones that do not. */
 export function managed(d, cfg) {
   return {

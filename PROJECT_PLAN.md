@@ -1,6 +1,6 @@
 # Home Assistant Dashboard: Project Plan
 
-**Status:** In production since 2026-12-21, with live data; device commands on since 2026-12-24. Open: the checks on the real tablet and phone (`docs/device-testing.md`). Details in section 11.  
+**Status:** In production since 2026-12-21, with live data; device commands on since 2026-12-24. The real tablet ran it for 24 hours (2026-12-29). Open: the other checks on the real tablet and phone (`docs/device-testing.md`). Details in section 11.  
 **Delivery model:** Approval-gated. No implementation phase begins without explicit approval.  
 **Repository visibility:** Public from day one. Treat every committed byte, Git history entry, build log, artifact, issue, screenshot, and test fixture as public.
 
@@ -198,6 +198,7 @@ An extension of the existing music card, not a separate music application.
 - A compact overview lists every active speaker and group: name, room, status, title, artist and small artwork where available. An item opens its controls. It takes the place of the tabs when switched on in the settings; tabs are the default. Decision 2026-11-16, after the owner saw both on one card: they named the same targets twice.
 - Speakers and groups are told apart by icon and text. A member of an active group is not shown as a session of its own while it plays what the group plays.
 - Controls for the selected target: play and pause, previous and next, volume, stop casting, status, title, artist, artwork. Only controls the selected player supports are shown.
+- Every volume slider stands between a minus and a plus, which change the volume by 1 of 100 (added 2026-12-29).
 - While a group plays, each of its speakers has a volume slider of its own under the group's (added 2026-12-25). A speaker that is off or unavailable shows that instead: Home Assistant gives no volume for it.
 - A room's screen has the music of its own speakers (added 2026-12-25): what plays, previous, play or pause and next, and the volume of the speakers in that room only. A speaker that plays along with a group is played and paused through that group.
 - A speaker without an area in Home Assistant belongs to the room whose area has exactly its name; a scene or script without one to the area its name starts with. An area set in Home Assistant wins.
@@ -705,7 +706,7 @@ Result
 - [x] Desktop tested.
 - [x] Core functionality does not depend on unsupported browser APIs. `eslint-plugin-compat` against the supported browsers.
 - [x] No avoidable heavy animation or excessive resource usage. Only the energy flow, off with reduced motion.
-- [x] Long-running WebSocket behavior stable from Phase 2 onward. (In production, 2026-12-25 to 26: the backend held one connection to Home Assistant for more than 27 hours, without a restart or a reconnect. Its memory rose, but stayed under half of its limit. A paired browser had the dashboard open for 26 hours without a reload and was still connected; the page's memory did not grow. The 24 hours on the tablet itself are a check of their own, `docs/device-testing.md`.)
+- [x] Long-running WebSocket behavior stable from Phase 2 onward. (In production, 2026-12-25 to 26: the backend held one connection to Home Assistant for more than 27 hours, without a restart or a reconnect. Its memory rose, but stayed under half of its limit. A paired browser had the dashboard open for 26 hours without a reload and was still connected; the page's memory did not grow. On the tablet itself, 2026-12-28 to 29: still live and as fast after 24 hours, `docs/device-testing.md`.)
 
 ## 9. Suggested repository structure
 
@@ -795,14 +796,14 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 |---|---|---|
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
-| Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; none is verified on the tablet or the phone |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.29.0, commands on. Open: the device tests (7.6) |
+| Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.30.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
-| Target-device testing | Not started | Only "the preview opens on the tablet after login" (2026-11-16, reported). The checklist in `docs/device-testing.md` has not been run on any device |
+| Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.29.0 (2026-12-27). Work merged after that is not in production yet.
+Production runs release v0.30.0 (2026-12-29). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -812,8 +813,8 @@ Production runs release v0.29.0 (2026-12-27). Work merged after that is not in p
 | 4. Home Assistant, read-only | Yes | Yes | Yes: connected to the real instance, one reconnect seen in the log | n/a |
 | 5. Configuration in the backend | Yes | Yes, including the sync between devices | Reported: browser checks against the real backend | Not tested |
 | 6. Live states, backend | Yes | Yes, including the allowlist filter (every domain since 2026-11-29) and the address and location drops | Yes: every state it served was scanned on 2026-11-25 (v0.2.0) and with the allowlist on 2026-11-29 (v0.5.0): no address, coordinate, account or tracker id, geocoded address, Wi-Fi name or picture address | n/a |
-| 6b. Live states, frontend | Yes | Yes | Yes: every screen with live data in production (2026-12-25) | Not tested |
-| Theme from the sun state | Yes | Yes | Partly: dark after sunset in production (2026-12-25); the change at sunrise not watched | Not tested |
+| 6b. Live states, frontend | Yes | Yes | Yes: every screen with live data in production (2026-12-25) | Partly: still live and as fast after 24 hours on the tablet (2026-12-29, reported); not checked per screen, nor on the phone |
+| Theme from the sun state | Yes | Yes | Yes, in production: dark after sunset (2026-12-25), light after sunrise in a page that stayed open (2026-12-26) | Not tested |
 | Registry changes at once | Yes | Yes | Partly: the real instance accepts the subscriptions (no refusal in the log, 2026-11-24) | n/a |
 | 7. Energy and climate, read-only, with gas and water | Yes | Yes | Yes: with live data in production (2026-12-25) | Not tested |
 | 8. Network sources, read-only | Yes | Yes, including the privacy of the map | Partly: the map builder run against the real instance (2026-11-25), no address in its output; in v0.3.0, the screen was not inspected | Not tested |
@@ -1106,6 +1107,11 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.30.0 (2026-12-29), three requests of the owner after the 24 hours on the tablet:
+  - A minus and a plus beside every volume slider, one step per tap. Several quick taps count up at once on the screen; the speaker gets the last value.
+  - The daily balance says of how much each share is, such as "2 of 10 kWh used, not from the grid" and "2 of 3 kWh solar, used at home". The percentages were right, but a small one next to a large one looked like a mistake.
+  - The build date in the settings is written with the day first.
+- Tested on the real tablet (2026-12-28 to 29, v0.29.0): 24 hours with the screen on. The view was still live and as fast as at the start. Whether the page reloaded in between was not watched. The backend ran on without a restart, a lost connection to Home Assistant or an error; its memory went from 34 to 36 MB.
 - Released v0.29.0 (2026-12-27, owner's go): parts of a floor linked to Home Assistant areas, a look per room, and the house on the energy screen linked to rooms (section 2.7). A garden on a floor was only a drawing until now, next to the garden that is a room. In that drawing the name of a garden behind the house now stands on the garden instead of on the roof.
 - Released v0.28.1 (2026-12-27): switching a room's lights or the lights outside said "The device did not report a change" while every lamp had switched within a second. It happened when a light group and its own lamps were switched in one tap: Home Assistant then reports the change under one of the two commands only. A light now also counts as done when it is on or off (and as bright) as asked; one that is not still gives the message after 5 seconds.
 - Released v0.28.0 (2026-12-27, owner's go), after the owner's review of the four screens:
@@ -1152,7 +1158,7 @@ Resolve these at the appropriate gate; do not block the planning document on det
 - [x] Owner: confirm the namespace decision A8 (own namespace, as deployed) as authoritative (section 2.6). Confirmed 2026-11-23.
 - [x] Confirm desired LAN/VPN access enforcement point during Phase 3 review. Direction 2026-11-15: forward auth at the ingress. Replaced 2026-11-17: OIDC by the backend (or a Home Assistant account), live in the preview since 2026-11-18.
 - [x] Owner: which other screens should wait for the household PIN on a paired tablet? Already behind it: calendar events, who is home, the Network tab. Candidates, each visible to a guest today: (1) camera events and, once shown, images; (2) alarm and lock states, once shown (whether the house is armed or empty); (3) the motion timeline and "motion now" on the plan (where people are); (4) energy history (daily routine, absence); (5) what is playing; (6) the paired-devices list under Settings (names, last seen); (7) room and device names on the plan (the house layout). Recommendation: 1, 2 and 6 behind the PIN; 3, 4, 5 and 7 stay, a guest uses them and they say little without the calendar and presence. Asked 2026-12-20. Decided 2026-12-24: as recommended ("what you suggested"), and the tablet must be safe to leave with guests. Built in v0.22.0; a person can still show a camera, alarm panel or lock to guests.
-- [ ] Confirm minimum browser versions after checking the tablet's installed iOS/Safari version. Assumed Safari 15 (iPadOS 15.8 is the tablet's last release); the installed version is not confirmed.
+- [x] Confirm minimum browser versions after checking the tablet's installed iOS/Safari version. Safari 15.6.8, read on the tablet by the owner on 2026-12-29, so Safari 15 stays the floor.
 - [x] Follow-up, approved 2026-11-27 (review of 2026-11-26): the live-state filter as an allowlist for every domain, not only people, trackers and zones. Built 2026-11-29.
 - [x] Follow-up, approved 2026-11-27: picture responses `private, no-cache` (revalidated, so a removed device stops showing a picture at once), with a test that a removed device's next picture request is refused. Built 2026-11-29.
 - [x] Follow-up, approved 2026-11-27: choose which people the dashboard shows. Built 2026-11-29 (Settings, People).

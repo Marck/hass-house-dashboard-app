@@ -102,6 +102,10 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
   // Every configured part must be known; a part that is not configured counts as 0.
   const parts = [s.solar.length ? solarToday : 0, imported, s.grid.some((g) => g.export.length) ? exported : 0, battOut, battIn];
   const consumed = parts.every((v) => v !== null) ? Math.max(0, parts[0] + parts[1] - parts[2] + parts[3] - parts[4]) : null;
+  // What the house used without the grid, and what it used of its own solar power: without a battery the same
+  // kWh, but each a share of something else (of all that was used, of all that the panels made).
+  const own = consumed !== null && imported !== null ? Math.max(0, consumed - imported) : null;
+  const solarHome = solarToday !== null && exported !== null ? Math.max(0, solarToday - exported) : null;
   const fc = forecastToday(s.forecast, now);
 
   // The name from the Energy settings, else the device's: its meter's own name adds nothing. A device with
@@ -138,8 +142,10 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
         : null,
       today: { solar: solarToday, imported, exported, consumed },
       balance: {
-        autarky: consumed > 0 && imported !== null ? clampPct(100 * (1 - imported / consumed)) : null,
-        solarUsed: solarToday > 0 && exported !== null ? clampPct((100 * (solarToday - exported)) / solarToday) : null,
+        own,
+        autarky: consumed > 0 && own !== null ? clampPct((100 * own) / consumed) : null,
+        solarHome,
+        solarUsed: solarToday > 0 && solarHome !== null ? clampPct((100 * solarHome) / solarToday) : null,
         forecastTotal: fc.total,
         forecastDone: fc.done,
         forecastPct: fc.total && solarToday !== null ? clampPct((100 * solarToday) / fc.total) : null,

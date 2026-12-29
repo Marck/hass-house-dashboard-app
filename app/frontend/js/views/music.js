@@ -2,7 +2,7 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { MUSIC_SHOW } from '../config.js';
-import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, volumeMembers, roomPlayers } from '../music.js';
+import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, stepVolume, volumeMembers, roomPlayers } from '../music.js';
 import { act, toggle, seg, picks, select, eyebrow, cardHead, sheet, textInput, roomNameRaw, showId } from './parts.js';
 
 const KIND_ICON = { speaker: 'speaker', group: 'speakers', temp: 'speakers' };
@@ -50,10 +50,11 @@ function metaLine(c, tg, withRoom = true) {
   return `<small class="track-meta">${icon(KIND_ICON[tg.kind])}<span>${parts.join(' · ')}</span></small>`;
 }
 
-/** A volume slider with its number. label is escaped already. */
-function volumeSlider(c, id, volume, label) {
-  return `<input type="range" class="range" min="0" max="100" step="1" value="${volume}" aria-label="${label}" data-input="volume" data-arg="${esc(id)}" data-fid="volume:${esc(id)}">
-      <output class="vol" data-bind="volume:${esc(id)}">${c.f.num(volume)}</output>`;
+/** A volume slider between minus and plus, which move it by one, and its number. label is escaped already. */
+function volumeSlider(c, id, p, label) {
+  const step = (by, ic, word) => `<button type="button" class="vol-step" aria-label="${label}: ${c.t(word)}"${stepVolume(p, by) === null ? ' aria-disabled="true"' : ''} ${act('volume-step', id, String(by))}>${icon(ic)}</button>`;
+  return `<span class="vol-set">${step(-1, 'minus', 'music.softer')}<input type="range" class="range" min="0" max="100" step="1" value="${p.volume}" aria-label="${label}" data-input="volume" data-arg="${esc(id)}" data-fid="volume:${esc(id)}">${step(1, 'plus', 'music.louder')}
+      <output class="vol" data-bind="volume:${esc(id)}">${c.f.num(p.volume)}</output></span>`;
 }
 
 /** One line per speaker of a group that plays: its name and its own volume, or why it has none. */
@@ -61,7 +62,7 @@ function memberVolumes(c, tg) {
   const { d, t } = c;
   const rows = volumeMembers(d, tg).map((m) => {
     const p = d.speakers[m];
-    const side = hasVolume(p) ? volumeSlider(c, m, p.volume, t('music.volumeOf', { name: playerNameRaw(c, m) })) : `<small>${t(`music.state.${p.state}`)}</small>`;
+    const side = hasVolume(p) ? volumeSlider(c, m, p, t('music.volumeOf', { name: playerNameRaw(c, m) })) : `<small>${t(`music.state.${p.state}`)}</small>`;
     return `<li><span class="member-name">${playerName(c, m)}</span>${side}</li>`;
   });
   return rows.length ? `<ul class="member-vols" aria-label="${t('music.memberVolumes')}">${rows.join('')}</ul>` : '';
@@ -89,7 +90,7 @@ function controls(c, tg) {
   const members = memberVolumes(c, tg);
   // Above the speakers of a group its own volume has a name, like theirs.
   const volume = hasVolume(p) ? `<div class="volume">${members ? `<span class="member-name">${t('music.groupVolume')}</span>` : icon('volume')}
-      ${volumeSlider(c, id, p.volume, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}</div>` : '';
+      ${volumeSlider(c, id, p, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}</div>` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
   return `${playButtons(c, tg)}${volume}${members}${stop}`;
@@ -104,7 +105,7 @@ export function roomMusic(c, roomId) {
     // Named when that is not the speaker the card is about already.
     const named = tg.members.length > 0 || speakers.length > 1;
     const volumes = speakers.filter((id) => hasVolume(d.speakers[id])).map((id) => `<div class="volume">${named ? `<span class="member-name">${playerName(c, id)}</span>` : icon('volume')}
-      ${volumeSlider(c, id, d.speakers[id].volume, t('music.volumeOf', { name: playerNameRaw(c, id) }))}</div>`).join('');
+      ${volumeSlider(c, id, d.speakers[id], t('music.volumeOf', { name: playerNameRaw(c, id) }))}</div>`).join('');
     return `<li class="tile room-player"><div class="track">${cover(c, tg, ' is-small')}<div><b>${m.title}</b>${m.artist ? `<small>${m.artist}</small>` : ''}${metaLine(c, tg, false)}</div></div>
       ${playButtons(c, tg)}${volumes}</li>`;
   });

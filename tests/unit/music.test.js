@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { edit, normalizeConfig, serializeConfig, parseConfig, MUSIC_SHOW } from '../../app/frontend/js/config.js';
-import { sessions, selected, target, managed, defaultPlayer, playerRooms, playingRooms, groupable, canGroup, can, hasVolume, volumeMembers, musicCommands } from '../../app/frontend/js/music.js';
+import { sessions, selected, target, managed, defaultPlayer, playerRooms, playingRooms, groupable, canGroup, can, hasVolume, stepVolume, volumeMembers, musicCommands } from '../../app/frontend/js/music.js';
 import { isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
 import { musicCard } from '../../app/frontend/js/views/music.js';
 import { LANGS } from '../../app/frontend/js/i18n/index.js';
@@ -179,6 +179,25 @@ test('a playing group has a volume per speaker, next to its own; changing one le
   assert.equal(isBlocked({ ...defaultLock(), enabled: true }, true, 'volume'), true, 'the child lock covers them like any volume');
 });
 
+test('every volume has a minus and a plus of one step, which stop at 0 and 100', () => {
+  const steps = (html) => [...html.matchAll(/<button type="button" class="vol-step" aria-label="([^"]+)"( aria-disabled="true")? data-action="volume-step" data-arg="([\w.]+)" data-val="(-?1)"/g)]
+    .map(([, label, off, id, by]) => ({ label, off: Boolean(off), id, by }));
+  const at = (volume) => (c, d) => { c.music.players = ['media_06']; d.speakers.media_06.volume = volume; };
+  const html = render({ tweak: at(40) });
+  assert.deepEqual(steps(html).map((x) => [x.id, x.by]), sliders(html).flatMap((id) => [[id, '-1'], [id, '1']]), 'around each slider');
+  assert.deepEqual(steps(html).slice(0, 2).map((x) => [x.label, x.off]), [['Group volume: 1 softer', false], ['Group volume: 1 louder', false]]);
+  assert.deepEqual(steps(render({ tweak: at(0) })).slice(0, 2).map((x) => x.off), [true, false]);
+  assert.deepEqual(steps(render({ tweak: at(100) })).slice(0, 2).map((x) => x.off), [false, true]);
+
+  const p = { state: 'playing', features: ['volume'], volume: 99 };
+  assert.deepEqual([stepVolume(p, '1'), stepVolume(p, '-1')], [100, 98]);
+  assert.equal(stepVolume({ ...p, volume: 100 }, '1'), null, 'nothing is sent at the end');
+  assert.equal(stepVolume({ ...p, volume: 0 }, '-1'), null);
+  assert.equal(stepVolume({ ...p, state: 'off' }, '1'), null, 'a speaker that is off has no known volume');
+  assert.equal(stepVolume(undefined, '1'), null, 'a speaker that is gone');
+  assert.equal(stepVolume(p, 'x'), null);
+});
+
 test('a speaker without a known volume says why, and a group that is silent shows only the names', () => {
   const group = (change) => (c, d) => {
     c.music.players = ['media_06'];
@@ -297,7 +316,7 @@ test('the music settings survive export and import, and bad input falls back', (
 test('a locked tablet can look at other speakers but not control or group them', () => {
   const lock = { ...defaultLock(), enabled: true };
   assert.equal(isBlocked(lock, true, 'speaker-tab'), false);
-  ['music', 'volume', 'music-group', 'music-pick', 'music-pick-room', 'music-group-start', 'music-dissolve', 'speakers-use', 'speakers-name'].forEach((name) => {
+  ['music', 'volume', 'volume-step', 'music-group', 'music-pick', 'music-pick-room', 'music-group-start', 'music-dissolve', 'speakers-use', 'speakers-name'].forEach((name) => {
     assert.equal(isBlocked(lock, true, name), true, name);
   });
 });
