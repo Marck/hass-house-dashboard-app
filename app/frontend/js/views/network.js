@@ -112,10 +112,15 @@ function activePanel(c, m) {
     ${selected ? detailPanel(c, m, selected) : ''}${rows ? `<ul class="active-list">${rows}</ul>` : ''}<p class="muted">${t('net.hint')}</p></aside>`;
 }
 
+/** How long the gateway is up: in days and hours from two days on, before that in hours and minutes. */
+const uptime = ({ t, f }, w) => (w.upHours >= 48
+  ? t('wan.uptimeDays', { d: f.num(Math.floor(w.upHours / 24)), h: f.num(w.upHours % 24) })
+  : t('wan.uptime', { h: f.num(w.upHours), m: f.num(w.upMinutes) }));
+
 /** Live: what Home Assistant has of the gateway, its state, uptime, CPU and memory. No ping, speed or data. */
 function wanLive(c, w) {
   const { t, f } = c;
-  const up = w.upHours !== undefined ? `<span class="chip is-teal"><i class="dot is-ok"></i>${t('wan.uptime', { h: f.num(w.upHours), m: f.num(w.upMinutes) })}</span>` : '';
+  const up = w.upHours !== undefined ? `<span class="chip is-teal"><i class="dot is-ok"></i>${uptime(c, w)}</span>` : '';
   const tile = (value, label) => (value === undefined ? '' : `<div class="tile"><b>${f.pct(value)}</b><small>${label}</small></div>`);
   const load = tile(w.cpu, t('wan.cpu')) + tile(w.memory, t('wan.memory'));
   const sp = w.speed;
@@ -125,8 +130,8 @@ function wanLive(c, w) {
       <div class="pair">${rateTile(sp.down, '↓')}${rateTile(sp.up, '↑')}${sp.ping === undefined ? '' : `<div class="tile"><b>${f.num(sp.ping)}</b><small>${t('wan.pingUnit')}</small></div>`}</div></div>` : '';
   return `<section class="card wan">
     <header class="card-head"><span class="ic-box">${icon('uplink')}</span><h2>${t('wan.gateway')}</h2>${w.healthy ? up : ''}</header>
-    <p><span class="chip"><i class="dot ${w.healthy ? 'is-ok' : 'is-off'}"></i>${t(w.healthy ? 'wan.online' : 'wan.offline')}</span></p>
-    ${load ? `<div class="pair">${load}</div>` : ''}${speed}
+    <div class="wan-live"><p><span class="chip"><i class="dot ${w.healthy ? 'is-ok' : 'is-off'}"></i>${t(w.healthy ? 'wan.online' : 'wan.offline')}</span></p>
+      ${load ? `<div class="pair">${load}</div>` : ''}${speed}</div>
   </section>`;
 }
 
@@ -139,7 +144,7 @@ function wanCard(c, w) {
   const dataMax = Math.max(w.dataDown, w.dataUp);
   return `<section class="card wan">
     <header class="card-head"><span class="ic-box">${icon('uplink')}</span><h2>${t(w.nameKey)}</h2>
-      <span class="chip is-teal"><i class="dot is-ok"></i>${t('wan.uptime', { h: f.num(w.upHours), m: f.num(w.upMinutes) })}</span></header>
+      <span class="chip is-teal"><i class="dot is-ok"></i>${uptime(c, w)}</span></header>
     <div class="wan-top">
       <div class="wan-stats">
         <p class="big">${f.num(w.ping)}<sup>${t('wan.pingUnit')}</sup></p>
@@ -205,11 +210,12 @@ function mapCard(c, m) {
 }
 
 /** Is the internet up: the first line of the screen, whatever the filter shows. Live it is the gateway's own state. */
-function uplinkLine({ t, f }, w) {
+function uplinkLine(c, w) {
+  const { t, f } = c;
   const name = w.live ? `${t('wan.gateway')} <b>${t(w.healthy ? 'wan.online' : 'wan.offline')}</b>` : `<b>${t(w.healthy ? 'wan.healthy' : 'wan.unhealthy')}</b>`;
   const parts = [name];
   if (Number.isFinite(w.ping)) parts.push(f.unit(w.ping, 'ms'));
-  if (w.healthy && w.upHours !== undefined) parts.push(t('wan.uptime', { h: f.num(w.upHours), m: f.num(w.upMinutes) }));
+  if (w.healthy && w.upHours !== undefined) parts.push(uptime(c, w));
   return `<p class="net-uplink"><i class="dot ${w.healthy ? 'is-ok' : 'is-off'}"></i><span>${parts.join(' · ')}</span></p>`;
 }
 

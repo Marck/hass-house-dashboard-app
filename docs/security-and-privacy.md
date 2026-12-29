@@ -159,7 +159,7 @@ A paired tablet without an open household window is made to hang where guests us
 - Scripts: a paired tablet learns only of the ones a person made a button of, not even the names of the others; behind the household PIN it sees all. A script can do anything in Home Assistant, also what the dashboard has no command for, so choosing one is a decision to trust everyone with the household PIN with it. The settings say so.
 - Behind the household PIN: calendar events, who is home, everything on the Network tab, cameras with their pictures, alarm panels and locks. What sits on the same Home Assistant device as a camera, alarm panel or lock goes with it (detections, recording and privacy switches, its indicator light, who opened it), except temperature and humidity.
 - Never on a tablet: the list of paired devices, with or without the PIN.
-- Visible: lights, climate, music, energy, motion of separate motion sensors, and the names of rooms and devices.
+- Visible: lights, climate, music, energy (with today's costs, unless the household hides that card), motion of separate motion sensors, and the names of rooms and devices.
 - A signed-in person can show a camera, alarm panel or lock to guests in the room settings ("Visible to guests"); what belongs to it comes along.
 - A room's own list of added and left out entities reaches a tablet without the ones it may not see.
 - What a tablet may not see it cannot switch either.

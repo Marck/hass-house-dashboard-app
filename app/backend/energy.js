@@ -1,10 +1,13 @@
 // Energy, read-only (step 7): what Home Assistant's Energy settings name, today's
-// totals of those statistics, and the solar forecast. Every parameter sent to
+// totals of those statistics, the last hours of what the house used, and the solar forecast. Every parameter sent to
 // Home Assistant is built here from its own Energy settings; nothing comes from a
 // request. Statistic ids are checked against the entity id format before use.
 
 const STAT_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 const REFRESH_MS = 5 * 60_000; // Home Assistant writes statistics every 5 minutes
+const HOUR_MS = 3_600_000;
+// The last whole night, also just before the next one is over and when the clock goes back.
+const HOURS_BACK = 36;
 const RETRY_MS = 5_000; // cheap while not connected: the command is refused locally
 // Today's change, converted by Home Assistant itself.
 const UNITS = { energy: 'kWh', volume: 'm³' };
@@ -47,6 +50,29 @@ export function shapePrefs(prefs) {
   return out;
 }
 
+/**
+ * The statistics that count what it costs, per meter the Energy settings name:
+ * the one chosen there, else the sensor Home Assistant made for a meter with a
+ * price (`made`: energy/info, meter -> cost sensor). A kind with a meter that
+ * has neither is left out: a part of the costs would look like all of them.
+ */
+export function shapeCosts(prefs, made) {
+  const out = { power: [], feed: [], gas: [], water: [] };
+  const add = (kind, meter, own) => {
+    if (id(meter)) out[kind].push(id(own) || id(made && made[meter]));
+  };
+  for (const s of (prefs && Array.isArray(prefs.energy_sources)) ? prefs.energy_sources : []) {
+    if (!s || typeof s !== 'object') continue;
+    if (s.type === 'grid') {
+      add('power', s.stat_energy_from, s.stat_cost);
+      add('feed', s.stat_energy_to, s.stat_compensation);
+      (s.flow_from || []).forEach((f) => f && add('power', f.stat_energy_from, f.stat_cost));
+      (s.flow_to || []).forEach((f) => f && add('feed', f.stat_energy_to, f.stat_compensation));
+    } else if (s.type === 'gas' || s.type === 'water') add(s.type, s.stat_energy_from, s.stat_cost);
+  }
+  return Object.fromEntries(Object.entries(out).map(([kind, list]) => [kind, list.includes(null) ? [] : list]));
+}
+
 /** Every statistic whose total today is wanted. */
 export function statIds(shape) {
   const ids = [
@@ -55,8 +81,29 @@ export function statIds(shape) {
     ...shape.battery.flatMap((b) => [b.in, b.out]),
     ...shape.gas.map((g) => g.energy), ...shape.water.map((w) => w.energy),
     ...shape.home.map((h) => h.energy), ...shape.devices.map((d) => d.energy),
+    ...Object.values(shape.costs || {}).flat(),
   ];
   return [...new Set(ids.filter(Boolean))];
+}
+
+/** The statistics that together give what the house used: solar, grid and battery. */
+export function flowIds(shape) {
+  return [...new Set([
+    ...shape.solar.map((s) => s.energy),
+    ...shape.grid.flatMap((g) => [...g.import, ...g.export]),
+    ...shape.battery.flatMap((b) => [b.in, b.out]),
+  ].filter(Boolean))];
+}
+
+/** Change per hour as { statistic id: { start in ms: kWh } }, for the ids asked for only. */
+export function shapeHours(result, ids) {
+  const out = {};
+  for (const stat of ids) {
+    const rows = result && Array.isArray(result[stat]) ? result[stat] : [];
+    const known = rows.filter((r) => r && Number.isInteger(r.start) && Number.isFinite(r.change));
+    if (known.length) out[stat] = Object.fromEntries(known.map((r) => [r.start, r.change]));
+  }
+  return out;
 }
 
 /** Every entity the energy screen reads a live state of, or a unit from: the Energy settings name them all. */
@@ -91,7 +138,8 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
 
   async function load() {
     const prefs = await ha.command('energy/get_prefs');
-    const shape = shapePrefs(prefs);
+    const info = await ha.command('energy/info').catch(() => null); // without it only the costs are missing
+    const shape = { ...shapePrefs(prefs), costs: shapeCosts(prefs, info && info.cost_sensors) };
     const today = {};
     for (const stat of statIds(shape)) {
       try {
@@ -99,6 +147,17 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
         today[stat] = r && Number.isFinite(r.change) ? r.change : null;
       } catch {
         today[stat] = null; // no statistics (yet) for this one: shown as unavailable
+      }
+    }
+    const flows = flowIds(shape);
+    let hours = {};
+    if (flows.length) {
+      try {
+        // Whole hours, in UTC: which of them were at night depends on the time zone, which the browser knows.
+        const from = Math.floor(now() / HOUR_MS - HOURS_BACK) * HOUR_MS;
+        hours = shapeHours(await ha.command('recorder/statistics_during_period', { start_time: new Date(from).toISOString(), statistic_ids: flows, period: 'hour', types: ['change'], units: UNITS }), flows);
+      } catch {
+        hours = {};
       }
     }
     let forecast = null;
@@ -110,7 +169,7 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
       }
     }
     const before = snap ? [...entityIds(snap)].sort().join() : '';
-    snap = { ...shape, today, forecast, at: now() };
+    snap = { ...shape, today, hours, forecast, at: now() };
     if ([...entityIds(shape)].sort().join() !== before) onIds();
   }
 
@@ -136,6 +195,6 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
       timer = null;
     },
     snapshot: () => snap,
-    ids: () => (snap ? entityIds(snap) : new Set()), // today's totals and the forecast hold numbers only
+    ids: () => (snap ? entityIds(snap) : new Set()), // the totals, the hours and the forecast hold numbers only
   };
 }

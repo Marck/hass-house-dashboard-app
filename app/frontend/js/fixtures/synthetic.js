@@ -247,7 +247,8 @@ export function createFixture() {
         history: hours.map((h) => (h < 8 ? 92 - (6 * h) / 8 : Math.min(100, 86 + (14 * (h - 8)) / 5))),
         historyUntil: 14.93,
       },
-      balance: { autarky: 100, solarUsed: 70, curtailed: 2.9, forecastPct: 45, forecastDone: 6.5, forecastTotal: 14.4, consumed: 3.7 },
+      today: { exported: 2.9 },
+      balance: { autarky: 100, solarUsed: 70, curtailed: 2.9, forecastPct: 45, forecastDone: 6.5, forecastTotal: 14.4, consumed: 3.7, night: 1.2 },
       consumption: {
         today: 3.7,
         base: 170,
@@ -261,6 +262,8 @@ export function createFixture() {
     },
 
     // Gas and water today (synthetic); live mode reads them from the Energy settings.
+    // Made-up round prices, in proportion to the made-up use.
+    costs: { feed: { value: -0.29, currency: 'EUR' }, gas: { value: 2.34, currency: 'EUR' }, water: { value: 0.32, currency: 'EUR' } },
     utilities: { gas: { today: 1.8, unit: 'm³' }, water: { today: 0.21, unit: 'm³', flow: { value: 0, unit: 'L/min' } } },
 
     // Candidate entities for the EV charging pickers, with the history a statistics

@@ -27,11 +27,11 @@ export const LISTS = Object.freeze([
 export const REGISTRY_EVENTS = Object.freeze(['floor_registry_updated', 'area_registry_updated', 'device_registry_updated', 'entity_registry_updated']);
 
 /**
- * Energy reads (step 7). None needs an admin user (Home Assistant 2026.11.1:
+ * Energy reads (step 7). None needs an admin user (Home Assistant 2026.12.3:
  * no require_admin on these handlers). Their parameters are built by
  * energy.js from Home Assistant's own Energy settings, never from a request.
  */
-export const ENERGY_READ = Object.freeze(['energy/get_prefs', 'energy/solar_forecast', 'recorder/statistic_during_period']);
+export const ENERGY_READ = Object.freeze(['energy/get_prefs', 'energy/info', 'energy/solar_forecast', 'recorder/statistic_during_period', 'recorder/statistics_during_period']);
 
 /** Every command this connection may send. Nothing here can change anything. */
 export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ]);

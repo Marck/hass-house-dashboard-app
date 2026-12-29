@@ -27,7 +27,7 @@ import { startWith, signInPage } from './start.js';
 import { createUpdate, unused, CHECK_MS } from './update.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
-import { buildEnergy, deviceNames, energySensors } from './energy-live.js';
+import { buildEnergy, deviceNames, energySensors, moneySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, newPin, withTabletChange } from './views/tablet.js';
 import { morphChildren } from './morph.js';
@@ -414,6 +414,7 @@ const sync = createConfigSync({
     // The household is set up already: this device gets only its own steps (language and theme, child lock).
     if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(paired() ? DEVICE_STEPS.filter((id) => id !== 'lock') : DEVICE_STEPS);
     applyConfig(d, cfg);
+    if (liveState.ready) liveEnergy(); // another device may have chosen other sensors
     loadWeek(); // another device may have chosen other calendars
     route({ background: true });
     renderSoon();
@@ -1320,6 +1321,16 @@ const inputs = {
   'energy-map'(slot, value) {
     if (edit.setEnergyEntity(cfg, slot, value)) commit();
   },
+  'cost-map'(slot, value) {
+    if (edit.setCostEntity(cfg, slot, value)) commit();
+  },
+  'cost-amount'(slot, value) {
+    if (edit.setCostAmount(cfg, slot, value)) commit();
+    else toast('toast.noAmount');
+  },
+  'cost-per'(slot, per) {
+    if (edit.setCostPeriod(cfg, slot, per)) commit();
+  },
   'ev-map'(slot, entityId) {
     if (edit.setEvEntity(cfg, slot, entityId)) commit();
   },
@@ -1752,14 +1763,18 @@ function liveEnergy() {
   // By their full name: the registry often only has "Energy consumed", the same for every device.
   const names = Object.fromEntries(entities.map((e) => [e.id, nameOf(e, liveState.states[e.id])]));
   const devices = deviceNames(liveState.registry);
-  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices));
+  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices, cfg.costs.map));
   d.energySensors = energySensors(liveState.states, names);
+  d.moneySensors = moneySensors(liveState.states, names, Object.values((liveState.energy && liveState.energy.costs) || {}).flat());
 }
 
 /** Today's totals, every 5 minutes (Home Assistant writes statistics every 5 minutes). */
 function loadEnergy() {
   window.fetch('/api/ha/energy', { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
+    .then((res) => {
+      if (res.status === 503) window.setTimeout(loadEnergy, 5000); // the backend has just started and has no totals yet
+      return res.ok ? res.json() : null;
+    })
     .then((snap) => {
       if (!snap) return;
       liveState.energy = snap;
@@ -1844,6 +1859,7 @@ function liveFirst(states, start) {
   d.now = { h: at.getHours(), m: at.getMinutes() };
   applyConfig(d, cfg);
   liveEnergy();
+  if (liveState.network) d.network = buildNetworkLive(liveState.network); // it can be here before the first states are
   liveState.ready = true;
   start();
 }

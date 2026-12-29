@@ -2,8 +2,10 @@
 import { icon } from '../icons.js';
 import { anchors, chipStyle, propertyArt } from '../art/property.js';
 import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
+import { costsToday } from '../costs.js';
 import { esc } from '../util.js';
-import { act, cardGrid, pageTitle, weatherText } from './parts.js';
+import { NIGHT } from '../energy-live.js';
+import { act, canEditConfig, cardGrid, pageTitle, weatherText } from './parts.js';
 import { evCard } from './ev.js';
 import { houseButton, houseEditor, plotRoom } from './house.js';
 
@@ -154,14 +156,17 @@ function batteryCard(c) {
   </section>`;
 }
 
+const row = (cls, title, sub, value) => `<li><i class="dot ${cls}"></i><span><b>${title}</b><small>${sub}</small></span><strong>${value}</strong></li>`;
+const nightRow = (b, t, f) => row('is-purple', t('balance.night'), t('balance.nightSub', { from: f.time(NIGHT.from, 0), to: f.time(NIGHT.to, 0) }), f.unit(b.night, 'kWh', 1));
+
 function liveBalanceCard({ d, t, f }) {
   const b = d.energy.balance;
-  const row = (cls, title, sub, value) => `<li><i class="dot ${cls}"></i><span><b>${title}</b><small>${sub}</small></span><strong>${value}</strong></li>`;
   const rows = [
     b.autarky !== null && row('is-teal', t('balance.autarky'), t('balance.autarkyLive', { own: f.num(b.own, 1), total: f.unit(b.consumed, 'kWh', 1) }), f.pct(b.autarky)),
     b.solarUsed !== null && row('is-amber', t('balance.solarUsed'), t('balance.solarUsedLive', { own: f.num(b.solarHome, 1), total: f.unit(d.energy.today.solar, 'kWh', 1) }), f.pct(b.solarUsed)),
     b.forecastPct !== null && row('is-blue', t('balance.forecast'), t('balance.forecastSub', { done: f.num(d.energy.today.solar, 1), total: f.unit(b.forecastTotal, 'kWh', 1) }), f.pct(b.forecastPct)),
     b.consumed !== null && row('is-muted', t('balance.consumed'), t('balance.consumedSub'), f.unit(b.consumed, 'kWh', 1)),
+    b.night !== null && nightRow(b, t, f),
   ].filter(Boolean);
   if (!rows.length) return '';
   const ringList = [[b.autarky, 'is-teal'], [b.solarUsed, 'is-amber'], [b.forecastPct, 'is-blue']].filter(([v]) => v !== null).map(([value, cls]) => ({ value, cls }));
@@ -179,7 +184,6 @@ function balanceCard(c) {
   if (c.d.energy.live) return liveBalanceCard(c);
   const { d, t, f } = c;
   const b = d.energy.balance;
-  const row = (cls, title, sub, value) => `<li><i class="dot ${cls}"></i><span><b>${title}</b><small>${sub}</small></span><strong>${value}</strong></li>`;
   return `<section class="card" id="card-balance">
     <header class="card-head"><span class="ic-box">${icon('ring')}</span><h2>${t('balance.title')}</h2><span class="muted">${t('balance.until', { time: f.time(d.now.h, d.now.m) })}</span></header>
     <div class="balance">
@@ -190,6 +194,7 @@ function balanceCard(c) {
         ${row('is-amber', t('balance.solarUsed'), t('balance.solarUsedSub', { kwh: f.unit(b.curtailed, 'kWh', 1) }), f.pct(b.solarUsed))}
         ${row('is-blue', t('balance.forecast'), t('balance.forecastSub', { done: f.num(b.forecastDone, 1), total: f.unit(b.forecastTotal, 'kWh', 1) }), f.pct(b.forecastPct))}
         ${row('is-muted', t('balance.consumed'), t('balance.consumedSub'), f.unit(b.consumed, 'kWh', 1))}
+        ${nightRow(b, t, f)}
       </ul>
     </div>
   </section>`;
@@ -220,6 +225,38 @@ function utilitiesCard({ d, t, f }) {
   </section>`;
 }
 
+const COST_DOTS = { power: 'is-blue', feed: 'is-teal', fee: 'is-muted', gas: 'is-amber', water: 'is-blue', fixed: 'is-muted' };
+
+/** What went into an amount: the kWh or m³ of today, when Home Assistant has them. */
+function costUse({ d, cfg, t, f }, slot) {
+  if (slot === 'fee' && cfg.costs.fee.per !== 'kwh') return t('costs.fixedSub');
+  const today = d.energy.today || {};
+  const u = d.utilities || {};
+  const [value, unit] = {
+    power: [today.imported, 'kWh'], feed: [today.exported, 'kWh'], fee: [today.exported, 'kWh'],
+    gas: u.gas ? [u.gas.today, u.gas.unit] : [], water: u.water ? [u.water.today, u.water.unit] : [],
+  }[slot];
+  return Number.isFinite(value) ? f.unit(value, unit, unit === 'm³' ? 2 : 1) : '';
+}
+
+/** What today cost. Only with an amount from Home Assistant; while the layout is edited it says how to get one. */
+function costsCard(c) {
+  const { s, d, cfg, t, f } = c;
+  const costs = costsToday(d, cfg);
+  if (!costs && !s.edit) return '';
+  const gear = canEditConfig(s) ? `<button type="button" class="icon-btn is-small" aria-label="${t('costs.configure')}" ${act('settings', 'costs')}>${icon('gear')}</button>` : '';
+  const head = `<header class="card-head"><span class="ic-box">${icon('coins')}</span><h2>${t('costs.title')}</h2><span class="muted">${t('util.today')}</span>${gear}</header>`;
+  if (!costs) return `<section class="card" id="card-costs">${head}<p class="muted">${t('costs.empty')}</p></section>`;
+  const money = (v) => (v === null ? t('state.unavailable') : f.money(v, costs.currency));
+  const rows = costs.rows.map(({ slot, value }) => row(COST_DOTS[slot], t(`costs.${slot}`), costUse(c, slot), money(value)));
+  if (costs.fixed !== null) rows.push(row(COST_DOTS.fixed, t('costs.fixed'), t('costs.fixedSub'), money(costs.fixed)));
+  return `<section class="card" id="card-costs">${head}
+    ${costs.total === null ? '' : `<p class="big">${money(costs.total)}</p>`}
+    <ul class="balance-list">${rows.join('')}</ul>
+    ${costs.fixed === null ? `<p class="muted">${t('costs.useOnly')}</p>` : ''}
+  </section>`;
+}
+
 function consumptionCard(c) {
   if (c.d.energy.live) return liveConsumptionCard(c);
   const { d, t, f } = c;
@@ -235,7 +272,7 @@ function consumptionCard(c) {
   </section>`;
 }
 
-const ENERGY_CARDS = { battery: batteryCard, balance: balanceCard, consumption: consumptionCard, utilities: utilitiesCard, ev: evCard };
+const ENERGY_CARDS = { battery: batteryCard, balance: balanceCard, costs: costsCard, consumption: consumptionCard, utilities: utilitiesCard, ev: evCard };
 
 export function energyView(c) {
   const { t } = c;

@@ -58,11 +58,12 @@ test('the diagnostics section shows only what the browser reports about itself',
 test('the export holds exactly these fields; the hint says it is private and not encrypted', async () => {
   const d = createFixture();
   const cfg = JSON.parse(serializeConfig(normalizeConfig(defaultConfig(d), d)));
-  assert.deepEqual(Object.keys(cfg).sort(), ['calendar', 'cards', 'energy', 'entities', 'ev', 'floors', 'house', 'music', 'net', 'people', 'places', 'rooms', 'version']);
+  assert.deepEqual(Object.keys(cfg).sort(), ['calendar', 'cards', 'costs', 'energy', 'entities', 'ev', 'floors', 'house', 'music', 'net', 'people', 'places', 'rooms', 'version']);
   assert.deepEqual(Object.keys(Object.values(cfg.rooms)[0]).sort(), ['areas', 'exclude', 'include', 'label']);
   assert.deepEqual(Object.keys(cfg.floors[0]).sort(), ['id', 'label', 'rooms']);
   assert.deepEqual(Object.keys(cfg.music).sort(), ['members', 'multi', 'names', 'overview', 'players', 'preferred', 'show']);
   assert.deepEqual([Object.keys(cfg.people), Object.keys(cfg.calendar).sort()], [['hidden'], ['colors', 'ids']]);
+  assert.deepEqual([Object.keys(cfg.costs).sort(), Object.keys(cfg.costs.fixed).sort()], [['fee', 'fixed', 'map'], ['credit', 'grid', 'supply', 'water']]);
   const [en, nl] = await Promise.all(['en', 'nl'].map((lang) => import(`../../app/frontend/js/i18n/${lang}.js`)));
   assert.match(en.default['settings.backup.hint'], /not encrypted.*people you hid.*private/s);
   assert.match(nl.default['settings.backup.hint'], /niet versleuteld.*verborgen.*privé/s);

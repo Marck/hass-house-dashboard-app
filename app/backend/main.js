@@ -49,7 +49,7 @@ try {
     // Hidden in Home Assistant yet read by the dashboard: the Energy settings' sensors and the ones the household mapped.
     const needed = () => {
       const cfg = (configStore && configStore.get().config) || {};
-      const mapped = [cfg.energy && cfg.energy.map, cfg.ev && cfg.ev.map].flatMap((map) => (map && typeof map === 'object' ? Object.values(map) : []));
+      const mapped = [cfg.energy && cfg.energy.map, cfg.costs && cfg.costs.map, cfg.ev && cfg.ev.map].flatMap((map) => (map && typeof map === 'object' ? Object.values(map) : []));
       return new Set([...(energy ? energy.ids() : []), ...mapped.filter((id) => typeof id === 'string')]);
     };
     ha = createHa({ ...haConfig, withhold: hiddenPeople, keep: needed });

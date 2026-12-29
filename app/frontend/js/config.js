@@ -14,7 +14,7 @@ export const CONFIG_VERSION = 1;
 export const LABEL_MAX = 40;
 export const CARDS = {
   home: ['week', 'lights', 'music', 'irrigation', 'tonight'],
-  energy: ['battery', 'balance', 'consumption', 'utilities', 'ev'],
+  energy: ['battery', 'balance', 'costs', 'consumption', 'utilities', 'ev'],
   network: ['stats', 'map', 'wan'],
 };
 /** Optional cards start hidden. */
@@ -36,6 +36,26 @@ export const NET_SOURCES = ['unifi', 'zigbee'];
  */
 export const ENERGY_SLOTS = ['solar', 'grid', 'house', 'battSoc', 'battPower'];
 export const ENERGY_ACCEPTS = { solar: ['power'], grid: ['power'], house: ['power'], battSoc: ['battery'], battPower: ['power'] };
+/**
+ * Where the amounts of today come from: 'auto' is what Home Assistant's Energy
+ * settings count, null leaves it out, an id is a sensor with today's amount.
+ */
+export const COST_SLOTS = ['power', 'feed', 'gas', 'water'];
+/** Fixed costs as they are on a Dutch energy and water bill; credit is the energy tax reduction, which goes off the total. */
+export const COST_FIXED = ['supply', 'grid', 'water', 'credit'];
+export const COST_PERIODS = ['day', 'month', 'year'];
+/** What the supplier charges for returned power (terugleverkosten): per kWh, or a fixed amount. */
+export const FEE_PERIODS = ['kwh', ...COST_PERIODS];
+const COST_MAX = 100_000;
+
+/** A typed amount: a comma or a point, no thousands separator. null when it is empty, undefined when it is no amount. */
+export function parseAmount(value) {
+  const text = String(value === undefined || value === null ? '' : value).replace(/[€\s]/g, '');
+  if (!text) return null;
+  const amount = /^\d{1,6}([.,]\d{0,5})?$/.test(text) ? Number(text.replace(',', '.')) : NaN;
+  return amount <= COST_MAX ? amount : undefined;
+}
+
 /** Playback details on the music card that can be switched off. */
 export const MUSIC_SHOW = ['artwork', 'artist', 'room'];
 export const MUSIC_FLAGS = ['multi', 'overview'];
@@ -52,6 +72,12 @@ export const cleanLabel = (value) => String(value === undefined || value === nul
   .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX);
 
 const CALENDAR_MAX = 10;
+
+const defaultCosts = () => ({
+  map: Object.fromEntries(COST_SLOTS.map((slot) => [slot, 'auto'])),
+  fixed: Object.fromEntries(COST_FIXED.map((slot) => [slot, { amount: null, per: ['credit', 'water'].includes(slot) ? 'year' : 'month' }])),
+  fee: { amount: null, per: 'kwh' },
+});
 
 export function defaultConfig(d) {
   const rooms = {};
@@ -71,6 +97,7 @@ export function defaultConfig(d) {
     house: plot.defaultHouse(),
     ev: { map: Object.fromEntries(EV_SLOTS.map((slot) => [slot, null])), hide: [] },
     energy: { map: Object.fromEntries(ENERGY_SLOTS.map((slot) => [slot, 'auto'])) },
+    costs: defaultCosts(),
     net: { unifi: true, zigbee: true },
     music: defaultMusic(d),
     // The demo's own scenes are buttons; in a real house a person chooses them.
@@ -205,6 +232,20 @@ export function normalizeConfig(raw, d) {
   };
   const rawEnergy = raw.energy && raw.energy.map && typeof raw.energy.map === 'object' ? raw.energy.map : {};
   const energySlot = (v) => (v === null || isId(v) ? v : 'auto');
+  const costs = defaultCosts();
+  const rawCosts = raw.costs && typeof raw.costs === 'object' ? raw.costs : {};
+  COST_SLOTS.forEach((slot) => {
+    costs.map[slot] = energySlot(rawCosts.map && rawCosts.map[slot]);
+  });
+  const typed = (to, from, periods) => {
+    const f = from || {};
+    if (Number.isFinite(f.amount) && f.amount >= 0 && f.amount <= COST_MAX) to.amount = f.amount;
+    if (periods.includes(f.per)) to.per = f.per;
+  };
+  COST_FIXED.forEach((slot) => typed(costs.fixed[slot], rawCosts.fixed && rawCosts.fixed[slot], COST_PERIODS));
+  typed(costs.fee, rawCosts.fee, FEE_PERIODS);
+  // A configuration saved before the costs existed gets their card once, after the daily balance.
+  if (!raw.costs && !cards.energy.includes('costs')) cards.energy.splice(cards.energy.indexOf('balance') + 1 || cards.energy.length, 0, 'costs');
   const energy = { map: Object.fromEntries(ENERGY_SLOTS.map((slot) => [slot, energySlot(rawEnergy[slot])])) };
   const rawNet = raw.net && typeof raw.net === 'object' ? raw.net : {};
   const net = { unifi: rawNet.unifi !== false, zigbee: rawNet.zigbee !== false };
@@ -238,7 +279,7 @@ export function normalizeConfig(raw, d) {
   // A configuration saved before calendars existed gets the Week card once; live, until a calendar is chosen it asks for one (hidden while Home Assistant has none).
   if (!raw.calendar && !cards.home.includes('week')) cards.home.unshift('week');
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
-  return { version: CONFIG_VERSION, floors, rooms, cards, places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, net, music, entities: normalizeEntities(raw.entities), people, calendar };
+  return { version: CONFIG_VERSION, floors, rooms, cards, places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, costs, net, music, entities: normalizeEntities(raw.entities), people, calendar };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -343,6 +384,9 @@ function toggleIn(list, item) {
 }
 
 // ---------- Changes. Each mutates cfg and returns whether anything changed. ----------
+
+/** Where a typed amount is kept: the feed-in costs, or one of the fixed costs. */
+const typedCost = (cfg, slot) => (slot === 'fee' ? cfg.costs.fee : (COST_FIXED.includes(slot) ? cfg.costs.fixed[slot] : null));
 
 export const edit = {
   addFloor(cfg, label) {
@@ -609,6 +653,25 @@ export const edit = {
   setEnergyEntity(cfg, slot, value) {
     if (!ENERGY_SLOTS.includes(slot)) return false;
     cfg.energy.map[slot] = value === 'auto' ? 'auto' : (isId(value) ? value : null);
+    return true;
+  },
+  setCostEntity(cfg, slot, value) {
+    if (!COST_SLOTS.includes(slot)) return false;
+    cfg.costs.map[slot] = value === 'auto' ? 'auto' : (isId(value) ? value : null);
+    return true;
+  },
+  /** `value` as typed; false when it is not an amount. */
+  setCostAmount(cfg, slot, value) {
+    const amount = parseAmount(value);
+    const to = typedCost(cfg, slot);
+    if (!to || amount === undefined) return false;
+    to.amount = amount;
+    return true;
+  },
+  setCostPeriod(cfg, slot, per) {
+    const to = typedCost(cfg, slot);
+    if (!to || !(slot === 'fee' ? FEE_PERIODS : COST_PERIODS).includes(per)) return false;
+    to.per = per;
     return true;
   },
   setEvEntity(cfg, slot, entityId) {

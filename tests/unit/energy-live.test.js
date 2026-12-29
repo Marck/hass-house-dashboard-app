@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anchors, propertyArt as art } from '../../app/frontend/js/art/property.js';
 import { defaultHouse } from '../../app/frontend/js/house.js';
-import { buildEnergy, deviceNames, energySensors, reading } from '../../app/frontend/js/energy-live.js';
+import { buildEnergy, deviceNames, energySensors, lastNight, reading } from '../../app/frontend/js/energy-live.js';
 import { acPhase } from '../../app/frontend/js/model.js';
 import { climateStatus } from '../../app/frontend/js/views/room.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
@@ -70,6 +70,58 @@ test('unavailable is never 0: one missing part makes a total unknown', () => {
   assert.equal(energy.balance.solarUsed, null);
   assert.deepEqual([energy.balance.own, energy.balance.solarHome], [null, null]);
   assert.equal(reading({ x: st(5, 'BTU/h') }, 'x'), null, 'an unknown power unit is not guessed');
+});
+
+// One row per hour, from a local time: what a meter counted in each.
+const HOUR = 3_600_000;
+const perHour = (from, list) => Object.fromEntries(list.map((v, i) => [new Date(from).getTime() + i * HOUR, v]));
+
+test('the night is the last one that is over, 22:00 to 06:00 where the house is', () => {
+  const at = (now) => { const { start, end } = lastNight(new Date(now)); return [start, end]; };
+  const night = (from, to) => [new Date(from).getTime(), new Date(to).getTime()];
+  const last = night('2026-11-23T22:00:00', '2026-11-24T06:00:00');
+  assert.deepEqual(at('2026-11-24T12:00:00'), last);
+  assert.deepEqual(at('2026-11-24T23:30:00'), last, 'a night that has just begun does not count yet');
+  assert.deepEqual(at('2026-11-25T03:00:00'), last, 'nor one that is half over');
+  assert.deepEqual(at('2026-11-25T06:05:00'), last, 'its last hour is not in the statistics yet');
+  assert.deepEqual(at('2026-11-25T06:15:00'), night('2026-11-24T22:00:00', '2026-11-25T06:00:00'));
+  assert.deepEqual(at('2026-03-01T12:00:00'), night('2026-02-28T22:00:00', '2026-03-01T06:00:00'), 'over the end of a month');
+});
+
+test('the night use adds what came in and leaves out what went out, only between those hours', () => {
+  const from = '2026-11-23T20:00:00'; // two hours before, two after
+  const hours = {
+    'sensor.solar_total': perHour(from, [9, 9, 0, 0, 0, 0, 0, 0, 0, 0.5, 9, 9]),
+    'sensor.in_t1': perHour(from, [9, 9, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 9, 9]),
+    'sensor.in_t2': perHour(from, Array(12).fill(0)),
+    'sensor.out_t1': perHour(from, [9, 9, 0, 0, 0, 0, 0, 0, 0, 0.25, 9, 9]),
+  };
+  const night = (change = {}, snap = SNAP) => buildEnergy({ ...snap, hours: { ...hours, ...change } }, STATES, AUTO, {}, NOW).energy.balance.night;
+  assert.equal(night(), 2 + 0.5 - 0.25);
+  assert.equal(night({ 'sensor.solar_total': perHour(from, [9, 9]) }), 1.75, 'an inverter that is off in the dark made nothing');
+  assert.equal(night({ 'sensor.solar_total': undefined }), 1.75);
+  assert.equal(night({ 'sensor.in_t1': undefined }), null, 'a meter without hours: unknown, not 0');
+  const gap = (skip) => Object.fromEntries(Object.entries(hours['sensor.in_t1']).filter((_, i) => i !== skip));
+  assert.equal(night({ 'sensor.in_t1': gap(2) }), null, 'the first hour is missing: what it missed before is in the next one');
+  assert.equal(night({ 'sensor.in_t1': gap(9) }), null, 'the last hour is missing: what it missed is in the morning');
+  assert.equal(night({ 'sensor.in_t1': gap(5) }), 2, 'in between the next hour has it');
+  const battery = { ...SNAP, battery: [{ out: 'sensor.b_out', in: 'sensor.b_in', power: null, soc: null, capacity: null }] };
+  assert.equal(night({ 'sensor.b_out': perHour(from, Array(12).fill(0.5)), 'sensor.b_in': perHour(from, Array(12).fill(0)) }, battery), 2.25 + 4);
+  assert.equal(night({}, battery), null, 'a battery that says nothing');
+  assert.equal(buildEnergy(SNAP, STATES, AUTO, {}, NOW).energy.balance.night, null, 'a backend without the hours');
+});
+
+test('the daily balance names the night with its times, and leaves it out when it is unknown', () => {
+  const card = (night, lang) => {
+    const { c } = setup({ lang, state: { view: 'energy' } });
+    Object.assign(c.d, buildEnergy(SNAP, STATES, AUTO, {}, NOW));
+    c.d.energy.balance.night = night;
+    return viewAll(c);
+  };
+  assert.match(card(1.25, 'nl'), /<b>Nachtverbruik<\/b><small>afgelopen nacht, 22:00 tot 06:00<\/small><\/span><strong>1,3.kWh/);
+  assert.match(card(1.25, 'en'), /<b>Night use<\/b><small>last night, 22:00 to 06:00/);
+  assert.ok(!card(null, 'en').includes('Night use'));
+  assert.ok(viewAll(setup({ state: { view: 'energy' } }).c).includes('Night use'), 'the demo');
 });
 
 test('slots: nothing means nothing, auto uses the Energy settings in every power form', () => {
