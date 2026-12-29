@@ -5,7 +5,7 @@ import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './theme.js';
-import { commands, applyConfig, isScript, readOnlyEntity } from './model.js';
+import { commands, applyConfig, isScript, readOnlyEntity, shownFloor } from './model.js';
 import { musicCommands, groupable, stepVolume, target, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
 import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
@@ -29,7 +29,7 @@ import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunT
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
 import { buildEnergy, deviceNames, energySensors } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
-import { PIN6, TABLET_RIGHTS, withTabletChange } from './views/tablet.js';
+import { PIN6, TABLET_RIGHTS, newPin, withTabletChange } from './views/tablet.js';
 import { morphChildren } from './morph.js';
 import { isField, pullCloses, pullOffset, quietIn, PULL_START_PX } from './pull.js';
 
@@ -95,7 +95,7 @@ const s = {
   roomCfg: false,
   settings: false,
   settingsTab: 'device', // views/editor.js, SETTINGS_TABS
-  floor: 'floor_01',
+  floor: null, // the floor chosen on this screen; null is the ground floor (shownFloor)
   netTab: 'network',
   netView: 'all',
   site: 'site_01',
@@ -127,7 +127,7 @@ const s = {
   downAt: null, // live mode: since when the connection is gone, as { h, m }
   pairForm: { code: '', name: '' },
   tablet: null, // GET /api/tablet: a tablet its own lock, a person every tablet's settings (step 10)
-  pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry }
+  pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry, first }
   tabletOpen: null, // the tablet whose lock and rights a person has open in the settings
   camTick: 0, // camera snapshots on screen are fetched again each time this changes
 };
@@ -146,6 +146,7 @@ let lastSheet = null;
 let focusNext = null;
 let scrollNext = null; // a selector the next render brings into view
 let sheetTop = false; // the next render starts the open sheet at its top
+let sheetScroll = 0; // how far the sheet was scrolled, also while a PIN pad is in its place
 let toastTimer = 0;
 let idleTimer = 0;
 let usedAt = Date.now(); // the last touch or key press
@@ -251,7 +252,7 @@ function render({ patch = false } = {}) {
   const active = document.activeElement;
   const fid = active && active.getAttribute ? active.getAttribute('data-fid') : null;
   const scroller = root.querySelector('[data-scroll]');
-  const scrollTop = scroller ? scroller.scrollTop : 0;
+  if (scroller) sheetScroll = scroller.scrollTop;
   const c = context(s, d, i18n, cfg);
   const sheet = sheetKey();
 
@@ -280,7 +281,7 @@ function render({ patch = false } = {}) {
     return (sheet && root.querySelector(`.sheet ${same}`)) || root.querySelector(same);
   };
   const nextScroller = root.querySelector('[data-scroll]');
-  if (nextScroller && sheet === lastSheet) nextScroller.scrollTop = sheetTop ? 0 : scrollTop;
+  if (nextScroller && sheet === lastSheet) nextScroller.scrollTop = sheetTop ? 0 : sheetScroll;
   sheetTop = false;
   let target = fid ? find(fid) : null;
   if (sheet && sheet !== lastSheet) target = root.querySelector('.sheet-close');
@@ -375,7 +376,7 @@ function route({ background = false } = {}) {
   s.diag = s.settings ? diagnostics() : null;
   if (!s.settings) s.pinNew = '';
   if (s.room) s.floor = d.rooms[s.room].floor;
-  if (!d.floors.some((fl) => fl.id === s.floor)) s.floor = d.floors[0].id;
+  if (!d.floors.some((fl) => fl.id === s.floor)) s.floor = null;
   if (!netViews(cfg).includes(s.netView)) s.netView = 'all';
   if (background) return;
   s.menu = null;
@@ -447,6 +448,7 @@ function lockNow() {
   s.houseEdit = false;
   s.pinPad = false;
   s.pinEntry = '';
+  if (s.pin6 && s.pin6.mode === 'set') s.pin6 = null; // a new PIN that was half typed
   if (go('#/home')) {
     route();
     render();
@@ -531,16 +533,25 @@ function tabletSave(method, path, body, shown = null) {
   });
 }
 
-/** Six digits typed: the household or unlock PIN goes to the backend; a person's new PIN is saved. */
+/** Close the 6-digit pad; after setting a PIN the focus is back on the button that opened it. */
+function closePin6() {
+  if (s.pin6 && s.pin6.mode === 'set') focusNext = `tablet-pin:${s.pin6.device}:${s.pin6.which}`;
+  s.pin6 = null;
+}
+
+/** Six digits typed: the household or unlock PIN goes to the backend; a person's new PIN is saved once it is typed twice. */
 function submitPin6() {
   const p = s.pin6;
-  const pin = p.entry;
-  p.entry = '';
   if (p.mode === 'set') {
-    s.pin6 = null;
-    tabletSave('PUT', '/api/tablet/pin', { device: p.device, which: p.which, pin });
+    const chosen = newPin(p);
+    if (p.wrong) toast('tablet.pinDiffers');
+    if (!chosen) return;
+    closePin6();
+    tabletSave('PUT', '/api/tablet/pin', { device: p.device, which: p.which, pin: chosen });
     return;
   }
+  const pin = p.entry;
+  p.entry = '';
   api('POST', '/api/lock', { action: p.mode === 'household' ? 'household' : 'unlock', pin }).then(({ status, body }) => {
     const error = String((body && body.error) || '');
     if (status === 200) {
@@ -835,6 +846,7 @@ const actions = {
   // ----- Floors and rooms -----
   'plan-edit'() {
     s.planEdit = !s.planEdit;
+    s.floor = shownFloor(d, s.floor).id; // stays on this floor while floors and rooms move
     // The editor is below the floor plan: bring it into view, and the plan back afterwards.
     scrollNext = s.planEdit ? '.editor' : '.plan';
   },
@@ -1030,9 +1042,7 @@ const actions = {
   'pin6-back'() {
     if (s.pin6) s.pin6.entry = s.pin6.entry.slice(0, -1);
   },
-  'pin6-cancel'() {
-    s.pin6 = null;
-  },
+  'pin6-cancel': closePin6,
   'tablet-open'(id) {
     s.tabletOpen = s.tabletOpen === id ? null : id;
     loadTablet();
@@ -1124,6 +1134,7 @@ const actions = {
   /** From the settings to the floors and rooms editor on the home screen. */
   'rooms-edit'() {
     s.planEdit = true;
+    s.floor = shownFloor(d, s.floor).id;
     scrollNext = '.editor';
     return go('#/home');
   },
@@ -1490,16 +1501,17 @@ document.addEventListener('keydown', (event) => {
   resetIdle();
   const open = sheetKey();
   if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && holdButton(event)) startHold(holdButton(event));
-  if (s.pinPad && /^\d$/.test(event.key)) {
-    if (actions['pin-digit'](event.key) !== false) render();
+  const pad = s.pin6 ? 'pin6' : (s.pinPad ? 'pin' : null);
+  if (pad && (/^\d$/.test(event.key) || event.key === 'Backspace')) {
+    if (actions[event.key === 'Backspace' ? `${pad}-back` : `${pad}-digit`](event.key) !== false) render();
     return;
   }
   if (event.key === 'Escape') {
     if (s.menu) {
       s.menu = null;
       render();
-    } else if (s.pinPad) {
-      actions['pin-cancel']();
+    } else if (pad) {
+      actions[`${pad}-cancel`]();
       render();
     } else if (open) {
       actions['close-sheet']();

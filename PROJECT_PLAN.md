@@ -119,6 +119,7 @@ Additional requirements:
 - Heating has the same temperature control as the AC: on/off plus a target temperature with the same scale, step buttons and current-versus-target display. A heating source without a settable target shows on/off only and says why; never a fake setpoint.
 - Rooms can be reordered within a floor and moved to another floor from the UI, with no code or config-file change (example: after a house move the office is on another floor).
 - Floors can be added, renamed and removed from the UI and accept free-text labels (example: "Attic"). A floor can only be removed once it is empty, and one floor always remains; rooms are never deleted with a floor. Removing a room asks for a second tap.
+- The home screen opens on the ground floor: the lowest level from 0 up in Home Assistant with a room indoors, or without levels the first floor in the household's order with a room indoors.
 - The floor plan is generated from the configured floors and rooms, so it stays correct after a change. It is a schematic, not a to-scale drawing.
 - Floor and room editing opens from an "Edit" button to the right of the floor plan, in the same style and layout as the adjacent controls.
 - Dashboard cards (music, weather and the others) can be reordered, removed and restored. An "Edit layout" button sits directly left of the language button. Removed cards stay available in edit mode and a reset restores the default layout.
@@ -797,13 +798,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.30.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.30.1, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.30.0 (2026-12-29). Work merged after that is not in production yet.
+Production runs release v0.30.1 (2026-12-29). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1107,6 +1108,10 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.30.1 (2026-12-29), found by the owner while checking the devices:
+  - The home screen could open on another floor than the ground floor. It started on a fixed floor id, the demo's; the first floor a household adds by hand gets that same id. It now looks for the ground floor (section 2.7).
+  - A new PIN for a tablet is typed twice, and saved only when both are the same. The keyboard works on the PIN pad, and the settings stay where they were when it closes.
+  - Home Assistant without a single area gave no home screen; it now gives one empty floor to add a room to.
 - Released v0.30.0 (2026-12-29), three requests of the owner after the 24 hours on the tablet:
   - A minus and a plus beside every volume slider, one step per tap. Several quick taps count up at once on the screen; the speaker gets the last value.
   - The daily balance says of how much each share is, such as "2 of 10 kWh used, not from the grid" and "2 of 3 kWh solar, used at home". The percentages were right, but a small one next to a large one looked like a mistake.

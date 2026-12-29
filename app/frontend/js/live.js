@@ -108,7 +108,7 @@ export function buildLive(d, registry, states) {
   const floors = [...registry.floors].sort((a, b) => (a.level ?? 99) - (b.level ?? 99));
   d.floorDefs = {};
   floors.forEach((fl) => {
-    d.floorDefs[fl.id] = { nameKey: lit(fl.name), tabKey: lit(fl.name), rooms: [] };
+    d.floorDefs[fl.id] = { nameKey: lit(fl.name), tabKey: lit(fl.name), rooms: [], level: Number.isFinite(fl.level) ? fl.level : null };
   });
   d.roomDefs = {};
   d.ha = { areas: {}, devices: {}, entities: {}, people: {} };
@@ -133,6 +133,8 @@ export function buildLive(d, registry, states) {
   Object.keys(d.floorDefs).forEach((id) => {
     if (!d.floorDefs[id].rooms.length) delete d.floorDefs[id];
   });
+  // Home Assistant without a single area: one empty floor, or there would be nothing to draw.
+  if (!Object.keys(d.floorDefs).length) d.floorDefs.floor_other = { nameKey: 'floor.other', tabKey: 'floor.other', rooms: [] };
   registry.entities.forEach((e) => {
     const st = states[e.id];
     // A hidden person's state stays in the backend; the settings still list them by their registry name.

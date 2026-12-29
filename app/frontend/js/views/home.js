@@ -2,7 +2,7 @@
 import { weekCard } from './calendar.js';
 import { HOME_PLACES, personHidden, homePlace, planBeside } from '../config.js';
 import { icon } from '../icons.js';
-import { homeSummary, roomSummary, outsideLights } from '../model.js';
+import { homeSummary, roomSummary, outsideLights, shownFloor } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
 import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText } from './parts.js';
@@ -101,7 +101,7 @@ const HOME_CARDS = { week: weekCard, lights: lightsCard, music: musicCard, irrig
 export function homeView(c) {
   const { s, d, t, tn, f } = c;
   const sum = homeSummary(d);
-  const floor = d.floors.find((fl) => fl.id === s.floor) || d.floors[0];
+  const floor = shownFloor(d, s.floor);
   // Doors are mentioned only in a house with door sensors.
   const hasDoors = sum.doors.length > 0;
   const lead = [];

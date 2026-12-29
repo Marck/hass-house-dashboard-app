@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, viewAll } from './helpers.js';
 import { kindOf, isBlocked, defaultLock } from '../../app/frontend/js/lock.js';
-import { TABLET_RIGHTS, withTabletChange } from '../../app/frontend/js/views/tablet.js';
+import { TABLET_RIGHTS, newPin, withTabletChange } from '../../app/frontend/js/views/tablet.js';
 
 const PAIRED = { signedIn: true, kind: 'device', name: 'Hall' };
 const PERSON = { signedIn: true, kind: 'person', name: 'A' };
@@ -78,6 +78,28 @@ test('the 6-digit pad shows six dots and no digits typed', () => {
   assert.equal((html.match(/<p class="pin-dots"[^>]*>(<i[^>]*><\/i>){6}<\/p>/g) || []).length, 1, 'six dots');
   const words = html.replace(/<svg[^]*?<\/svg>| data-style="[^"]*"/g, ''); // a drawing is full of numbers
   assert.ok(!words.includes('123'), 'what was typed never shows');
+});
+
+test('a new PIN is typed twice; two different ones save nothing and it starts again', () => {
+  const p = { mode: 'set', device: 'd1', which: 'household', entry: '' };
+  const type = (digits) => { p.entry = digits; return newPin(p); };
+  assert.equal(type('135790'), null, 'once is not enough');
+  assert.equal(p.entry, '');
+  assert.equal(type('135791'), null, 'not the same');
+  assert.equal(p.wrong, true);
+  assert.equal(type('135791'), null, 'the second try of before does not count as a first one');
+  assert.equal(p.wrong, false);
+  assert.equal(type('135791'), '135791');
+  assert.ok(!p.first && !p.entry, 'nothing is kept');
+});
+
+test('the pad says whether it is the first or the second time, and never what was typed', () => {
+  const pad = (which, first, lang) => viewAll(setup({ lang, state: { settings: true, me: PERSON, pin6: { mode: 'set', device: 'd1', which, entry: '', first } } }).c);
+  assert.ok(pad('household', '').includes('New household PIN') && pad('unlock', '').includes('New unlock PIN'));
+  const again = pad('household', '135790');
+  assert.ok(again.includes('Repeat the household PIN') && again.includes('The same 6 digits once more.'));
+  assert.ok(!again.includes('135790'));
+  assert.ok(pad('unlock', '135790', 'nl').includes('Herhaal de ontgrendel-PIN'));
 });
 
 /** A person in the settings with one paired tablet, its panel open. */
