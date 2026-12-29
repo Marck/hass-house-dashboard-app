@@ -4,7 +4,7 @@ import { calendarSettings } from './calendar.js';
 import { dayFirst, esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats, shownFloor } from '../model.js';
-import { EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
+import { COST_FIXED, COST_PERIODS, FEE_PERIODS, COST_SLOTS, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
 import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../lock.js';
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
@@ -215,7 +215,45 @@ function aboutSection({ t }) {
 
 // The settings in three parts. A button elsewhere can open one at a section (main.js, settings).
 export const SETTINGS_TABS = ['device', 'household', 'care'];
-export const SETTINGS_AT = { ev: 'household', net: 'household', calendars: 'household' };
+export const SETTINGS_AT = { ev: 'household', costs: 'household', net: 'household', calendars: 'household' };
+
+const COST_ICONS = { power: 'bolt', feed: 'sun', gas: 'flame', water: 'drop', fee: 'sun', supply: 'plug', grid: 'uplink', credit: 'shield' };
+
+/** Today's costs: where each amount comes from, and the fixed costs of the contracts. */
+function costSettings({ s, d, cfg, t, tx }) {
+  const on = cfg.cards.energy.includes('costs');
+  const sensors = d.moneySensors || {};
+  const sources = COST_SLOTS.map((slot) => {
+    const name = tx(`costs.${slot}`);
+    const chosen = cfg.costs.map[slot];
+    const picked = chosen !== null && chosen !== 'auto';
+    const missing = picked && !sensors[chosen];
+    const options = [
+      { value: 'auto', label: t('settings.energy.auto'), selected: chosen === 'auto' },
+      { value: '', label: t('settings.none'), selected: chosen === null },
+    ].concat(Object.keys(sensors).map((id) => ({ value: id, label: `${esc(sensors[id].name)} (${showId(id)})`, selected: id === chosen })));
+    if (missing) options.push({ value: chosen, label: `${showId(chosen)} (${t('entity.notFound')})`, selected: true });
+    const help = picked ? 'settings.energy.picked' : (chosen === null ? 'settings.energy.off' : (d.costs && d.costs[slot] ? 'settings.energy.autoHelp' : 'settings.costs.noPrice'));
+    return `<li class="tile ed-row ed-wrap${missing ? ' is-missing' : ''}"><span class="ic-box">${icon(COST_ICONS[slot])}</span>
+      <span class="ed-name"><b>${esc(name)}</b><small>${t(help)}</small></span>
+      ${select({ label: t('settings.ev.entityFor', { name }), input: 'cost-map', arg: slot, options })}</li>`;
+  }).join('');
+  const fixed = ['fee', ...COST_FIXED].map((slot) => {
+    const fee = slot === 'fee';
+    const name = tx(fee ? 'costs.fee' : `costs.fixed.${slot}`);
+    const { amount, per } = fee ? cfg.costs.fee : cfg.costs.fixed[slot];
+    const text = amount === null ? '' : String(amount).replace('.', s.lang === 'nl' ? ',' : '.');
+    return `<li class="tile ed-row ed-wrap"><span class="ic-box">${icon(COST_ICONS[slot])}</span>
+      <span class="ed-name"><b>${esc(name)}</b><small>${t(fee ? 'costs.feeHelp' : `costs.fixed.${slot}Help`)}</small></span>
+      <span class="ed-amount"><input type="text" class="input" inputmode="decimal" maxlength="12" value="${esc(text)}" placeholder="${t('settings.costs.amount')}" aria-label="${t('settings.costs.amountFor', { name })}" data-input="cost-amount" data-arg="${slot}" data-fid="cost-amount:${slot}" autocomplete="off">
+        ${select({ label: t('settings.costs.perFor', { name }), input: 'cost-per', arg: slot, options: (fee ? FEE_PERIODS : COST_PERIODS).map((p) => ({ value: p, label: t(`settings.costs.per.${p}`), selected: p === per })) })}</span></li>`;
+  }).join('');
+  return `<section id="set-costs">${eyebrow(t('costs.title'), t(on ? 'common.on' : 'common.off'))}
+      <div class="tile ed-row"><span class="ic-box">${icon('coins')}</span><span class="ed-name"><b>${t('settings.costs.show')}</b><small>${t('settings.costs.showHelp')}</small></span>
+        ${toggle({ on, label: t('settings.costs.show'), action: 'card-toggle', arg: 'costs' })}</div>
+      ${on ? `<p class="muted ed-gap">${t('settings.costs.hint')}</p><ul class="ed-list">${sources}</ul>
+        <p class="muted ed-gap">${t('settings.costs.fixedHint')}</p><ul class="ed-list">${fixed}</ul>` : ''}</section>`;
+}
 
 /** Application settings: this device, the household with its data sources, maintenance. Never a file. */
 export function settingsSheet(c) {
@@ -295,6 +333,7 @@ export function settingsSheet(c) {
         ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
       ${evOn ? `<p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul>` : ''}</section>
     <section>${eyebrow(t('settings.energy'))}<p class="muted">${t('settings.energy.hint')}</p><ul class="ed-list">${energyRows}</ul></section>
+    ${costSettings(c)}
     <section id="set-net">${eyebrow(t('settings.net'))}<p class="muted">${t('settings.net.hint')}</p><ul class="ed-list">${sourceRows}</ul>
       ${sources.length ? '' : `<p class="menu-note is-warn">${t('settings.net.hidden')}</p>`}</section>
     ${musicSettings(c)}`,

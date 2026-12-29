@@ -130,6 +130,22 @@ test('the speedtest shows on the WAN card when Home Assistant has one, and not a
   assert.ok(!/↑|ms ping/.test(partial.slice(partial.indexOf('Speedtest'))), 'a missing part is left out');
 });
 
+test('how long the gateway is up: hours and minutes, and days from two days on', () => {
+  const up = (upSeconds, lang) => {
+    const d = createFixture();
+    d.live = true;
+    d.network = buildNetworkLive({ ...NET, unifi: { ...NET.unifi, wan: { ...NET.unifi.wan, upSeconds } } }, NOW);
+    const cfg = defaultConfig(d);
+    applyConfig(d, cfg);
+    return viewAll(context({ ...S0, layout: 'phone', netView: 'unifi', lang }, d, createI18n(lang), cfg));
+  };
+  assert.match(up(47 * 3600 + 59 * 60, 'en'), /online for 47 h 59 min/);
+  assert.match(up(48 * 3600, 'en'), /online for 2 d 0 h/);
+  const nl = up((27 * 24 + 16) * 3600 + 1380, 'nl');
+  assert.match(nl, /al 27 d 16 u online/);
+  assert.match(nl, /<div class="wan-live">/);
+});
+
 test('no source in Home Assistant, or none chosen: a plain message instead of a map', () => {
   const none = live(null);
   assert.match(view(none.d, none.cfg, { layout: 'desktop' }), /no UniFi or Zigbee devices/);

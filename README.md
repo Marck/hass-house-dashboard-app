@@ -10,7 +10,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
 - **Music:** one card for every speaker that plays, with tabs or a list, speaker groups, temporary groups and a stop casting button per target.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
-- **Energy:** property overview, battery, daily balance, consumption, and an optional EV charging card.
+- **Energy:** property overview, battery, daily balance with the use at night, what today cost, consumption, and an optional EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
 - **Yours to arrange:** floors, rooms, the areas and entities behind each room, the shape of each floor with its terrace, stairs, garden and more (linked to a Home Assistant area or just drawn), the place of every card, and the house on the energy screen, all from the UI.
 - **Built for a wall tablet:** works on a tablet on Safari 15, a phone layout without the large artwork, and a desktop layout.
@@ -71,8 +71,22 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | Room settings, in a room | Name, floor, linked Home Assistant areas, and which entities the room shows |
 | Settings, the gear at the top right | Three tabs. This device: language, theme and child lock. Household and Maintenance: which calendars the Week card shows and their colours, the optional EV charging card with an entity per statistic, the UniFi and Zigbee network sources, which speakers and speaker groups the music card manages, export and import, diagnostics, and the version and commit that is running |
 | First start on a clean device | A short setup: language, theme, rooms, optional features and child lock. Connection and sign-in are shown as designs. It runs once; everything in it is also in the settings |
+| Costs card, on the energy screen | What today cost: electricity, gas and water, less what was fed back, and the fixed costs. See [Costs](#costs) |
 | Music card | Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
 | Lock, shown while the child lock is on and always on a paired tablet | Press and hold for 3 seconds, or enter the PIN, to unlock |
+
+### Costs
+
+The card shows once Home Assistant knows an amount. Two ways to get one:
+
+- **Automatic:** in Home Assistant, Settings, Dashboards, Energy, give the grid import, the return to the grid, gas and water a price (a fixed price or an entity with the current price). Home Assistant then counts the costs and the dashboard shows those of today.
+- **Your own sensor:** pick one per item under Settings, Household, Costs, for example a helper with today's gas costs. It needs a currency as its unit and has to start at 0 every day.
+
+Prices as on a Dutch bill: per kWh and m³ enter what you really pay, including energy tax and VAT (water: including tap water tax and VAT). For the return to the grid, enter the compensation per kWh. While net metering applies (until 1 January 2027), a returned kWh is worth the full price, as long as you return less than you use in a year.
+
+What the supplier charges for returned power (terugleverkosten) goes in the dashboard's settings: per kWh, or a fixed amount when your contract has tiers. It gets its own line and can be more than the compensation. Leave it empty when the price in Home Assistant already has it taken off.
+
+The fixed costs go there too, per day, month or year: supply charges, grid charges, the water standing charge, and the energy tax reduction, which goes off the total. They count for the whole day from midnight. Take them from your own contract; the dashboard holds no rates of its own, so none can become outdated.
 
 Rules the UI follows:
 

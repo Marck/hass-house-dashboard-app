@@ -2,6 +2,8 @@
 // live states, today's totals from the backend's /api/ha/energy, both in the
 // shape the demo uses. A value without a source is null, and the views leave
 // it out; nothing is made up and unavailable is never shown as 0.
+import { COST_SLOTS } from './config.js';
+import { currencyOf, isMoney } from './costs.js';
 import { numeric } from './live.js';
 
 const OFF = ['unavailable', 'unknown'];
@@ -10,6 +12,7 @@ const VOLUME = ['m³', 'ft³', 'L', 'CCF', 'MCF', 'gal'];
 const POWER_CLASSES = ['power', 'battery'];
 
 const sum = (list) => (list.length && list.every((v) => v !== null) ? list.reduce((a, b) => a + b, 0) : null);
+const sum0 = (list) => (list.length ? sum(list) : 0);
 const clampPct = (v) => (v === null || !Number.isFinite(v) ? null : Math.max(0, Math.min(100, v)));
 
 /** A sensor's value in W (power) or % (battery), or null when it is not a usable number. */
@@ -59,6 +62,37 @@ export function energySensors(states, names = {}) {
   return out;
 }
 
+/** Sensors with an amount of money, for the costs' pickers. `skip`: Home Assistant's own cost sensors, which count on and on. */
+export function moneySensors(states, names = {}, skip = []) {
+  return Object.fromEntries(Object.entries(states)
+    .filter(([id, st]) => id.startsWith('sensor.') && !skip.includes(id) && isMoney(st && st.a))
+    .map(([id, st]) => [id, { name: names[id] || st.a.friendly_name || id }]));
+}
+
+/**
+ * d.costs: per slot { value, currency }, or nothing when it has no source. `ids`
+ * are the backend's cost statistics, `today` their change today. What was fed
+ * back is a credit: negative, also when the chosen sensor counts it as positive.
+ */
+function buildCosts(ids = {}, today, states, map) {
+  const currency = (id) => currencyOf(states[id] && states[id].a && states[id].a.unit_of_measurement);
+  const out = {};
+  for (const slot of COST_SLOTS) {
+    const choice = map[slot];
+    if (choice === 'auto') {
+      const list = ids[slot] || [];
+      if (!list.length) continue;
+      const value = sum(list.map(today));
+      out[slot] = { value: value !== null && slot === 'feed' ? 0 - value : value, currency: list.map(currency).find(Boolean) || '' };
+    } else if (choice) {
+      const st = states[choice];
+      const v = st && !OFF.includes(st.s) ? numeric(st.s) : undefined;
+      out[slot] = { value: v === undefined ? null : (slot === 'feed' ? 0 - Math.abs(v) : v), currency: currency(choice) };
+    }
+  }
+  return out;
+}
+
 /** Forecast for today in kWh: all of today, and the part until now. `now` is a Date in the browser's time zone. */
 function forecastToday(hours, now) {
   if (!hours) return { total: null, done: null };
@@ -74,12 +108,51 @@ function forecastToday(hours, now) {
   return total > 0 ? { total, done } : { total: null, done: null };
 }
 
+// The hours the household sleeps, for what the house uses meanwhile.
+export const NIGHT = { from: 22, to: 6 };
+const HOUR_MS = 3_600_000;
+const NIGHT_LATE_MS = 15 * 60_000; // Home Assistant writes an hour's statistics after it ended, and the backend asks every 5 minutes
+
+/** The last night that is over, in the browser's time zone. */
+export function lastNight(now) {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), NIGHT.to);
+  if (now - end < NIGHT_LATE_MS) end.setDate(end.getDate() - 1);
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1, NIGHT.from);
+  return { start: start.getTime(), end: end.getTime() };
+}
+
+/**
+ * One statistic's change in that time, or null. A meter that was away writes no
+ * hours and adds what it missed to its next one, so the first and the last hour
+ * must be there, except for an inverter, which may be off in the dark (sleeps).
+ */
+function between(row, { start, end }, sleeps) {
+  const hours = Object.keys(row || {}).map(Number).filter((at) => at >= start && at < end);
+  const whole = hours.some((at) => at < start + HOUR_MS) && hours.some((at) => at >= end - HOUR_MS);
+  return whole || sleeps ? hours.reduce((total, at) => total + row[at], 0) : null;
+}
+
+/**
+ * What the house used: all that came in, less what went out. `of` gives one
+ * statistic's total. Every configured part must be known; a part that is not
+ * configured counts as 0.
+ */
+function houseUse(s, of, solarOf = of) {
+  const imports = s.grid.flatMap((g) => g.import);
+  const parts = [s.solar.map((x) => solarOf(x.energy)), imports.map((id) => of(id)), s.battery.map((b) => of(b.out)),
+    s.grid.flatMap((g) => g.export).map((id) => of(id)), s.battery.map((b) => of(b.in))].map(sum0);
+  if (!imports.length || parts.includes(null)) return null;
+  const [solar, imported, out, exported, into] = parts;
+  return Math.max(0, solar + imported + out - exported - into);
+}
+
 /**
  * Builds d.energy and d.utilities. `snap` is /api/ha/energy (or null), `map`
  * the configuration's energy slots, `names` entity id -> display name,
- * `devices` entity id -> name of the device it belongs to.
+ * `devices` entity id -> name of the device it belongs to, `costMap` the
+ * configuration's sources of today's costs.
  */
-export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}) {
+export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}, costMap = {}) {
   const s = snap || { solar: [], grid: [], battery: [], gas: [], water: [], home: [], devices: [], today: {}, forecast: null };
   const today = (id) => (id && Number.isFinite(s.today[id]) ? s.today[id] : null);
   const solar = slot(states, map.solar, () => sum(s.solar.map((x) => settingsPower(states, x.power))));
@@ -97,11 +170,10 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
   const solarToday = s.solar.length ? sum(s.solar.map((x) => today(x.energy))) : null;
   const imported = s.grid.length ? sum(s.grid.flatMap((g) => g.import.map(today))) : null;
   const exported = s.grid.length ? sum(s.grid.flatMap((g) => g.export.map(today))) : null;
-  const battIn = s.battery.length ? sum(s.battery.map((b) => today(b.in))) : 0;
-  const battOut = s.battery.length ? sum(s.battery.map((b) => today(b.out))) : 0;
-  // Every configured part must be known; a part that is not configured counts as 0.
-  const parts = [s.solar.length ? solarToday : 0, imported, s.grid.some((g) => g.export.length) ? exported : 0, battOut, battIn];
-  const consumed = parts.every((v) => v !== null) ? Math.max(0, parts[0] + parts[1] - parts[2] + parts[3] - parts[4]) : null;
+  const consumed = houseUse(s, today);
+  const hours = s.hours || {}; // not from a backend of before v0.31
+  const dark = lastNight(now);
+  const night = houseUse(s, (id) => between(hours[id], dark), (id) => (hours[id] || today(id) !== null ? between(hours[id], dark, true) : null));
   // What the house used without the grid, and what it used of its own solar power: without a battery the same
   // kWh, but each a share of something else (of all that was used, of all that the panels made).
   const own = consumed !== null && imported !== null ? Math.max(0, consumed - imported) : null;
@@ -150,9 +222,11 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
         forecastDone: fc.done,
         forecastPct: fc.total && solarToday !== null ? clampPct((100 * solarToday) / fc.total) : null,
         consumed,
+        night,
       },
       consumption: { today: consumed, top },
     },
     utilities: gas || water ? { gas, water } : null,
+    costs: buildCosts(s.costs, today, states, costMap),
   };
 }

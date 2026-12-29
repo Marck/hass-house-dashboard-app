@@ -22,6 +22,7 @@ The views are string renderers, so the tests render the whole UI in Node.
 | File | Covers |
 |---|---|
 | `i18n.test.js` | English and Dutch have the same keys and placeholders; no German left; every screen, sheet, menu and edit mode renders in both languages and all four layouts with no missing key, no broken value and no inline style |
+| `costs.test.js` | Today's costs: where each amount comes from, a credit for what was fed back, the fixed costs of a day, no total while a part is unknown, when the card shows, what the settings accept |
 | `config.test.js` | Defaults; malformed or hostile input always becomes a valid configuration; every edit operation; a floor is removed only when empty; export and import round trip; the "Attic" acceptance scenario |
 | `model.test.js` | Theme resolver; entities through areas and devices; inclusion, exclusion and missing references; heating target control; network views and the shared coordinator; EV statistics and unit conversion |
 | `layout.test.js` | The generated floor plan and the network map never overlap, including 200 random floors |
@@ -170,6 +171,10 @@ Mocked: Energy settings in both grid shapes and every battery power form, statis
 Browser, against the fake Home Assistant: totals, balance, top consumers, gas and water shown; a power sensor chosen in the settings appears at once and after a reload; light and dark readable; no page errors. Not yet checked against the real instance or on a device.
 
 Unavailable and odd states (2026-11-24): every entity kind gets each of Home Assistant's no-value states (`unavailable`, `unknown`) and values a broken integration can send (empty, `None`, `nan`, `inf`, `1e999`, `0x10`, text), with attributes missing, null or of the wrong type, every `hvac_action` and unknown media player states. No screen breaks, nothing reads as 0, NaN or Infinity (`live.test.js`, `energy-live.test.js`). A number that is not finite is printed as "-" everywhere.
+
+Night use and costs (v0.31.0, 2026-12-29). Mocked: the last night that is over (also during the night, just after it, over the end of a month, in five time zones), hours missing at the start or the end of it, an inverter that is off in the dark, a battery; the cost statistic chosen in the Energy settings or made by Home Assistant, several tariffs, one without a price, the older grid shape; a chosen sensor with either sign, unavailable or gone; two currencies; amounts with a comma or a point; fixed costs per day, month and year, also in a leap year; feed-in costs per returned kWh and as a fixed amount, with an unknown return; a configuration of before the costs (`energy.test.js`, `energy-live.test.js`, `costs.test.js`).
+
+Browser, against the fake Home Assistant: the card with automatic sources, with chosen sensors and with fixed costs adds up; an amount that is no number is refused with a message; a sensor that becomes unavailable takes the total away and brings it back; another device shows the chosen sensors at once; a paired tablet sees the card without the way to the settings; no card without prices; 390, 768, 1024 and 1366 px wide, light and dark. Against a real Home Assistant 2026.12.3 (read only): its own cost sensors give the same day total as the daily helpers of the household, and its total for a night equals the sum of the hours. The gateway card was looked at in the same sizes.
 
 ## Network (step 8), 2026-11-25
 

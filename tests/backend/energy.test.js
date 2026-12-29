@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHa } from '../../app/backend/ha.js';
-import { createEnergy, shapePrefs, statIds, shapeForecast } from '../../app/backend/energy.js';
+import { createEnergy, flowIds, shapeCosts, shapePrefs, shapeHours, statIds, shapeForecast } from '../../app/backend/energy.js';
 import { createHandler } from '../../app/backend/app.js';
 import { startFakeHa, TOKEN, DATA } from './fake-ha.js';
 
@@ -30,7 +30,8 @@ const PREFS = {
   ],
   device_consumption: [{ stat_consumption: 'sensor.fridge_energy' }, { stat_consumption: 'sensor.desk_energy', name: 'Desk' }],
 };
-const CHANGE = { 'sensor.solar_total': 6.5, 'sensor.import_t1': 1.25, 'sensor.import_t2': 0.75, 'sensor.export_t1': 3.1, 'sensor.gas_total': 1.8, 'sensor.water_total': 0.21, 'sensor.fridge_energy': 0.9 };
+const MADE = { 'sensor.gas_total': 'sensor.gas_cost', 'sensor.import_t1': 'sensor.import_t1_cost' };
+const CHANGE = { 'sensor.gas_cost': 2.34, 'sensor.solar_total': 6.5, 'sensor.import_t1': 1.25, 'sensor.import_t2': 0.75, 'sensor.export_t1': 3.1, 'sensor.gas_total': 1.8, 'sensor.water_total': 0.21, 'sensor.fridge_energy': 0.9 };
 
 test('Energy settings in the current and the older shape, batteries in every power form', () => {
   const shape = shapePrefs({
@@ -67,12 +68,37 @@ test('the forecast adds its entries per hour and ignores broken values', () => {
   assert.equal(shapeForecast({}), null);
 });
 
+test('costs: the statistic chosen in the Energy settings, else the sensor Home Assistant made for the meter', () => {
+  const none = { power: [], feed: [], gas: [], water: [] };
+  const made = { 'sensor.in': 'sensor.in_cost', 'sensor.in2': 'sensor.in2_cost', 'sensor.out': 'sensor.out_compensation', 'sensor.gas': 'sensor.gas_cost' };
+  const grid = (more = {}) => ({ type: 'grid', stat_energy_from: 'sensor.in', stat_energy_to: 'sensor.out', stat_cost: null, stat_compensation: null, ...more });
+  const costs = (sources, m = made) => shapeCosts({ energy_sources: sources }, m);
+  assert.deepEqual(costs([grid(), { type: 'gas', stat_energy_from: 'sensor.gas' }]), { ...none, power: ['sensor.in_cost'], feed: ['sensor.out_compensation'], gas: ['sensor.gas_cost'] });
+  assert.deepEqual(costs([grid({ stat_cost: 'sensor.own', stat_compensation: 'sensor.own_back' })]), { ...none, power: ['sensor.own'], feed: ['sensor.own_back'] });
+  assert.deepEqual(costs([grid(), grid({ stat_energy_from: 'sensor.in2', stat_energy_to: null })]).power, ['sensor.in_cost', 'sensor.in2_cost'], 'every tariff');
+  assert.deepEqual(costs([grid(), grid({ stat_energy_from: 'sensor.no_price', stat_energy_to: null })]).power, [], 'one tariff without a price: not half of the costs');
+  assert.deepEqual(costs([{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.in', stat_cost: null }], flow_to: [{ stat_energy_to: 'sensor.out', stat_compensation: 'sensor.back' }] }]), { ...none, power: ['sensor.in_cost'], feed: ['sensor.back'] }, 'the older shape');
+  assert.deepEqual(costs([{ type: 'water', stat_energy_from: 'sensor.water' }]), none, 'no price');
+  assert.deepEqual(costs([{ type: 'water', stat_energy_from: 'sensor.water' }], { 'sensor.water': 'not an id' }), none);
+  assert.deepEqual(costs([grid()], null), none, 'Home Assistant did not say which sensors it made');
+  assert.deepEqual(shapeCosts(null, null), none);
+});
+
+test('the hours keep numbers of the asked statistics only', () => {
+  const rows = [{ start: 1000, end: 2000, change: 0.5 }, { start: 2000, change: null }, { start: 'x', change: 1 }, { start: 3000, change: 0 }, null];
+  assert.deepEqual(shapeHours({ 'sensor.a': rows, 'sensor.other': rows, 'sensor.b': 'x' }, ['sensor.a', 'sensor.b', 'sensor.c']), { 'sensor.a': { 1000: 0.5, 3000: 0 } });
+  assert.deepEqual(shapeHours(null, ['sensor.a']), {});
+  assert.deepEqual(flowIds(shapePrefs(PREFS)), ['sensor.solar_total', 'sensor.import_t1', 'sensor.import_t2', 'sensor.export_t1'], 'no gas, water or devices');
+});
+
 test("today's totals come from Home Assistant with fixed parameters, and are served at /api/ha/energy", async () => {
   const data = {
     ...DATA,
     'energy/get_prefs': PREFS,
+    'energy/info': { cost_sensors: MADE, solar_forecast_domains: [] },
     'energy/solar_forecast': { entry_01: { wh_hours: { '2026-11-24T12:00:00+01:00': 900 } } },
     'recorder/statistic_during_period': (msg) => (msg.statistic_id in CHANGE ? { change: CHANGE[msg.statistic_id] } : new Error('no_statistics')),
+    'recorder/statistics_during_period': (msg) => Object.fromEntries(msg.statistic_ids.map((id) => [id, [{ start: Date.parse(msg.start_time), end: 0, change: 0.5 }]])),
   };
   const fake = await startFakeHa({ data });
   const ha = createHa({ url: fake.url, token: () => TOKEN, log: quiet, timers: fast });
@@ -97,13 +123,23 @@ test("today's totals come from Home Assistant with fixed parameters, and are ser
     assert.deepEqual(snap.battery, []);
     assert.equal(snap.water[0].rate, 'sensor.water_flow');
     const stats = fake.sent.filter((m) => m.type === 'recorder/statistic_during_period');
-    assert.deepEqual(stats.map((m) => m.statistic_id).sort(), statIds(shapePrefs(PREFS)).sort(), 'only statistics named in the Energy settings');
+    assert.deepEqual(stats.map((m) => m.statistic_id).sort(), [...statIds(shapePrefs(PREFS)), 'sensor.gas_cost'].sort(), 'only statistics named in the Energy settings, and their costs');
+    assert.deepEqual(snap.costs, { power: [], feed: [], gas: ['sensor.gas_cost'], water: [] }, 'only one of the two tariffs has a price');
+    assert.equal(snap.today['sensor.gas_cost'], 2.34);
+    assert.ok(energy.ids().has('sensor.gas_cost'), 'its state reaches the browser, for the currency');
     for (const m of stats) {
       assert.deepEqual(Object.keys(m).sort(), ['calendar', 'id', 'statistic_id', 'type', 'types', 'units']);
       assert.deepEqual(m.types, ['change']);
       assert.deepEqual(m.calendar, { period: 'day' });
       assert.deepEqual(m.units, { energy: 'kWh', volume: 'm³' });
     }
+    const hourly = fake.sent.filter((m) => m.type === 'recorder/statistics_during_period');
+    assert.equal(hourly.length, 1, 'one question for all of them');
+    assert.deepEqual(Object.keys(hourly[0]).sort(), ['id', 'period', 'start_time', 'statistic_ids', 'type', 'types', 'units']);
+    assert.deepEqual([hourly[0].statistic_ids, hourly[0].period, hourly[0].types], [flowIds(shapePrefs(PREFS)), 'hour', ['change']]);
+    const back = Date.now() - Date.parse(hourly[0].start_time);
+    assert.ok(back >= 34 * 3_600_000 && back < 40 * 3_600_000 && Date.parse(hourly[0].start_time) % 3_600_000 === 0, 'whole hours, the last whole night included');
+    assert.deepEqual(snap.hours['sensor.import_t1'], { [Date.parse(hourly[0].start_time)]: 0.5 });
     assert.ok(!JSON.stringify(snap).includes(TOKEN) && !JSON.stringify(snap).includes(String(fake.port)));
   } finally {
     energy.stop();
