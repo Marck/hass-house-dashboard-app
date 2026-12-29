@@ -105,6 +105,20 @@ export function applyConfig(d, cfg) {
   });
 }
 
+/**
+ * The floor the home screen shows: the one chosen, else the ground floor. That
+ * is the lowest level from 0 up in Home Assistant with a room indoors; without
+ * levels, the first floor in the household's order with a room indoors. Never by
+ * id: a floor made by hand can have the same id as one of the demo's.
+ */
+export function shownFloor(d, chosen = null) {
+  const picked = d.floors.find((fl) => fl.id === chosen);
+  if (picked) return picked;
+  const indoors = d.floors.filter((fl) => fl.rooms.some((id) => !d.rooms[id].outdoor));
+  const ground = indoors.filter((fl) => Number.isFinite(fl.level) && fl.level >= 0).sort((a, b) => a.level - b.level)[0];
+  return ground || indoors[0] || d.floors[0];
+}
+
 export function lightState(d, id) {
   const l = d.lights[id];
   if (!l.reachable || (l.feed && !d.switches[l.feed].on)) return 'unavailable';

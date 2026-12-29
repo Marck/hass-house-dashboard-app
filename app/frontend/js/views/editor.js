@@ -3,7 +3,7 @@
 import { calendarSettings } from './calendar.js';
 import { dayFirst, esc } from '../util.js';
 import { icon } from '../icons.js';
-import { roomEntities, evStats, netModel, netStats } from '../model.js';
+import { roomEntities, evStats, netModel, netStats, shownFloor } from '../model.js';
 import { EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
 import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../lock.js';
 import { BUILD } from '../build-info.js';
@@ -57,7 +57,7 @@ export function planEditor(c) {
   }).join('');
   return `<div class="editor" role="group" aria-label="${t('edit.title')}">
     <div class="editor-head"><h2>${t('edit.title')}</h2><button type="button" class="btn btn-solid" ${act('plan-edit', 'done')}><span>${t('common.done')}</span></button></div>
-    ${planGrid(c, d.floors.find((fl) => fl.id === c.s.floor) || d.floors[0])}
+    ${planGrid(c, shownFloor(d, c.s.floor))}
     <p class="muted">${t('edit.hint')}</p>${floors}
     <button type="button" class="btn btn-dashed" ${act('floor-add')}>${icon('plus')}<span>${t('edit.addFloor')}</span></button></div>`;
 }

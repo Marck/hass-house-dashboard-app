@@ -29,18 +29,31 @@ export function householdOpen({ s, t }) {
   return `<button type="button" class="chip chip-btn" ${act('household-close')}>${icon('lock')}${t('household.close')}</button>`;
 }
 
+/**
+ * Six digits of a new PIN. The first time they are only kept, the second time
+ * they must be the same; if not, it starts again. Returns the PIN to save, or null.
+ */
+export function newPin(p) {
+  const { entry, first } = p;
+  p.entry = '';
+  p.first = first ? '' : entry;
+  p.wrong = Boolean(first) && first !== entry;
+  return first && first === entry ? entry : null;
+}
+
 /** The 6-digit pad: the household or unlock PIN on a tablet, or a person setting one. */
 export function pin6Pad(c) {
   const { s, t } = c;
   const p = s.pin6;
-  const title = p.mode === 'set' ? t(p.which === 'household' ? 'household.setHousehold' : 'household.setUnlock') : t(p.mode === 'household' ? 'household.enter' : 'lock.enterPin');
+  const step = p.first ? 'repeat' : 'set';
+  const title = p.mode === 'set' ? t(`household.${step}${p.which === 'household' ? 'Household' : 'Unlock'}`) : t(p.mode === 'household' ? 'household.enter' : 'lock.enterPin');
   const dots = Array.from({ length: PIN6 }, (_, i) => `<i class="${i < p.entry.length ? 'is-on' : ''}"></i>`).join('');
   const key = (digit) => `<button type="button" class="pin-key" ${act('pin6-digit', String(digit))}>${digit}</button>`;
   return `<div class="sheet-backdrop" data-action="pin6-cancel"></div>
     <div class="sheet pinpad" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       ${sheetBar(c, 'pin6-cancel', { lock: false, handle: false })}
       <h2 id="sheet-title">${title}</h2>
-      ${p.mode === 'set' ? `<p class="muted">${t('household.pinRule')}</p>` : ''}
+      ${p.mode === 'set' ? `<p class="muted">${t(p.first ? 'household.repeatRule' : 'household.pinRule')}</p>` : ''}
       <p class="pin-dots${p.wrong ? ' is-wrong' : ''}" role="status" aria-label="${t('lock.pinProgress', { n: p.entry.length, total: PIN6 })}">${dots}</p>
       <div class="pin-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}
         <span></span>${key(0)}<button type="button" class="pin-key is-plain" aria-label="${t('lock.pinBack')}" ${act('pin6-back')}>${icon('erase')}</button></div>

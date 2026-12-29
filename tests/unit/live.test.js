@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFixture } from '../../app/frontend/js/fixtures/synthetic.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
-import { defaultConfig } from '../../app/frontend/js/config.js';
-import { applyConfig, homeSummary } from '../../app/frontend/js/model.js';
+import { defaultConfig, edit } from '../../app/frontend/js/config.js';
+import { applyConfig, homeSummary, shownFloor } from '../../app/frontend/js/model.js';
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { context } from '../../app/frontend/js/views/app.js';
@@ -368,4 +368,46 @@ test('a room groups a device\'s entities under the device name, every layout and
   assert.equal(shortName('Matrix', 'Desk clock'), null);
   assert.equal(shortName('Desk clock', 'Desk clock'), null, 'the device\'s main entity keeps the device name');
   assert.equal(shortName('Desk clocks', 'Desk clock'), null, 'only the whole device name');
+});
+
+test('the home screen starts on the ground floor, whatever the ids and the order of the floors', () => {
+  const house = (floors, areas, change) => {
+    const d = createFixture();
+    buildLive(d, { floors, areas: areas.map(([id, floor]) => ({ id, name: id, floor })), entities: [] }, {});
+    const cfg = defaultConfig(d);
+    if (change) change(cfg, d);
+    applyConfig(d, cfg);
+    return d;
+  };
+  const LEVELS = [{ id: 'cellar', name: 'Cellar', level: -1 }, { id: 'ground', name: 'Ground', level: 0 }, { id: 'up', name: 'Up', level: 1 }];
+  const ROOMS = [['storage', 'cellar'], ['living', 'ground'], ['bedroom', 'up'], ['garden', 'ground']];
+  assert.equal(shownFloor(house(LEVELS, ROOMS)).id, 'ground', 'not the cellar');
+
+  // The first floor made by hand gets the id the demo's ground floor has.
+  const added = house(LEVELS, ROOMS, (cfg) => {
+    assert.equal(edit.addFloor(cfg, 'Outside'), 'floor_01');
+    edit.setRoomFloor(cfg, 'garden', 'floor_01');
+  });
+  assert.equal(shownFloor(added).id, 'ground');
+  assert.equal(shownFloor(added, 'floor_01').id, 'floor_01', 'chosen by hand');
+  assert.equal(shownFloor(added, 'gone').id, 'ground', 'a floor that is gone');
+
+  const outsideFirst = [{ id: 'out', name: 'Outside', level: 0 }, { id: 'ground', name: 'Ground', level: 1 }];
+  assert.equal(shownFloor(house(outsideFirst, [['garden', 'out'], ['living', 'ground']])).id, 'ground', 'not a floor with only rooms outside');
+  assert.equal(shownFloor(house(LEVELS, ROOMS, (cfg) => { edit.moveFloor(cfg, 'up', 'up'); edit.moveFloor(cfg, 'up', 'up'); })).id, 'ground', 'the order changes nothing when the levels are known');
+
+  const plain = [{ id: 'a', name: 'A', level: null }, { id: 'b', name: 'B', level: null }];
+  assert.equal(shownFloor(house(plain, [['garden', 'a'], ['living', 'b']])).id, 'b', 'without levels: the first one with a room indoors');
+  assert.equal(shownFloor(house(plain, [['garden', 'a']])).id, 'a', 'only outside');
+  const demo = createFixture();
+  applyConfig(demo, defaultConfig(demo));
+  assert.equal(shownFloor(demo).id, 'floor_01', 'the demo');
+});
+
+test('a Home Assistant without a single area still gives a home screen', () => {
+  const html = LAYOUTS.map((layout) => render({ state: { layout, planEdit: true, floor: null }, tweak: (cfg, d) => {
+    buildLive(d, { floors: [], areas: [], entities: [] }, {});
+    Object.assign(cfg, defaultConfig(d));
+  } }));
+  html.forEach((page) => assert.ok(page.includes('data-action="floor-add"') && page.includes('data-action="room-add"'), 'with a floor to add a room to'));
 });

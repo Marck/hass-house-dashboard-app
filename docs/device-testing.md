@@ -32,7 +32,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 
 | Screen | Check |
 |---|---|
-| Home | The floor plan is sharp and every room can be tapped. No sideways scrolling. The top bar fits. |
+| Home | Opens on the ground floor. The floor plan is sharp and every room can be tapped. No sideways scrolling. The top bar fits. |
 | Room sheet | Opens and closes. The temperature slider follows the finger for AC and heating. Lights and switches toggle on the first tap. A lamp that can dim has a slider: it follows the finger, and the lamp ends where it was let go. |
 | Music | Play, pause, previous and next answer at once. The volume follows the finger; each speaker of a playing group has its own. Minus and plus change it by one, also when tapped quickly, and never zoom the page. Stopping one speaker leaves the others playing. |
 | Scenes and scripts | A chosen one asks for a second tap, on a tablet for the household PIN, and starts once. |
@@ -66,7 +66,7 @@ A failure is anything that needs a second tap, anything cut off or overlapping, 
 The full checklist is above; this order finds the most in about 30 minutes. Note what fails and carry on.
 
 1. **Tablet, 15 minutes.** Open the dashboard, then Settings, Maintenance, Diagnostics: everything passes, and About shows the expected version. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Drag a card, a room and the house to another place, and put them back. Set a child lock PIN, lock, try a wrong PIN, unlock.
-2. **Tablet, pairing, 5 minutes.** Pair it from the phone, close Safari and restart the tablet: still paired. Set the household PIN on the phone; the Week card and the Network tab open with it and close by themselves.
+2. **Tablet, pairing, 5 minutes.** Pair it from the phone, close Safari and restart the tablet: still paired. Set the household PIN on the phone (it asks for it twice); the Week card and the Network tab open with it and close by themselves.
 3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on. Sign out, then press the browser's back button: the sign-in page shows, and nothing of the house. Sign in again.
 4. **Overnight.** Leave the tablet on the wall for 24 hours, screen on (see "A wall tablet"): no reload by itself except for a new release, the live view still follows.
 
