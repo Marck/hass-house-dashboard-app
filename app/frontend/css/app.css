@@ -375,6 +375,12 @@ h2 { font-size: 19px; font-weight: 600; }
 .cover .ic { width: 34px; height: 34px; }
 .player { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; color: var(--text-3); }
 .vol { min-width: 26px; text-align: right; font-size: 14px; }
+/* Minus, the slider, plus and the number. Beside a name that leaves too little to drag, they take a line of their own. */
+.vol-set { display: flex; flex: 2 1 240px; align-items: center; gap: 4px; min-width: 0; margin-left: -7px; }
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- quick taps must not zoom the page: iPad Safari knows it since 9.3 */
+.vol-step { touch-action: manipulation; display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: var(--blue); }
+.vol-step .ic { box-sizing: content-box; width: 16px; height: 16px; padding: 7px; border-radius: 50%; background: var(--raised); box-shadow: var(--shadow-sm); }
+.vol-step[aria-disabled="true"] { opacity: 0.45; }
 .track small { display: block; }
 .track > div { min-width: 0; }
 .track .track-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-2); }
@@ -390,11 +396,11 @@ h2 { font-size: 19px; font-weight: 600; }
 .music-tabs .seg-item { flex: 1 1 auto; min-width: 0; padding: 6px 12px; font-size: 14px; }
 .music-tabs .seg-item span { overflow: hidden; text-overflow: ellipsis; }
 .music .player { justify-content: center; gap: 12px; margin-bottom: 6px; }
-.volume { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 8px; color: var(--text-3); }
+.volume { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 44px; margin-bottom: 8px; color: var(--text-3); }
 /* A group's speakers, each with a volume of its own. */
 .member-vols { margin: -8px 0 10px; padding: 0; list-style: none; }
-.member-vols li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.member-name { flex: 0 0 36%; overflow: hidden; font-size: 14px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+.member-vols li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 44px; }
+.member-name { flex: 1 1 30%; min-width: 0; overflow: hidden; font-size: 14px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
 .btn-two { width: 100%; justify-content: flex-start; padding-top: 6px; padding-bottom: 6px; border-radius: 18px; }
 .btn-two + .btn { margin-top: 10px; }
 .btn-two > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; text-align: left; }

@@ -3,6 +3,9 @@ const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '
 /** Escape a value for safe use in HTML text and attribute values. */
 export const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ENTITIES[ch]);
 
+/** A build's date (yyyy-mm-dd) as it is read here: dd-mm-yyyy. */
+export const dayFirst = (iso) => String(iso).split('-').reverse().join('-');
+
 export const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
 /** Small deterministic PRNG (mulberry32) so demo series are stable between runs. */

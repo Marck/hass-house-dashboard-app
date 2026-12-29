@@ -103,8 +103,8 @@ No console or Content-Security-Policy errors in any of these.
 
 ## Not tested
 
-- A real tablet or phone. Everything above is an emulated viewport on a desktop.
-- Safari on iPadOS 15 itself. Lint rules enforce compatibility; its engine was run on Linux once (see "Safari 15's engine, 2026-12-25").
+- A real tablet or phone. Everything above is an emulated viewport on a desktop. (Since then: 24 hours on the real tablet, see the results in [device-testing.md](device-testing.md).)
+- Safari on iPadOS 15 itself, except the 24 hours above (Safari 15.6.8). Lint rules enforce compatibility; its engine was run on Linux once (see "Safari 15's engine, 2026-12-25").
 - Touch input, and a screen reader.
 - Performance on old hardware.
 

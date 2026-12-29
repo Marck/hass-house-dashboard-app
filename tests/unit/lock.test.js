@@ -5,6 +5,7 @@ import {
   LOCK_SCOPES, defaultLock, normalizeLock, tabletLock, kindOf, isBlocked, isPin, hashPin, checkPin, unlockMethod,
 } from '../../app/frontend/js/lock.js';
 import { BUILD } from '../../app/frontend/js/build-info.js';
+import { dayFirst } from '../../app/frontend/js/util.js';
 import { defaultConfig, serializeConfig } from '../../app/frontend/js/config.js';
 import { createFixture } from '../../app/frontend/js/fixtures/synthetic.js';
 import { fromEnv, moduleSource } from '../../scripts/build-info.mjs';
@@ -143,6 +144,7 @@ test('about: the committed build info matches package.json and describes a check
   assert.ok(html.includes(`Home dashboard ${pkg.version}`));
   assert.match(html, /development copy/);
   assert.match(html, /between releases/);
+  assert.equal(dayFirst('2026-12-05'), '05-12-2026', 'the day comes first on the screen');
 });
 
 test('build info for an image: short commit, tag only when valid, nothing malformed', () => {

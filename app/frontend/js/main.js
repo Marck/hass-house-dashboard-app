@@ -6,7 +6,7 @@ import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './theme.js';
 import { commands, applyConfig, isScript, readOnlyEntity } from './model.js';
-import { musicCommands, groupable, tempGroup } from './music.js';
+import { musicCommands, groupable, stepVolume, target, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
 import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
 import { appView, context } from './views/app.js';
@@ -728,6 +728,18 @@ const actions = {
     else if (!run(d, cfg, id)) toast('toast.speakerFailed');
     else if (arg === 'stop') toast('toast.castStopped');
   },
+  // Plus and minus: the slider moved by one. Taps in quick succession count from the number on the screen, and like
+  // the slider only the newest value is sent once the speaker takes the next command.
+  'volume-step'(id, by) {
+    const next = stepVolume(d.speakers[id] || (target(d, cfg, id) || {}).player, by);
+    if (next === null) return;
+    if (!liveState.on) {
+      musicCommands.setVolume(d, cfg, id, next);
+      return;
+    }
+    d.speakers[id].volume = next;
+    sendCommand('volume', id, String(next), null);
+  },
   'speaker-tab'(id) {
     s.musicSel = id;
   },
@@ -1334,7 +1346,7 @@ root.addEventListener('click', (event) => {
     render();
     return;
   }
-  if (liveControl(name)) {
+  if (liveControl(name) && name !== 'volume-step') {
     sendCommand(name, el.getAttribute('data-arg') || '', el.getAttribute('data-val') || '', armed);
     render();
     return;

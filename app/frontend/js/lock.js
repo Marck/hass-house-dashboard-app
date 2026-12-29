@@ -20,7 +20,7 @@ const KINDS = {
   // Looking around never changes anything.
   view: ['room', 'close-sheet', 'floor', 'net-tab', 'net-view', 'net-filter', 'site', 'device', 'ev-period', 'flow', 'speaker-tab', 'cal-week'],
   light: ['light', 'lights-all', 'power-on', 'dim'],
-  control: ['climate', 'ac-mode', 'ac-fan', 'ac-preset', 'switch', 'zone', 'music', 'scene', 'ha-scene', 'climate-target', 'volume', 'music-group', 'music-pick', 'music-pick-room', 'music-group-start', 'music-dissolve'],
+  control: ['climate', 'ac-mode', 'ac-fan', 'ac-preset', 'switch', 'zone', 'music', 'scene', 'ha-scene', 'climate-target', 'volume', 'volume-step', 'music-group', 'music-pick', 'music-pick-room', 'music-group-start', 'music-dissolve'],
   // The way out of the lock.
   // The household PIN (step 10) is a way in as well; closing the household view only ever gives less.
   unlock: ['unlock', 'pin-digit', 'pin-back', 'pin-cancel', 'household-pin', 'household-close', 'pin6-digit', 'pin6-back', 'pin6-cancel'],

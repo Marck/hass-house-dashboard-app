@@ -1,7 +1,7 @@
 // Configuration screens: floors and rooms, a room's links to Home Assistant
 // areas and entities, card layout, and the optional data sources.
 import { calendarSettings } from './calendar.js';
-import { esc } from '../util.js';
+import { dayFirst, esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats } from '../model.js';
 import { EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
@@ -210,7 +210,7 @@ function aboutSection({ t }) {
     <div class="tile"><p class="about-line"><b>${t('app.title')} ${esc(BUILD.version)}</b> <span class="muted">${channel}</span></p>
       <dl class="kv"><dt>${t('about.commit')}</dt><dd class="mono">${commit}</dd>
         <dt>${t('about.release')}</dt><dd>${BUILD.tag ? t('about.released', { tag: BUILD.tag }) : t('about.unreleased')}</dd>
-        <dt>${t('about.built')}</dt><dd>${BUILD.builtOn ? esc(BUILD.builtOn) : t('about.notBuilt')}</dd></dl></div></section>`;
+        <dt>${t('about.built')}</dt><dd>${BUILD.builtOn ? esc(dayFirst(BUILD.builtOn)) : t('about.notBuilt')}</dd></dl></div></section>`;
 }
 
 // The settings in three parts. A button elsewhere can open one at a section (main.js, settings).
