@@ -1,5 +1,6 @@
 // Energy, read-only (step 7): what Home Assistant's Energy settings name, today's
-// totals of those statistics, the last hours of what the house used, and the solar forecast. Every parameter sent to
+// totals of those statistics, this month's and this year's of what costs money,
+// the last hours of what the house used, and the solar forecast. Every parameter sent to
 // Home Assistant is built here from its own Energy settings; nothing comes from a
 // request. Statistic ids are checked against the entity id format before use.
 
@@ -8,6 +9,7 @@ const REFRESH_MS = 5 * 60_000; // Home Assistant writes statistics every 5 minut
 const HOUR_MS = 3_600_000;
 // The last whole night, also just before the next one is over and when the clock goes back.
 const HOURS_BACK = 36;
+const DAY_MS = 24 * HOUR_MS;
 const RETRY_MS = 5_000; // cheap while not connected: the command is refused locally
 // Today's change, converted by Home Assistant itself.
 const UNITS = { energy: 'kWh', volume: 'm³' };
@@ -86,6 +88,15 @@ export function statIds(shape) {
   return [...new Set(ids.filter(Boolean))];
 }
 
+/** The statistics a cost of this month or year is made of: what costs money, and the meters a price is counted with. */
+export function costIds(shape) {
+  return [...new Set([
+    ...shape.grid.flatMap((g) => [...g.import, ...g.export]),
+    ...shape.gas.map((g) => g.energy), ...shape.water.map((w) => w.energy),
+    ...Object.values(shape.costs || {}).flat(),
+  ].filter(Boolean))];
+}
+
 /** The statistics that together give what the house used: solar, grid and battery. */
 export function flowIds(shape) {
   return [...new Set([
@@ -105,6 +116,12 @@ export function shapeHours(result, ids) {
   }
   return out;
 }
+
+/** When a statistic's first row starts, in ms, or null without one. */
+const firstStart = (result, stat) => {
+  const starts = ((result && Array.isArray(result[stat])) ? result[stat] : []).map((r) => r && r.start).filter(Number.isInteger);
+  return starts.length ? Math.min(...starts) : null;
+};
 
 /** Every entity the energy screen reads a live state of, or a unit from: the Energy settings name them all. */
 export function entityIds(shape) {
@@ -135,20 +152,59 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
   let snap = null;
   let timer = null;
   let stopped = false;
+  let began = { year: 0, days: new Map() }; // statistic id -> its first day in ms, or null when that is before this year
+
+  /** What each statistic changed in this calendar day, month or year; null when Home Assistant does not know. */
+  async function changes(ids, period) {
+    const out = {};
+    for (const stat of ids) {
+      try {
+        const r = await ha.command('recorder/statistic_during_period', { statistic_id: stat, types: ['change'], calendar: { period }, units: UNITS });
+        out[stat] = r && Number.isFinite(r.change) ? r.change : null;
+      } catch {
+        out[stat] = null; // no statistics (yet) for this one: shown as unavailable
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The first day of the statistics that began this year: { id: ms }. A year of
+   * a meter that is there since March is not a whole year, and the card says so.
+   * Asked once per statistic: a first day does not change. It looks back to
+   * before the year began anywhere, as the time zone is only known in the browser.
+   */
+  async function firstDays(ids) {
+    const year = new Date(now() - 14 * HOUR_MS).getUTCFullYear();
+    if (began.year !== year) began = { year, days: new Map() };
+    const from = Date.UTC(year - 1, 11, 1);
+    const rows = (start, stats, period, end) => ha.command('recorder/statistics_during_period', { start_time: new Date(start).toISOString(), ...(end ? { end_time: new Date(end).toISOString() } : {}), statistic_ids: stats, period, types: ['change'], units: UNITS });
+    const asked = ids.filter((stat) => !began.days.has(stat));
+    const months = asked.length ? await rows(from, asked, 'month') : {};
+    for (const stat of asked) {
+      const month = firstStart(months, stat);
+      if (month === null) continue; // nothing counted yet
+      const old = month < from + 2 * DAY_MS;
+      began.days.set(stat, old ? null : firstStart(await rows(month, [stat], 'day', month + 32 * DAY_MS), stat) || month);
+    }
+    return Object.fromEntries(ids.filter((stat) => began.days.get(stat)).map((stat) => [stat, began.days.get(stat)]));
+  }
+
+  /** This month's and this year's changes with the days they began, or nothing: without those days a part would look whole. */
+  async function longer(ids) {
+    try {
+      return { since: await firstDays(ids), month: await changes(ids, 'month'), year: await changes(ids, 'year') };
+    } catch {
+      return { since: {}, month: {}, year: {} };
+    }
+  }
 
   async function load() {
     const prefs = await ha.command('energy/get_prefs');
     const info = await ha.command('energy/info').catch(() => null); // without it only the costs are missing
     const shape = { ...shapePrefs(prefs), costs: shapeCosts(prefs, info && info.cost_sensors) };
-    const today = {};
-    for (const stat of statIds(shape)) {
-      try {
-        const r = await ha.command('recorder/statistic_during_period', { statistic_id: stat, types: ['change'], calendar: { period: 'day' }, units: UNITS });
-        today[stat] = r && Number.isFinite(r.change) ? r.change : null;
-      } catch {
-        today[stat] = null; // no statistics (yet) for this one: shown as unavailable
-      }
-    }
+    const today = await changes(statIds(shape), 'day');
+    const { since, month, year } = await longer(costIds(shape));
     const flows = flowIds(shape);
     let hours = {};
     if (flows.length) {
@@ -169,7 +225,7 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
       }
     }
     const before = snap ? [...entityIds(snap)].sort().join() : '';
-    snap = { ...shape, today, hours, forecast, at: now() };
+    snap = { ...shape, today, month, year, since, hours, forecast, at: now() };
     if ([...entityIds(shape)].sort().join() !== before) onIds();
   }
 

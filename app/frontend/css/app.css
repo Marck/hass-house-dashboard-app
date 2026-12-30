@@ -684,6 +684,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .balance-list li > span { flex: 1 1 auto; }
 .balance-list small { display: block; }
 .balance-list b { font-weight: 500; font-size: 17px; }
+#card-costs .seg { margin-bottom: 18px; }
 #card-costs .big { margin-bottom: 18px; }
 #card-costs .balance-list strong { white-space: nowrap; }
 #card-costs .balance-list + .muted { margin-top: 14px; }

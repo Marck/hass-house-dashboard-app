@@ -1,11 +1,13 @@
-// Today's costs: where the amounts come from, the fixed costs of a day, and the card. All amounts are made up.
+// The costs of today, this month and this year: where the amounts come from, the fixed costs, and the card. All amounts are made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, viewAll } from './helpers.js';
-import { costChoices, costsToday, currencyOf, fixedToday, moneyOf, periodIn } from '../../app/frontend/js/costs.js';
-import { CARDS, COST_KEYS, defaultConfig, edit, normalizeConfig, parseAmount } from '../../app/frontend/js/config.js';
+import { costChoices, costsIn, currencyOf, fixedIn, moneyOf, periodIn, spanDays, spanStart } from '../../app/frontend/js/costs.js';
+import { CARDS, COST_KEYS, COST_PERIODS, costSpan, defaultConfig, edit, normalizeConfig, parseAmount } from '../../app/frontend/js/config.js';
 import { buildEnergy, moneyEntities } from '../../app/frontend/js/energy-live.js';
 import { settingsSheet } from '../../app/frontend/js/views/editor.js';
+import { spanText } from '../../app/frontend/js/views/energy.js';
+import { createI18n } from '../../app/frontend/js/i18n/index.js';
 import { createFixture as synthetic } from '../../app/frontend/js/fixtures/synthetic.js';
 
 const NOW = new Date(2026, 10, 24, 12); // November: 30 days
@@ -25,23 +27,28 @@ const SNAP = {
   grid: [{ import: ['sensor.kwh_in'], export: ['sensor.kwh_out'] }], gas: [{ energy: 'sensor.m3_gas' }], water: [],
   costs: { power: ['sensor.in1_cost', 'sensor.in2_cost'], feed: ['sensor.back'], gas: ['sensor.gas_cost'], water: [] },
   today: { 'sensor.in1_cost': 1, 'sensor.in2_cost': 2.5, 'sensor.back': 0.5, 'sensor.gas_cost': 2, 'sensor.kwh_in': 10, 'sensor.kwh_out': 4, 'sensor.m3_gas': 2 },
+  month: { 'sensor.in1_cost': 20, 'sensor.in2_cost': 50, 'sensor.back': 6, 'sensor.gas_cost': 40, 'sensor.kwh_in': 240, 'sensor.kwh_out': 60, 'sensor.m3_gas': 30 },
+  year: { 'sensor.in1_cost': 300, 'sensor.in2_cost': 400, 'sensor.back': 90, 'sensor.gas_cost': 500, 'sensor.kwh_in': 2500, 'sensor.kwh_out': 900, 'sensor.m3_gas': 400 },
+  since: {},
 };
 const TOTALS = Object.values(SNAP.costs).flat();
 const STATES_ALL = { ...STATES, 'sensor.m3_gas': { s: '5', a: { unit_of_measurement: 'm³' } } };
 /** The live values a snapshot gives. */
 const live = (snap = SNAP) => ({ ...buildEnergy(snap, STATES_ALL, AUTO, {}, NOW), money: moneyEntities(STATES, {}, TOTALS) });
-const costs = (snap) => live(snap).costs;
+const costs = (snap, span = 'day') => live(snap).costs[span];
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
-/** Today's costs with some sources changed: { key: 'auto' | '' | 'typed:<amount>' | id }. */
-const today = (sources = {}, d = live()) => {
+/** The costs of a span with some sources changed: { key: 'auto' | '' | 'typed:<amount>' | id }. */
+const spent = (span, sources = {}, d = live(), change = () => {}) => {
   const cfg = defaultConfig(synthetic());
   Object.entries(sources).forEach(([key, v]) => {
     const [from, amount] = v.split(':');
     assert.ok(edit.setCostSource(cfg, key, from));
     if (amount) assert.ok(edit.setCostAmount(cfg, key, amount));
   });
-  return costsToday(d, cfg, NOW);
+  change(cfg);
+  return costsIn(d, cfg, span, NOW);
 };
+const today = (sources, d) => spent('day', sources, d);
 const line = (r, slot) => r.rows.find((x) => x.slot === slot);
 
 test('automatic takes today\'s change of the Energy settings\' costs, never what they counted since they began', () => {
@@ -123,8 +130,8 @@ test('a typed amount: comma or point, nothing else', () => {
 
 test('the fixed costs of one day add up to the bill over the month and the year; the tax reduction goes off', () => {
   const fixed = (o) => ({ ...defaultConfig(synthetic()).costs.fixed, ...o });
-  const day = (costsOf, now) => fixedToday({}, costsOf, now).value;
-  assert.equal(fixedToday({}, fixed({}), NOW), null, 'nothing filled in');
+  const day = (costsOf, now) => fixedIn({}, costsOf, 'day', now).value;
+  assert.equal(fixedIn({}, fixed({}), 'day', NOW), null, 'nothing filled in');
   near(day(fixed({ supply: { amount: 6, per: 'month' } }), NOW), 0.2);
   near(day(fixed({ supply: { amount: 6.2, per: 'month' } }), new Date(2026, 11, 31, 23)), 0.2);
   near(day(fixed({ water: { amount: 73, per: 'year' } }), NOW), 0.2);
@@ -138,7 +145,7 @@ test('the total: every amount and the fixed costs, and none while one is unknown
   assert.equal(today().currency, 'EUR');
   near(today({ 'fixed.supply': 'typed:30' }).total, 6);
   assert.equal(today({ water: 'sensor.my_water' }).total, null);
-  const d = { costs: { power: { value: 1, currency: 'EUR' }, gas: { value: 1, currency: 'USD' } } };
+  const d = { costs: { day: { power: { value: 1, currency: 'EUR' }, gas: { value: 1, currency: 'USD' } } } };
   assert.equal(today({}, d).total, null, 'two currencies cannot be added');
   assert.equal(today({ 'fixed.grid': 'typed:30' }, { costs: {} }), null, 'fixed costs alone are not what today cost');
   assert.equal(today({}, {}), null);
@@ -148,7 +155,7 @@ test('feed-in costs: per returned kWh or a fixed amount, on their own line, and 
   const at = (fee, d = live()) => {
     const cfg = defaultConfig(synthetic());
     Object.assign(cfg.costs.fee, fee);
-    return costsToday(d, cfg, NOW);
+    return costsIn(d, cfg, 'day', NOW);
   };
   const returned = (kwh) => live({ ...SNAP, today: { ...SNAP.today, 'sensor.kwh_out': kwh } });
   const fee = (r) => line(r, 'fee');
@@ -164,7 +171,86 @@ test('feed-in costs: per returned kWh or a fixed amount, on their own line, and 
   const unknown = at({ amount: 0.05 }, returned(null));
   assert.deepEqual([fee(unknown).value, unknown.total], [null, null], 'not known how much was returned');
   assert.equal(at({ amount: 0.05 }, { ...live(), costs: {} }), null, 'no card for these alone');
-  assert.deepEqual(at({ amount: 0.05 }, { ...live(), costs: { power: { value: 1, currency: 'EUR' } } }).rows.map((r) => r.slot), ['power', 'fee']);
+  assert.deepEqual(at({ amount: 0.05 }, { ...live(), costs: { day: { power: { value: 1, currency: 'EUR' } } } }).rows.map((r) => r.slot), ['power', 'fee']);
+});
+
+test('this month and this year: automatic, a price and the feed-in costs count what that span used', () => {
+  assert.deepEqual([costs(SNAP, 'month').power.value, costs(SNAP, 'year').feed.value], [70, -90]);
+  near(spent('month').total, 70 - 6 + 40);
+  near(spent('year').total, 700 - 90 + 500);
+  near(line(spent('month', { power: 'typed:0,30' }), 'power').value, 72);
+  near(line(spent('year', { gas: 'input_number.gas_price', feed: 'typed:0,1' }), 'gas').value, 600);
+  near(line(spent('year', { fee: 'typed:0,02' }), 'fee').value, 18);
+  assert.ok(line(spent('month', { power: 'typed:0,30' }), 'power').now && !line(today({ power: 'typed:0,30' }), 'power').now, 'one price for all of it: said, except for today');
+  assert.ok(!line(spent('month'), 'power').now, 'Home Assistant knows what the price was');
+  const old = live({ ...SNAP, month: undefined, year: undefined, since: undefined });
+  assert.deepEqual([spent('month', {}, old).total, line(spent('year', {}, old), 'gas').value, spent('day', {}, old).total], [null, null, 5], 'not known is not 0');
+});
+
+test('a sensor with an amount counts one span only and says so in the others', () => {
+  const month = (cfg) => { assert.ok(edit.setCostPeriod(cfg, 'power', 'month')); };
+  const own = { power: 'sensor.my_power' };
+  assert.equal(line(spent('month', own, live(), month), 'power').value, 4.5);
+  ['day', 'year'].forEach((span) => {
+    const r = spent(span, own, live(), month);
+    assert.deepEqual([line(r, 'power').value, line(r, 'power').only, r.total], [null, 'month', null], span);
+  });
+  const cfg = defaultConfig(synthetic());
+  edit.setCostSource(cfg, 'power', 'sensor.x', 'month');
+  assert.equal(costSpan(cfg, 'power'), 'month', 'from its name');
+  edit.setCostSource(cfg, 'power', 'sensor.y', null);
+  assert.equal(costSpan(cfg, 'power'), 'day', 'another sensor starts again');
+});
+
+test('a meter or a price that began during the span is said, with its first day', () => {
+  const at = (month, day) => new Date(2026, month, day).getTime();
+  const d = live({ ...SNAP, since: { 'sensor.kwh_in': at(2, 12), 'sensor.in1_cost': at(10, 20), 'sensor.in2_cost': at(10, 3), 'sensor.m3_gas': at(10, 1) } });
+  assert.deepEqual(['day', 'month', 'year'].map((span) => line(spent(span, {}, d), 'power').since), [undefined, at(10, 20), at(10, 20)], 'the latest of its tariffs');
+  assert.deepEqual(['day', 'month', 'year'].map((span) => line(spent(span, { power: 'typed:0,30' }, d), 'power').since), [undefined, undefined, at(2, 12)]);
+  assert.deepEqual(['month', 'year'].map((span) => line(spent(span, { gas: 'typed:1' }, d), 'gas').since), [undefined, at(10, 1)], 'from the first day of the month is all of it');
+  assert.ok(!line(spent('year', {}, d), 'feed').since);
+});
+
+test('fixed costs of a month and a year: every day until now, today included', () => {
+  const fixed = (span, amount, per, now = NOW) => fixedIn({}, { ...defaultConfig(synthetic()).costs.fixed, supply: { amount, per } }, span, now).value;
+  near(fixed('month', 1, 'day'), 24);
+  near(fixed('month', 30, 'month'), 24);
+  near(fixed('month', 365, 'year'), 24);
+  near(fixed('year', 1, 'day'), 328);
+  near(fixed('year', 365, 'year'), 328);
+  near(fixed('year', 30, 'month'), 324);
+  near(fixed('year', 30, 'month', new Date(2026, 11, 31, 23)), 360);
+  near(fixed('year', 366, 'year', new Date(2028, 11, 31)), 366);
+  COST_PERIODS.forEach((span) => near(fixed(span, 31, 'month', new Date(2027, 0, 1)), 1));
+  // Every day of a year, over the clock changes: one more than the day before.
+  for (let i = 0; i < 365; i += 1) assert.equal(spanDays('year', new Date(2026, 0, 1 + i, 12)), i + 1);
+  assert.deepEqual(COST_PERIODS.map((span) => spanStart(span, NOW).getTime()), [new Date(2026, 10, 24), new Date(2026, 10, 1), new Date(2026, 0, 1)].map(Number));
+});
+
+test('the card names its span and its days, and a row what it counts', () => {
+  const text = (lang, span, now) => { const f = createI18n(lang); return spanText({ t: f.t, f }, span, now); };
+  assert.deepEqual(COST_PERIODS.map((span) => text('nl', span, NOW)), ['24 november', '1 t/m 24 november', '1 jan t/m 24 nov 2026']);
+  assert.deepEqual(COST_PERIODS.map((span) => text('en', span, NOW)), ['24 November', '1 to 24 November', '1 Jan to 24 Nov 2026']);
+  assert.deepEqual(COST_PERIODS.map((span) => text('nl', span, new Date(2027, 0, 1))), ['1 januari', '1 januari', '1 jan 2027']);
+  const card = (costSpan_, change = () => {}) => {
+    const { c } = setup({ lang: 'nl', state: { view: 'energy', costSpan: costSpan_ } });
+    change(c);
+    return viewAll(c).match(/<section class="card" id="card-costs">[\s\S]*?<\/section>/)[0];
+  };
+  const on = (html) => (html.match(/seg-item is-on" aria-pressed="true" data-action="cost-span" data-arg="(\w+)"/) || [])[1];
+  assert.deepEqual([undefined, 'month', 'year', 'week'].map((v) => on(card(v))), ['day', 'month', 'year', 'day']);
+  assert.match(card('month'), /<p class="big">€.64,10<\/p>/);
+  assert.match(card('month'), /Gas<\/b><small>48,00.m³<\/small>/);
+  const since = new Date(new Date().getFullYear(), 0, 2).getTime();
+  const late = card('year', (c) => { c.d.costs.year.gas.since = since; });
+  assert.match(late, /Gas<\/b><small>vanaf 2 jan<\/small>/, 'its m³ are of more days than the amount');
+  assert.match(late, /niet alles over deze hele periode/);
+  assert.match(card('year', (c) => { c.d.costs.year.gas.since = since; c.d.used.year.gas.since = since; }), /<small>610,00.m³, vanaf 2 jan<\/small>/);
+  assert.match(card('year', (c) => { edit.setCostSource(c.cfg, 'gas', 'typed'); edit.setCostAmount(c.cfg, 'gas', '1'); }), /610,00.m³, met de prijs van nu<\/small><\/span><strong>€.610,00/);
+  const own = card('day', (c) => { edit.setCostSource(c.cfg, 'water', 'sensor.water_cost_today', 'month'); });
+  assert.match(own, /Water<\/b><small>Je sensor telt alleen deze maand<\/small><\/span><strong>-</);
+  assert.ok(!own.includes('class="big"'));
+  assert.match(card('month', (c) => { Object.assign(c.cfg.costs.fixed.grid, { amount: 1, per: 'day' }); }), /Vaste kosten<\/b><small>voor \d+ dag(en)?<\/small>/);
 });
 
 test('the card shows with an amount only; while editing it says how to get one; a paired tablet has no way to the settings', () => {
@@ -188,7 +274,7 @@ test('the card shows with an amount only; while editing it says how to get one; 
   assert.ok(!demo.includes('Terugleverkosten'));
   assert.match(card({}, (c) => { Object.assign(c.cfg.costs.fee, { amount: 0.1, per: 'kwh' }); }), /Terugleverkosten<\/b><small>2,9.kWh<\/small><\/span><strong>€.0,29/);
   assert.match(card({}, (c) => { Object.assign(c.cfg.costs.fee, { amount: 0.5, per: 'day' }); }), /Terugleverkosten<\/b><small>voor één dag<\/small><\/span><strong>€.0,50/);
-  const away = card({}, (c) => { c.d.costs.gas.value = null; });
+  const away = card({}, (c) => { c.d.costs.day.gas.value = null; });
   assert.match(away, /Niet beschikbaar/);
   assert.ok(!away.includes('class="big"'), 'no total that misses a part');
   assert.match(demo, /data-action="settings"/);
@@ -216,6 +302,8 @@ test('stored costs are checked: unknown sources, amounts and periods fall back',
   const raw = { ...defaultConfig(d), costs: { map: { power: null, feed: '<b>', gas: 'sensor.gas_today', water: { amount: 1.2, x: 1 }, other: 'x' }, fixed: { supply: { amount: -5, per: 'week' }, grid: { amount: 12.5, per: 'day', entity: 'input_number.grid' }, water: 'x', credit: { amount: 'NaN' } } } };
   const { costs: c } = normalizeConfig(raw, d);
   assert.deepEqual(c.map, { power: null, feed: 'auto', gas: 'sensor.gas_today', water: { amount: 1.2 } });
+  assert.deepEqual(c.span, { power: 'day', feed: 'day', gas: 'day', water: 'day' }, 'as v0.33 saved it: a sensor counts today');
+  assert.deepEqual(normalizeConfig({ ...raw, costs: { span: { gas: 'month', power: 'week', x: 'day' } } }, d).costs.span, { power: 'day', feed: 'day', gas: 'month', water: 'day' });
   assert.deepEqual(c.fee, { amount: null, per: 'kwh', entity: null });
   const fee = (v) => normalizeConfig({ ...defaultConfig(d), costs: { fee: v } }, d).costs.fee;
   assert.deepEqual(fee({ amount: 0.045, per: 'month', entity: '<b>' }), { amount: 0.045, per: 'month', entity: null }, 'as v0.31 saved it');
@@ -237,11 +325,11 @@ test('the settings: every cost is typed or comes from Home Assistant, and a sens
   });
   assert.ok(!edit.setCostSource(c.cfg, 'x', 'auto') && !edit.setCostAmount(c.cfg, 'supply', '1') && !edit.setCostAmount(c.cfg, 'power', 'x'));
   assert.ok(edit.setCostSource(c.cfg, 'power', 'typed') && c.cfg.costs.map.power.amount === 7.25, 'choosing it again keeps the price');
-  assert.match(item('power'), /Deze prijs maal het verbruik van vandaag[\s\S]*per kWh/);
-  assert.match(item('feed'), /maal wat vandaag is teruggeleverd/);
+  assert.match(item('power'), /Deze prijs maal het verbruik<[\s\S]*per kWh/);
+  assert.match(item('feed'), /maal wat is teruggeleverd/);
   assert.match(item('gas'), /per m³/);
   assert.ok(!item('gas').includes('cost-per'), 'a price follows the meter');
-  assert.ok(edit.setCostPeriod(c.cfg, 'fixed.supply', 'day') && !edit.setCostPeriod(c.cfg, 'fixed.supply', 'week') && !edit.setCostPeriod(c.cfg, 'power', 'day'));
+  assert.ok(edit.setCostPeriod(c.cfg, 'fixed.supply', 'day') && !edit.setCostPeriod(c.cfg, 'fixed.supply', 'week') && !edit.setCostPeriod(c.cfg, 'power', 'kwh'));
   assert.ok(edit.setCostPeriod(c.cfg, 'fee', 'year') && edit.setCostPeriod(c.cfg, 'fee', 'kwh') && !edit.setCostPeriod(c.cfg, 'fixed.supply', 'kwh'), 'only feed-in costs are per kWh');
   assert.match(item('fixed.supply'), /<option value="day" selected>per dag/);
   assert.match(item('fee'), /<option value="kwh" selected>per kWh/);
@@ -256,7 +344,9 @@ test('the settings: every cost is typed or comes from Home Assistant, and a sens
   assert.ok(!item('fixed.grid').includes('cost-per'), 'its unit names the period');
   assert.match(item('fixed.grid'), /per jaar/);
   assert.ok(edit.setCostSource(c.cfg, 'water', 'sensor.water_cost_today'));
-  assert.match(item('water'), /Nu €.0,32 vandaag/);
+  assert.match(item('water'), /Nu €.0,32 per dag[\s\S]*alleen bij Vandaag[\s\S]*data-input="cost-per"/);
+  assert.ok(edit.setCostPeriod(c.cfg, 'water', 'month'));
+  assert.match(item('water'), /Nu €.0,32 per maand[\s\S]*alleen bij Deze maand[\s\S]*<option value="month" selected>/);
   c.d.money['sensor.water_cost_today'].value = null;
   assert.match(item('water'), /Niet beschikbaar/);
 

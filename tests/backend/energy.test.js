@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHa } from '../../app/backend/ha.js';
-import { createEnergy, flowIds, shapeCosts, shapePrefs, shapeHours, statIds, shapeForecast } from '../../app/backend/energy.js';
+import { costIds, createEnergy, flowIds, shapeCosts, shapePrefs, shapeHours, statIds, shapeForecast } from '../../app/backend/energy.js';
 import { createHandler } from '../../app/backend/app.js';
 import { startFakeHa, TOKEN, DATA } from './fake-ha.js';
 
@@ -122,18 +122,26 @@ test("today's totals come from Home Assistant with fixed parameters, and are ser
     assert.deepEqual(snap.forecast, { '2026-11-24T12:00:00+01:00': 900 });
     assert.deepEqual(snap.battery, []);
     assert.equal(snap.water[0].rate, 'sensor.water_flow');
-    const stats = fake.sent.filter((m) => m.type === 'recorder/statistic_during_period');
+    const totals = fake.sent.filter((m) => m.type === 'recorder/statistic_during_period');
+    const stats = totals.filter((m) => m.calendar.period === 'day');
+    const paid = ['sensor.export_t1', 'sensor.gas_cost', 'sensor.gas_total', 'sensor.import_t1', 'sensor.import_t2', 'sensor.water_total'];
+    for (const period of ['month', 'year']) {
+      assert.deepEqual(totals.filter((m) => m.calendar.period === period).map((m) => m.statistic_id).sort(), paid, 'only what the costs are made of');
+      assert.deepEqual(Object.keys(snap[period]).sort(), paid);
+      assert.equal(snap[period]['sensor.gas_cost'], 2.34);
+    }
+    assert.equal(totals.length, stats.length + 2 * paid.length);
     assert.deepEqual(stats.map((m) => m.statistic_id).sort(), [...statIds(shapePrefs(PREFS)), 'sensor.gas_cost'].sort(), 'only statistics named in the Energy settings, and their costs');
     assert.deepEqual(snap.costs, { power: [], feed: [], gas: ['sensor.gas_cost'], water: [] }, 'only one of the two tariffs has a price');
     assert.equal(snap.today['sensor.gas_cost'], 2.34);
     assert.ok(energy.ids().has('sensor.gas_cost'), 'its state reaches the browser, for the currency');
-    for (const m of stats) {
+    for (const m of totals) {
       assert.deepEqual(Object.keys(m).sort(), ['calendar', 'id', 'statistic_id', 'type', 'types', 'units']);
       assert.deepEqual(m.types, ['change']);
-      assert.deepEqual(m.calendar, { period: 'day' });
+      assert.deepEqual(Object.keys(m.calendar), ['period']);
       assert.deepEqual(m.units, { energy: 'kWh', volume: 'm³' });
     }
-    const hourly = fake.sent.filter((m) => m.type === 'recorder/statistics_during_period');
+    const hourly = fake.sent.filter((m) => m.type === 'recorder/statistics_during_period' && m.period === 'hour');
     assert.equal(hourly.length, 1, 'one question for all of them');
     assert.deepEqual(Object.keys(hourly[0]).sort(), ['id', 'period', 'start_time', 'statistic_ids', 'type', 'types', 'units']);
     assert.deepEqual([hourly[0].statistic_ids, hourly[0].period, hourly[0].types], [flowIds(shapePrefs(PREFS)), 'hour', ['change']]);
@@ -148,6 +156,68 @@ test("today's totals come from Home Assistant with fixed parameters, and are ser
     await fake.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a statistic that began this year gives its first day, asked once; without those days there is no month or year', async () => {
+  const day = (y, m, d) => Date.UTC(y, m, d) - 3_600_000; // midnight in a zone one hour ahead of UTC
+  const FIRST = { 'sensor.gas_total': day(2026, 2, 12), 'sensor.gas_cost': day(2026, 9, 7), 'sensor.water_total': day(2024, 5, 1), 'sensor.import_t1': day(2026, 0, 1), 'sensor.import_t2': day(2025, 11, 20) };
+  const asked = [];
+  let broken = false;
+  let at = Date.UTC(2026, 11, 30, 12);
+  const monthOf = (ms) => { const x = new Date(ms + 3_600_000); return day(x.getUTCFullYear(), x.getUTCMonth(), 1); };
+  const ha = {
+    command: async (type, p) => {
+      if (type === 'energy/get_prefs') return PREFS;
+      if (type === 'energy/info') return { cost_sensors: MADE };
+      if (type === 'recorder/statistic_during_period') return { change: p.calendar.period === 'day' ? 1 : 10 };
+      if (type !== 'recorder/statistics_during_period' || p.period === 'hour') return {};
+      if (broken) throw new Error('refused');
+      asked.push(p);
+      const from = p.period === 'month' ? monthOf(Date.parse(p.start_time)) : Date.parse(p.start_time);
+      // Home Assistant leaves out a statistic without rows.
+      return Object.fromEntries(p.statistic_ids.filter((s) => FIRST[s]).map((s) => [s, [{ start: Math.max(from, p.period === 'month' ? monthOf(FIRST[s]) : FIRST[s]), change: 1 }]]));
+    },
+  };
+  const load = async () => {
+    const energy = createEnergy({ ha, timers: { setTimeout: () => 1, clearTimeout() {} }, now: () => at, log: quiet });
+    energy.start();
+    await until(() => energy.snapshot());
+    return { energy, snap: energy.snapshot() };
+  };
+  const { energy, snap } = await load();
+  assert.deepEqual(snap.since, { 'sensor.gas_total': FIRST['sensor.gas_total'], 'sensor.gas_cost': FIRST['sensor.gas_cost'], 'sensor.import_t1': FIRST['sensor.import_t1'] }, 'not what began before this year');
+  assert.deepEqual(asked[0].statistic_ids.slice().sort(), costIds({ ...shapePrefs(PREFS), costs: snap.costs }).sort());
+  assert.equal(asked[0].start_time, '2025-12-01T00:00:00.000Z', 'from before the year began in any time zone');
+  assert.deepEqual(asked.slice(1).map((p) => [p.period, p.statistic_ids.length]), Array(3).fill(['day', 1]));
+  assert.ok(asked.slice(1).every((p) => Date.parse(p.end_time) - Date.parse(p.start_time) === 32 * 86_400_000));
+
+  // The next load asks again only for what had nothing yet.
+  const before = asked.length;
+  energy.stop();
+  const last = energy.snapshot();
+  energy.start();
+  await until(() => energy.snapshot() !== last);
+  assert.deepEqual(asked.slice(before).map((p) => p.statistic_ids), [['sensor.export_t1']]);
+  // A new year starts over; the last hours of the old one in other time zones still count as the old one.
+  at = Date.UTC(2027, 0, 1, 13);
+  energy.stop();
+  const then = energy.snapshot();
+  energy.start();
+  await until(() => energy.snapshot() !== then);
+  assert.deepEqual(asked.at(-1).statistic_ids, ['sensor.export_t1']);
+  at = Date.UTC(2027, 0, 1, 15);
+  energy.stop();
+  const next = energy.snapshot();
+  energy.start();
+  await until(() => energy.snapshot() !== next);
+  assert.deepEqual(energy.snapshot().since, {}, 'all of them began before 2027');
+  energy.stop();
+
+  broken = true;
+  const none = await load();
+  assert.deepEqual([none.snap.month, none.snap.year, none.snap.since], [{}, {}, {}], 'a part must not look like a whole year');
+  assert.equal(none.snap.today['sensor.gas_cost'], 1, 'today is still there');
+  none.energy.stop();
 });
 
 test('a read command cannot be turned into another command by its parameters', async () => {

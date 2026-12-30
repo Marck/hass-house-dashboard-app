@@ -8,7 +8,7 @@ import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './them
 import { commands, applyConfig, isScript, readOnlyEntity, shownFloor } from './model.js';
 import { musicCommands, groupable, stepVolume, target, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
-import { CARDS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
+import { CARDS, COST_PERIODS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
 import { appView, context } from './views/app.js';
 import { markBlocked } from './views/lock.js';
 import { SETTINGS_TABS, SETTINGS_AT } from './views/editor.js';
@@ -118,6 +118,7 @@ const s = {
   site: 'site_01',
   device: null,
   evPeriod: 'day',
+  costSpan: COST_PERIODS.includes(prefs.costSpan) ? prefs.costSpan : 'day', // what the costs card counts, remembered on this device
   calWeek: 0, // the Week card's week, counted from the current one (-1 to 4)
   menu: null,
   edit: false, // card layout edit mode
@@ -183,7 +184,7 @@ let editedField = null; // the field editedAt belongs to
 let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual }));
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -832,6 +833,11 @@ const actions = {
   'ha-scene': (id) => toast(startedToast(id)),
   'ev-period'(arg) {
     if (EV_PERIODS.includes(arg)) s.evPeriod = arg;
+  },
+  'cost-span'(arg) {
+    if (!COST_PERIODS.includes(arg)) return;
+    s.costSpan = arg;
+    savePrefs();
   },
 
   // ----- Card layout -----

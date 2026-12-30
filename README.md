@@ -10,7 +10,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
 - **Music:** one card for every speaker that plays, with tabs or a list, speaker groups, temporary groups and a stop casting button per target.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
-- **Energy:** property overview, battery, daily balance with the use at night, what today cost, consumption, and an optional EV charging card.
+- **Energy:** property overview, battery, daily balance with the use at night, what today, this month or this year cost, consumption, and an optional EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
 - **Yours to arrange:** floors, rooms, the areas and entities behind each room, the shape of each floor with its terrace, stairs, garden and more (linked to a Home Assistant area or just drawn), the place of every card, and the house on the energy screen, all from the UI.
 - **Built for a wall tablet:** works on a tablet on Safari 15, a phone layout without the large artwork, and a desktop layout.
@@ -71,30 +71,32 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | Room settings, in a room | Name, floor, linked Home Assistant areas, and which entities the room shows |
 | Settings, the gear at the top right | Three tabs. This device: language, theme and child lock. Household and Maintenance: which calendars the Week card shows and their colours, the optional EV charging card with an entity per statistic, the UniFi and Zigbee network sources, which speakers and speaker groups the music card manages, export and import, diagnostics, how fast the device is, and the version and commit that is running |
 | First start on a clean device | A short setup: language, theme, rooms, optional features and child lock. Connection and sign-in are shown as designs. It runs once; everything in it is also in the settings |
-| Costs card, on the energy screen | What today cost: electricity, gas and water, less what was fed back, and the fixed costs. See [Costs](#costs) |
+| Costs card, on the energy screen | What today, this month or this year cost, with a switch on the card: electricity, gas and water, less what was fed back, and the fixed costs. See [Costs](#costs) |
 | Music card | Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
 | Lock, shown while the child lock is on and always on a paired tablet | Press and hold for 3 seconds, or enter the PIN, to unlock |
 
 ### Costs
 
+The card shows **Today**, **This month** or **This year**, always until now, with the dates beside its title. Each device remembers its choice. A line that Home Assistant has not counted for the whole period says from which day it has ("from 12 Mar").
+
 Under Settings, Household, Costs, every item takes its amount from Home Assistant or from what you type:
 
 | Item | Choices |
 |---|---|
-| Electricity, fed back, gas, water | Automatic, a helper or sensor with a price (EUR/kWh, EUR/m³), a sensor with today's amount, or a price typed here |
+| Electricity, fed back, gas, water | Automatic, a helper or sensor with a price (EUR/kWh, EUR/m³), a sensor with an amount, or a price typed here |
 | Feed-in costs (terugleverkosten) | A helper or sensor, or typed: per kWh, day, month or year |
 | Supply charges, grid charges, water standing charge, energy tax reduction | A helper or sensor, or typed: per day, month or year |
 
 - **Automatic** uses the prices in Home Assistant's Energy settings (Settings, Dashboards, Energy), also when they change during the day. This is the best choice when they are there.
-- **A price** counts for the whole day: today's use times that price.
-- **A sensor with an amount** needs a currency as its unit and has to start at 0 every day.
+- **A price** is multiplied by what was used in the period, always as the price is now. Only Automatic knows what it was before.
+- **A sensor with an amount** needs a currency as its unit and counts one period: a day, a month or a year, starting at 0 again each time. The dashboard takes the period from its name ("Monthly gas cost"), and you can change it. Under the other two periods the card says so and shows no total.
 - **A helper** is a number helper (Settings, Devices and services, Helpers) with a currency (EUR) or a price (EUR/kWh, EUR/m³, EUR/month) as its unit. When the unit does not name the period, the dashboard takes it from the name ("per month", "per jaar"); check it in the settings, which show the amount as it counts.
 
 The card shows once electricity, gas, water or what was fed back has an amount. The dashboard holds no rates of its own, so none can become outdated.
 
 Prices as on a Dutch bill: per kWh and m³ enter what you really pay, including energy tax and VAT (water: including tap water tax and VAT). For the return to the grid, enter the compensation per kWh. While net metering applies (until 1 January 2027), a returned kWh is worth the full price, as long as you return less than you use in a year.
 
-Feed-in costs get their own line and can be more than the compensation. Leave them empty when the price in Home Assistant already has them taken off. The fixed costs count for the whole day from midnight; the energy tax reduction goes off the total.
+Feed-in costs get their own line and can be more than the compensation. Leave them empty when the price in Home Assistant already has them taken off. The fixed costs count for every day of the period, today included; the energy tax reduction goes off the total.
 
 Rules the UI follows:
 

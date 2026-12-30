@@ -4,7 +4,7 @@ import { calendarSettings } from './calendar.js';
 import { dayFirst, esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats, shownFloor } from '../model.js';
-import { COST_KEYS, COST_PERIODS, FEE_PERIODS, COST_SLOTS, costAt, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
+import { COST_KEYS, COST_PERIODS, FEE_PERIODS, COST_SLOTS, costAt, costSpan, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
 import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../lock.js';
 import { costChoices, perOf } from '../costs.js';
 import { BUILD } from '../build-info.js';
@@ -253,7 +253,7 @@ export const SETTINGS_AT = { ev: 'household', costs: 'household', net: 'househol
 
 const COST_ICONS = { power: 'bolt', feed: 'sun', gas: 'flame', water: 'drop', fee: 'sun', supply: 'plug', grid: 'uplink', credit: 'shield' };
 
-/** Today's costs: per item where its amount comes from (Home Assistant, or typed here), and what that says now. */
+/** The costs: per item where its amount comes from (Home Assistant, or typed here), and what that says now. */
 function costSettings({ s, d, cfg, t, tx, f }) {
   const on = cfg.cards.energy.includes('costs');
   const row = (key) => {
@@ -271,22 +271,23 @@ function costSettings({ s, d, cfg, t, tx, f }) {
       ...list.map((m) => ({ value: m.id, label: `${esc(m.name)} (${showId(m.id)})` })),
       ...(missing ? [{ value: chosen, label: `${showId(chosen)} (${t('entity.notFound')})` }] : []),
     ].map((o) => ({ ...o, selected: o.value === (chosen || '') }));
+    const counts = use && found && found.per === null; // a sensor with an amount, not a price
     const notes = [];
     if (!use) notes.push(t(key === 'fee' ? 'costs.feeHelp' : `costs.${key}Help`));
-    if (chosen === 'auto') notes.push(t(d.costs && d.costs[key] ? 'settings.energy.autoHelp' : 'settings.costs.noPrice'));
+    if (chosen === 'auto') notes.push(t(((d.costs || {}).day || {})[key] ? 'settings.energy.autoHelp' : 'settings.costs.noPrice'));
     else if (chosen === null) notes.push(t('settings.energy.off'));
     else if (use && at) notes.push(t(key === 'feed' ? 'settings.costs.timesFed' : 'settings.costs.timesUse'));
     else if (found && found.value === null) notes.push(t('state.unavailable'));
-    else if (found && use && found.per === null) notes.push(t('settings.costs.today', { amount: f.money(found.value, found.currency) }));
-    else if (found) notes.push(t('settings.costs.now', { amount: `${f.money(found.value, found.currency, 5)} ${tx(`settings.costs.per.${found.per || at.per}`)}` }));
+    else if (found) notes.push(t('settings.costs.now', { amount: `${f.money(found.value, found.currency, found.per || !use ? 5 : 2)} ${tx(`settings.costs.per.${found.per || (use ? costSpan(cfg, key) : at.per)}`)}` }));
+    if (counts) notes.push(t(`settings.costs.shownIn.${costSpan(cfg, key)}`));
     const per = (value) => t(`settings.costs.per.${value}`);
     const amount = () => {
       const text = at.amount === null ? '' : String(at.amount).replace('.', s.lang === 'nl' ? ',' : '.');
       return `<input type="text" class="input" inputmode="decimal" maxlength="12" value="${esc(text)}" placeholder="${t(use ? 'settings.costs.price' : 'settings.costs.amount')}" aria-label="${t('settings.costs.amountFor', { name })}" data-input="cost-amount" data-arg="${key}" data-fid="cost-amount:${key}" autocomplete="off">`;
     };
-    const period = () => select({ label: t('settings.costs.perFor', { name }), input: 'cost-per', arg: key, options: (key === 'fee' ? FEE_PERIODS : COST_PERIODS).map((p) => ({ value: p, label: per(p), selected: p === at.per })) });
+    const period = () => select({ label: t('settings.costs.perFor', { name }), input: 'cost-per', arg: key, options: (key === 'fee' ? FEE_PERIODS : COST_PERIODS).map((p) => ({ value: p, label: per(p), selected: p === (use ? costSpan(cfg, key) : at.per) })) });
     // A price per kWh or m³ follows the meter; a helper whose unit names its period needs no choice either.
-    const fields = chosen === 'typed' ? `${amount()}${use ? `<span class="muted">${per(perOf(d, key))}</span>` : period()}` : (!use && !(found && found.per) ? period() : '');
+    const fields = chosen === 'typed' ? `${amount()}${use ? `<span class="muted">${per(perOf(d, key))}</span>` : period()}` : (counts || (!use && !(found && found.per)) ? period() : '');
     return `<li class="tile ed-row ed-wrap${missing ? ' is-missing' : ''}"><span class="ic-box">${icon(COST_ICONS[key.replace('fixed.', '')])}</span>
       <span class="ed-name"><b>${esc(name)}</b>${notes.map((n) => `<small>${n}</small>`).join('')}</span>
       <span class="ed-source">${select({ label: t('settings.costs.sourceFor', { name }), input: 'cost-from', arg: key, options })}${fields ? `<span class="ed-amount">${fields}</span>` : ''}</span></li>`;
