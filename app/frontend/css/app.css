@@ -652,7 +652,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .callout.is-slim .ic-box { width: 32px; height: 32px; background: none; color: var(--blue); }
 .callout.is-slim b { font-size: 15px; color: var(--blue); }
 .callout.is-slim small { display: none; }
-.flow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(142px, 50% - 10px), 1fr)); gap: 10px; margin-top: 14px; }
 .flow-grid .callout { width: 100%; white-space: normal; }
 .flow-grid .callout.is-slim small { display: block; }
 .status { display: flex; flex-direction: column; gap: 14px; padding: 26px; border-radius: 26px; box-shadow: var(--shadow-sm); }
