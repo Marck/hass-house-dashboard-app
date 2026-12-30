@@ -69,6 +69,11 @@ const ALLOWED_ATTR = {
 // Scenes and scripts: their name and whether they can be started, for the buttons a person chose (cleanState).
 export const STREAM_DOMAINS = Object.freeze(['light', 'switch', 'climate', 'media_player', 'binary_sensor', 'sensor', 'sun', 'weather', 'person', 'camera', 'scene', 'script']);
 const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
+// A number helper reaches it only with an amount of money or a price as its unit (EUR, €/kWh): the costs
+// card reckons with those a person chose. What the other helpers are for is nobody's business.
+const MONEY = /^(€|\$|£|EUR|USD|GBP|CHF|SEK|NOK|DKK|PLN|CZK|CAD|AUD|NZD)\s*(\/[^/]+)?$/;
+const isHelper = (id) => String(id).startsWith('input_number.');
+const moneyHelper = (id, st) => isHelper(id) && MONEY.test(String((st && st.a && st.a.unit_of_measurement) || '').trim());
 
 /** The attribute names an entity of this domain may send to the browser. */
 export const allowedAttributes = (domain) => ALLOWED_ATTR[domain] || BASE_ATTR;
@@ -138,7 +143,7 @@ export function cleanState(compressed, id = '') {
 function cleanAll(entries, withheld = new Set()) {
   const out = {};
   for (const [id, st] of entries) {
-    if (!streamed(id) || withheld.has(id)) continue;
+    if (!(streamed(id) || moneyHelper(id, st)) || withheld.has(id)) continue;
     const clean = cleanState(st, id);
     if (clean) out[id] = clean;
   }
@@ -297,6 +302,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
   let parts = new Map(); // what belongs to a camera, alarm panel or lock (privateParts)
   let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
+  const sentHelpers = new Set(); // the money helpers browsers know
   let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
   const contextListeners = new Set();
   let serviceCallerTaken = false;
@@ -409,11 +415,12 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     if (pending.reset) out = { reset: true, set: snapshot() };
     else {
       const withheld = withheldNow();
-      const set = cleanAll([...pending.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld);
+      const set = remember(cleanAll([...pending.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld));
       // A state that turned into an address is removed, so its last value does not linger.
       // A removed entity that was never streamed, or is withheld, is not named either.
-      const hidden = [...pending.set].filter((id) => states.has(id) && streamed(id) && !withheld.has(id) && !(id in set));
-      out = { set, remove: [...pending.remove].filter((id) => streamed(id) && !withheld.has(id)).concat(hidden) };
+      const known = (id) => (streamed(id) || sentHelpers.has(id)) && !withheld.has(id);
+      const hidden = [...pending.set].filter((id) => states.has(id) && known(id) && !(id in set));
+      out = { set, remove: [...pending.remove].filter(known).concat(hidden) };
     }
     pending = null;
     for (const fn of listeners) {
@@ -433,7 +440,13 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     return out;
   }
 
-  const snapshot = () => cleanAll(states, withheldNow());
+  /** Which number helpers browsers were sent, so only those are named when they go. */
+  function remember(set) {
+    Object.keys(set).filter(isHelper).forEach((id) => sentHelpers.add(id));
+    return set;
+  }
+
+  const snapshot = () => remember(cleanAll(states, withheldNow()));
 
   /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
   function shownRegistry() {

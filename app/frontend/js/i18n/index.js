@@ -57,12 +57,14 @@ export function createI18n(lang) {
     temp: (value, digits = 1) => `${num(value, digits)}°`,
     unit: (value, unit, digits = 0) => `${num(value, digits)}\u00a0${unit}`,
     pct: (value, digits = 0) => `${num(value, digits)}%`,
-    /** An amount in the currency the entity reports; never a fixed currency. */
-    money: (value, currency) => {
+    /** An amount in the currency the entity reports; never a fixed currency. A price can need more than two `digits`. */
+    money: (value, currency, digits = 2) => {
+      const options = { minimumFractionDigits: 2, maximumFractionDigits: digits };
       try {
-        return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
+        return new Intl.NumberFormat(locale, { style: 'currency', currency, ...options }).format(value);
       } catch (err) {
-        return currency ? `${num(value, 2)} ${currency}` : num(value, 2);
+        const text = new Intl.NumberFormat(locale, options).format(value);
+        return currency ? `${text} ${currency}` : text;
       }
     },
     // 4 January 2026 is a Sunday, which makes weekday(0) Sunday.

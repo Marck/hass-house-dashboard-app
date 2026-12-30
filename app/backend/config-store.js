@@ -78,3 +78,11 @@ export function createConfigStore({ store, onSave = () => {}, isPrivate = () => 
 
   return { handle, get: () => state };
 }
+
+/** The entities a household's configuration reads for energy, costs and charging, also when they are hidden in Home Assistant. */
+export function mappedIds(config) {
+  const values = (map) => (map && typeof map === 'object' ? Object.values(map) : []);
+  const { energy, costs, ev } = config || {};
+  const amounts = [costs && costs.fee, ...values(costs && costs.fixed)].map((cost) => cost && cost.entity);
+  return [energy, costs, ev].flatMap((part) => values(part && part.map)).concat(amounts).filter((id) => typeof id === 'string');
+}

@@ -264,6 +264,14 @@ export function createFixture() {
     // Gas and water today (synthetic); live mode reads them from the Energy settings.
     // Made-up round prices, in proportion to the made-up use.
     costs: { feed: { value: -0.29, currency: 'EUR' }, gas: { value: 2.34, currency: 'EUR' }, water: { value: 0.32, currency: 'EUR' } },
+    // Sensors and helpers with an amount or a price, for the costs' pickers (made up).
+    money: {
+      'input_number.gas_price': { name: 'Gas price', value: 1.3, currency: 'EUR', per: 'm3' },
+      'input_number.power_price': { name: 'Power price', value: 0.25, currency: 'EUR', per: 'kwh' },
+      'input_number.feed_price': { name: 'Feed-in price', value: 0.1, currency: 'EUR', per: 'kwh' },
+      'input_number.grid_charge': { name: 'Grid charge per month', value: 30, currency: 'EUR', per: null },
+      'sensor.water_cost_today': { name: 'Water cost today', value: 0.32, currency: 'EUR', per: null },
+    },
     utilities: { gas: { today: 1.8, unit: 'm³' }, water: { today: 0.21, unit: 'm³', flow: { value: 0, unit: 'L/min' } } },
 
     // Candidate entities for the EV charging pickers, with the history a statistics

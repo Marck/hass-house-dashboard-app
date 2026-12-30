@@ -24,7 +24,7 @@ import { createEnergy } from './energy.js';
 import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
-import { createConfigStore } from './config-store.js';
+import { createConfigStore, mappedIds } from './config-store.js';
 import { createCommands, openedEntities } from './commands.js';
 
 let config;
@@ -48,9 +48,7 @@ try {
     };
     // Hidden in Home Assistant yet read by the dashboard: the Energy settings' sensors and the ones the household mapped.
     const needed = () => {
-      const cfg = (configStore && configStore.get().config) || {};
-      const mapped = [cfg.energy && cfg.energy.map, cfg.costs && cfg.costs.map, cfg.ev && cfg.ev.map].flatMap((map) => (map && typeof map === 'object' ? Object.values(map) : []));
-      return new Set([...(energy ? energy.ids() : []), ...mapped.filter((id) => typeof id === 'string')]);
+      return new Set([...(energy ? energy.ids() : []), ...mappedIds(configStore && configStore.get().config)]);
     };
     ha = createHa({ ...haConfig, withhold: hiddenPeople, keep: needed });
     energy = createEnergy({ ha, onIds: () => ha.resend() });

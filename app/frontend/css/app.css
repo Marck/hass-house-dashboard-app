@@ -827,6 +827,8 @@ h2 { font-size: 19px; font-weight: 600; }
 .ed-amount { flex: 1 1 220px; display: flex; gap: 8px; min-width: 0; }
 .ed-amount > .input { flex: 1 1 90px; min-width: 0; }
 .ed-amount > .select { flex: 1 1 110px; min-width: 0; }
+.ed-source { flex: 1 1 220px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.ed-source > .ed-amount { align-items: center; }
 .ed-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; flex: 1 1 100%; padding-left: 46px; }
 .ed-opt { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; }
 .ed-opt > .ed-name { flex: 1 1 auto; }

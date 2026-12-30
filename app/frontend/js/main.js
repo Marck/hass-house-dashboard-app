@@ -26,9 +26,10 @@ import { BUILD } from './build-info.js';
 import { startWith, signInPage } from './start.js';
 import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
 import { createMeasure } from './measure.js';
+import { periodIn } from './costs.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
-import { buildEnergy, deviceNames, energySensors, moneySensors } from './energy-live.js';
+import { buildEnergy, deviceNames, energySensors, moneyEntities } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, newPin, withTabletChange } from './views/tablet.js';
 import { morphChildren } from './morph.js';
@@ -1339,15 +1340,16 @@ const inputs = {
   'energy-map'(slot, value) {
     if (edit.setEnergyEntity(cfg, slot, value)) commit();
   },
-  'cost-map'(slot, value) {
-    if (edit.setCostEntity(cfg, slot, value)) commit();
+  'cost-from'(key, value) {
+    const m = (d.money || {})[value];
+    if (edit.setCostSource(cfg, key, value, m ? periodIn(m.name) || periodIn(value) : null)) commit();
   },
-  'cost-amount'(slot, value) {
-    if (edit.setCostAmount(cfg, slot, value)) commit();
+  'cost-amount'(key, value) {
+    if (edit.setCostAmount(cfg, key, value)) commit();
     else toast('toast.noAmount');
   },
-  'cost-per'(slot, per) {
-    if (edit.setCostPeriod(cfg, slot, per)) commit();
+  'cost-per'(key, per) {
+    if (edit.setCostPeriod(cfg, key, per)) commit();
   },
   'ev-map'(slot, entityId) {
     if (edit.setEvEntity(cfg, slot, entityId)) commit();
@@ -1805,9 +1807,9 @@ function liveEnergy() {
   // By their full name: the registry often only has "Energy consumed", the same for every device.
   const names = Object.fromEntries(entities.map((e) => [e.id, nameOf(e, liveState.states[e.id])]));
   const devices = deviceNames(liveState.registry);
-  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices, cfg.costs.map));
+  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices));
   d.energySensors = energySensors(liveState.states, names);
-  d.moneySensors = moneySensors(liveState.states, names, Object.values((liveState.energy && liveState.energy.costs) || {}).flat());
+  d.money = moneyEntities(liveState.states, names, Object.values((liveState.energy && liveState.energy.costs) || {}).flat());
 }
 
 /** Today's totals, every 5 minutes (Home Assistant writes statistics every 5 minutes). */

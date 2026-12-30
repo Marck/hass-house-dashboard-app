@@ -424,6 +424,33 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
   }
 });
 
+test('a number helper reaches a browser only with money or a price as its unit, and is named when it goes; others never are', async () => {
+  const of = (s, unit, extra = {}) => ({ s: String(s), a: { unit_of_measurement: unit, friendly_name: 'Test', min: 0, max: 9, ...extra }, lc: 1 });
+  const states = {
+    'input_number.price': of(1.2, 'EUR/m³'), 'input_number.year': of(50, '€'), 'input_number.secret': of(1.2, 'EUR'),
+    'input_number.room': of(19, '°C'), 'input_number.odd': of(1, 'EURO'), 'input_number.bare': { s: '1', a: {}, lc: 1 }, 'input_text.note': of('x', 'EUR'),
+  };
+  const own = await startFakeHa({ states });
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast, withhold: () => new Set(['input_number.secret']) });
+  const changes = [];
+  ha.onChange((c) => changes.push(c));
+  ha.start();
+  try {
+    await until(() => ha.states());
+    assert.deepEqual(Object.keys(ha.states()).sort(), ['input_number.price', 'input_number.year']);
+    assert.deepEqual(ha.states()['input_number.price'].a, { friendly_name: 'Test', unit_of_measurement: 'EUR/m³' });
+    own.pushStates({ c: { 'input_number.price': { '+': { s: '1.3' } }, 'input_number.room': { '+': { s: '20' } }, 'input_number.secret': { '+': { s: '2' } } } });
+    await until(() => changes.some((c) => c.set && c.set['input_number.price'] && c.set['input_number.price'].s === '1.3'));
+    own.pushStates({ r: ['input_number.year', 'input_number.room', 'input_number.secret'] });
+    await until(() => changes.some((c) => c.remove && c.remove.includes('input_number.year')));
+    assert.ok(!/room|secret|odd|bare|note/.test(JSON.stringify(changes)), 'not even named');
+    const reg = shapeRegistry({ entities: Object.keys(states).map((entity_id) => ({ entity_id })) });
+    assert.deepEqual(reg.entities, [], 'the registry names no helper');
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
 
 test('a read command that is never answered times out, is cleaned up, and the next one works', async () => {
   const own = await startFakeHa();
