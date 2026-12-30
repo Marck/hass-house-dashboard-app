@@ -24,6 +24,7 @@ An iPad has no console, so the dashboard reports on itself:
 
 - **A red bar at the top** means a script error. It shows the message and the file. On a blank page this is the first thing to look for.
 - **Settings (gear), Maintenance, Diagnostics** lists the browser, the screen size, the layout in use, and a pass or fail per browser feature the dashboard needs.
+- **Settings, Maintenance, Measured on this device** shows how fast it is, beside the budgets below: opening, the answer to a tap, switching, and coming back after a break. Also since when the page is open without a reload, and how often it was opened in 7 days, with how many of those for a new version. Only times and counts, kept on the device. The taps, switching and breaks start again with each reload.
 - **Settings, Maintenance, About** shows the version and the commit. Compare the commit with the repository to be sure the device runs what you think it runs.
 
 ## Checklist
@@ -52,7 +53,7 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Floor plan | Every room responds to the first tap; no tap lands on a neighbour. Pinch and scroll do not move the page sideways. |
 | Sheets and scrolling | Long sheets scroll inside; the page behind does not. Pull to close as above. |
 | Themes | Light, Dark and Automatic in the settings; the choice survives a reload and a Safari restart. Floor plan labels, error bar, dialogs and settings are readable in both themes. |
-| Performance | Over the hour, Safari never reloads the tab by itself (a new release reloads it once) and taps answer without delay. |
+| Performance | Over the hour, Safari never reloads the tab by itself (a new release reloads it once) and taps answer without delay: "Open without a reload" and the marks beside it under Measured on this device. |
 | Automatic theme | In live mode, Automatic follows Home Assistant's sun: it turns dark when the sun sets and light when it rises, without a reload. With the sun entity unavailable it stays light. A chosen Light or Dark is never changed by the sun. |
 | Theme readability | In both themes: charts, the network map, person pictures, overlays, dialogs, warnings and disabled controls stay readable. |
 | Live screens | Energy and the network show the house's real values; parts Home Assistant does not have are left out, never shown as 0, NaN or a dash where a value belongs. |
@@ -68,13 +69,13 @@ The full checklist is above; this order finds the most in about 30 minutes. Note
 1. **Tablet, 15 minutes.** Open the dashboard, then Settings, Maintenance, Diagnostics: everything passes, and About shows the expected version. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Drag a card, a room and the house to another place, and put them back. Set a child lock PIN, lock, try a wrong PIN, unlock.
 2. **Tablet, pairing, 5 minutes.** Pair it from the phone, close Safari and restart the tablet: still paired. Set the household PIN on the phone (it asks for it twice); the Week card and the Network tab open with it and close by themselves.
 3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on. Sign out, then press the browser's back button: the sign-in page shows, and nothing of the house. Sign in again.
-4. **Overnight.** Leave the tablet on the wall for 24 hours, screen on (see "A wall tablet"): no reload by itself except for a new release, the live view still follows.
+4. **Overnight.** Leave the tablet on the wall for 24 hours, screen on (see "A wall tablet"): no reload by itself except for a new release, the live view still follows. Then look at Measured on this device: open since the evening before, or since a new version.
 
 Commands are on in production since 2026-12-24 (the owner's go, tested from a computer), so a tap on the tablet or the phone is a real one.
 
 ## Performance budgets
 
-Measured on the devices themselves, live mode, signed in, over the LAN. A budget missed is a failure to report, not to round away.
+Measured on the devices themselves, live mode, signed in, over the LAN. A budget missed is a failure to report, not to round away. Read them under Settings, Maintenance, Measured on this device, after at least 20 taps and a few switched lights; memory is the exception, Safari does not tell a page how much it uses. A change made by hand or in Home Assistant is timed by eye: the two clocks differ.
 
 | Measure | Tablet (Safari 15) | Phone |
 |---|---|---|

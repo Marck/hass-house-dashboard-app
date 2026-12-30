@@ -1,5 +1,5 @@
-// Phase 1 entry point: mocked data only. This file makes no network requests;
-// the page's Content-Security-Policy (connect-src 'none') enforces that.
+// Entry point: the demo, or the live house when the backend says so (/api/info).
+// It asks its own backend only; the page's Content-Security-Policy (connect-src 'self') enforces that.
 import { weekStart, ymd } from './views/calendar.js';
 import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
@@ -24,7 +24,8 @@ import {
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
 import { startWith, signInPage } from './start.js';
-import { createUpdate, unused, CHECK_MS } from './update.js';
+import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
+import { createMeasure } from './measure.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
 import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
 import { buildEnergy, deviceNames, energySensors, moneySensors } from './energy-live.js';
@@ -40,6 +41,7 @@ const PAIRED_KEY = 'hhd.paired'; // this browser is a paired device: it keeps no
 const CONTACT_KEY = 'hhd.contact'; // when the backend last answered for this device
 const UPDATE_KEY = 'hhd.update'; // the new build this tab last reloaded for, and how often
 const SYNCED_KEY = 'hhd.synced'; // the backend has the configuration, so this browser forgets its copy once signed out (pair.js)
+const STARTS_KEY = 'hhd.starts'; // when this page was opened, and with which build (measure.js)
 const SETUP_KEY = 'hhd.setup'; // whether the first-run setup was started or finished on this device
 const IMPORT_MAX_BYTES = 200000;
 const THEME_COLORS = { light: '#e9efed', dark: '#0e1413' };
@@ -65,6 +67,20 @@ function wipeLocal() {
 
 // A paired device that has been out of touch too long (stolen, or switched off for days) starts clean, before anything is shown.
 if (mustWipe(loadJson(PAIRED_KEY), loadJson(CONTACT_KEY))) wipeLocal();
+
+// How fast this device is, for Settings, Maintenance (measure.js).
+const timing = createMeasure({ build: buildId(BUILD), store: { read: () => loadJson(STARTS_KEY), write: (starts) => saveJson(STARTS_KEY, JSON.stringify(starts)) } });
+let wasHidden = document.visibilityState !== 'visible'; // a page that is not on the screen draws nothing
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') timing.canReturn();
+  else wasHidden = true;
+});
+window.addEventListener('online', () => timing.canReturn());
+
+/** Calls fn with the time at which the picture that is drawn now is on the screen. */
+function afterPaint(fn) {
+  window.requestAnimationFrame(() => window.setTimeout(() => { if (document.visibilityState === 'visible') fn(window.performance.now()); }, 0));
+}
 
 /** The household's configuration is cached in this browser, except on a paired device, which keeps no household data at rest. */
 function storeConfig() {
@@ -116,6 +132,7 @@ const s = {
   pinWrong: false, // the last PIN was wrong, until the next digit
   pinNew: '', // the PIN being typed in the settings, saved by its button
   diag: null, // filled while the settings are open
+  measured: null, // the same
   grouping: false, // the sheet for temporary speaker groups
   musicSel: null, // the speaker or group the music card shows
   musicPick: [], // speakers ticked in that sheet
@@ -253,6 +270,7 @@ function render({ patch = false } = {}) {
   const fid = active && active.getAttribute ? active.getAttribute('data-fid') : null;
   const scroller = root.querySelector('[data-scroll]');
   if (scroller) sheetScroll = scroller.scrollTop;
+  s.measured = s.settings ? { ...timing.report(s.layout === 'phone' ? 'phone' : 'tablet'), live: liveState.on } : null;
   const c = context(s, d, i18n, cfg);
   const sheet = sheetKey();
 
@@ -1344,6 +1362,26 @@ const inputs = {
   },
 };
 
+// How long the screen takes to answer a tap. One that goes to another screen is answered after its hashchange.
+let tapAt = null;
+root.addEventListener('click', (event) => {
+  if (!event.target.closest('[data-action], a[href^="#"]')) return;
+  const [from, hash] = [event.timeStamp, window.location.hash];
+  const link = event.target.closest('a[href^="#"]');
+  tapAt = from;
+  if (link && link.getAttribute('href') !== hash) return;
+  afterPaint((at) => {
+    if (tapAt !== from || window.location.hash !== hash) return;
+    tapAt = null;
+    timing.tapped(at - from);
+  });
+}, true);
+window.addEventListener('hashchange', () => {
+  const from = tapAt;
+  tapAt = null;
+  if (from !== null && window.performance.now() - from < 5000) afterPaint((at) => timing.tapped(at - from)); // older: the back button, not this tap
+});
+
 root.addEventListener('click', (event) => {
   const el = event.target.closest('[data-action]');
   const hadMenu = Boolean(s.menu);
@@ -1713,6 +1751,7 @@ function sendCommand(name, arg, val, armed) {
     if (unpick && (a.toast || a.locked)) unpick();
     // The stream can bring the new state just after the answer.
     else if (unpick) window.setTimeout(() => { unpick(); applyStates(d, liveState.states); renderSoon(); }, 1000);
+    if (cmd.entity && (a.toast || a.locked || a.confirm)) timing.refused(cmd.entity);
     if (a.confirm) cmdConfirm = { key, id: a.confirm, until: Date.now() + a.expires * 1000 };
     if (a.toast || a.locked) applyStates(d, liveState.states); // undo a slider moved for nothing
     if (a.locked) {
@@ -1726,7 +1765,10 @@ function sendCommand(name, arg, val, armed) {
     pace(cmd.entity, send);
     return;
   }
-  if (cmd.entity) pace.sent(cmd.entity);
+  if (cmd.entity) {
+    pace.sent(cmd.entity);
+    timing.sent(cmd.entity);
+  }
   send();
 }
 
@@ -1846,6 +1888,7 @@ function liveRefresh() {
   if (liveState.network) d.network = buildNetworkLive(liveState.network);
   route({ background: true });
   render({ patch: true });
+  timing.drawn();
 }
 
 function liveSchedule() {
@@ -1904,6 +1947,7 @@ function liveConnect(start) {
 
   source.addEventListener('open', () => setDown('stream', false));
   source.addEventListener('states', (event) => {
+    timing.back();
     if (liveState.ready) loadHa(); // also sent when Home Assistant is back: ask, rather than wait for the next minute
     latest = JSON.parse(event.data);
     // Every state again: a tablet's household window may have opened or closed (step 10).
@@ -1923,6 +1967,7 @@ function liveConnect(start) {
     if (!liveState.ready) return;
     Object.assign(liveState.states, change.set || {});
     (change.remove || []).forEach((id) => { delete liveState.states[id]; });
+    timing.changed(Object.keys(change.set || {}));
     applyStates(d, change.set || {});
     removeStates(d, change.remove || []);
     liveSchedule();
@@ -1933,6 +1978,7 @@ function liveConnect(start) {
     retry: () => window.setTimeout(() => liveConnect(start), 10_000),
     always: () => {
       setDown('stream', true);
+      if (liveState.ready) timing.lost();
       if (!liveState.ready) liveMessage('live.waiting');
     },
   });
@@ -1973,6 +2019,7 @@ function boot() {
   loadWeek(); // from here on the calendars are the household's own
   route();
   render();
+  if (!wasHidden) afterPaint((at) => timing.opened(at));
   resetIdle();
   loadHa();
   setInterval(loadHa, 60_000);

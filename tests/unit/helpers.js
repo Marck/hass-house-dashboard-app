@@ -25,6 +25,13 @@ export const DIAG = {
   checks: ['storage', 'plural', 'currency', 'cssEscape', 'matchMedia', 'pointer', 'file', 'backdrop', 'clipPath', 'colorScheme'].map((id, i) => ({ id, ok: i !== 7 })),
 };
 
+/** What measure.js reports, with a value over its budget and one not measured. */
+export const MEASURED = {
+  live: true, goal: { open: 3000, first: 6000, tap: 200, shown: 2000, back: 15000 },
+  since: { at: 1_800_000_000_000, ms: 90_000_000, renewed: true }, starts: { count: 3, renewed: 1 },
+  open: { ms: 1800, ok: true }, taps: { count: 40, usual: 60, slow: 9, ok: false }, shown: { count: 0, usual: null, longest: null, ok: null }, back: { count: 2, longest: 4000, ok: true },
+};
+
 /** Build fixture, configuration and render context. tweak(cfg, d) runs before the config is applied. */
 export function setup({ lang = 'en', state = {}, tweak } = {}) {
   const d = createFixture();

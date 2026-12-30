@@ -22,6 +22,7 @@ The views are string renderers, so the tests render the whole UI in Node.
 | File | Covers |
 |---|---|
 | `i18n.test.js` | English and Dutch have the same keys and placeholders; no German left; every screen, sheet, menu and edit mode renders in both languages and all four layouts with no missing key, no broken value and no inline style |
+| `measure.test.js` | What a device measures of itself: the budgets, too few taps for a verdict, a switched device's answer and nothing else, a break counted from waking up, reloads and new versions over weeks, a damaged storage, what the settings show |
 | `costs.test.js` | Today's costs: where each amount comes from, a credit for what was fed back, the fixed costs of a day, no total while a part is unknown, when the card shows, what the settings accept |
 | `config.test.js` | Defaults; malformed or hostile input always becomes a valid configuration; every edit operation; a floor is removed only when empty; export and import round trip; the "Attic" acceptance scenario |
 | `model.test.js` | Theme resolver; entities through areas and devices; inclusion, exclusion and missing references; heating target control; network views and the shared coordinator; EV statistics and unit conversion |
@@ -81,6 +82,8 @@ WebKit 15.0 (Playwright 1.15.2's Linux image, in a container), which is the engi
 | Focus ring | Found and fixed: it showed around a sheet's close button after a touch, because Safari knows `:focus-visible` only since 15.4 |
 | Messages in the console | One, harmless: a redraw clears a card's position before setting it again, and this engine reports that as a refused stylesheet. No element misses its style |
 
+Again for v0.32.0, 2026-12-30, with what is new since: every screen and the settings at 1024 x 768, 768 x 1024 and 390 x 844, demo and a made-up live house. No script error, nothing wider than the screen, all 10 diagnostics pass. Night use, today's costs with feed-in and fixed costs, a wrong amount refused, and what the device measures (opening, taps, switching, a stopped server) all work.
+
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
 ## Phase 1 test report, 2026-11-15
@@ -105,7 +108,7 @@ No console or Content-Security-Policy errors in any of these.
 ## Not tested
 
 - A real tablet or phone. Everything above is an emulated viewport on a desktop. (Since then: 24 hours on the real tablet, see the results in [device-testing.md](device-testing.md).)
-- Safari on iPadOS 15 itself, except the 24 hours above (Safari 15.6.8). Lint rules enforce compatibility; its engine was run on Linux once (see "Safari 15's engine, 2026-12-25").
+- Safari on iPadOS 15 itself, except the 24 hours above (Safari 15.6.8). Lint rules enforce compatibility; its engine was run on Linux twice (see "Safari 15's engine, 2026-12-25").
 - Touch input, and a screen reader.
 - Performance on old hardware.
 
@@ -171,6 +174,8 @@ Mocked: Energy settings in both grid shapes and every battery power form, statis
 Browser, against the fake Home Assistant: totals, balance, top consumers, gas and water shown; a power sensor chosen in the settings appears at once and after a reload; light and dark readable; no page errors. Not yet checked against the real instance or on a device.
 
 Unavailable and odd states (2026-11-24): every entity kind gets each of Home Assistant's no-value states (`unavailable`, `unknown`) and values a broken integration can send (empty, `None`, `nan`, `inf`, `1e999`, `0x10`, text), with attributes missing, null or of the wrong type, every `hvac_action` and unknown media player states. No screen breaks, nothing reads as 0, NaN or Infinity (`live.test.js`, `energy-live.test.js`). A number that is not finite is printed as "-" everywhere.
+
+What a device measures (v0.32.0, 2026-12-30). Mocked: see `measure.test.js`. In Chrome against a made-up live house, at 1024 and 390 px: a light switched, the backend stopped for 5 seconds and started again, a reload; each showed up. With the browser slowed down 6 times, 2 of 29 taps took longer than the tablet's 200 ms, each the first of its kind. In Safari 15's engine: see above. Not tested: a real tablet or phone.
 
 Night use and costs (v0.31.0, 2026-12-29). Mocked: the last night that is over (also during the night, just after it, over the end of a month, in five time zones), hours missing at the start or the end of it, an inverter that is off in the dark, a battery; the cost statistic chosen in the Energy settings or made by Home Assistant, several tariffs, one without a price, the older grid shape; a chosen sensor with either sign, unavailable or gone; two currencies; amounts with a comma or a point; fixed costs per day, month and year, also in a leap year; feed-in costs per returned kWh and as a fixed amount, with an unknown return; a configuration of before the costs (`energy.test.js`, `energy-live.test.js`, `costs.test.js`).
 

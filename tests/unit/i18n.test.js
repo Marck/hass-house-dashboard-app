@@ -4,7 +4,7 @@ import { dictionaries, LANGS, missing, createI18n } from '../../app/frontend/js/
 import { NET_SOURCES } from '../../app/frontend/js/config.js';
 import { defaultLock, hashPin } from '../../app/frontend/js/lock.js';
 import { DEVICE_IDLE_DAYS } from '../../app/backend/devices.js';
-import { LAYOUTS, DIAG, setup, render, evConfigured } from './helpers.js';
+import { LAYOUTS, DIAG, MEASURED, setup, render, evConfigured } from './helpers.js';
 
 const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort().join(',');
 
@@ -67,6 +67,7 @@ function states(d) {
     ...['day', 'week', 'month'].map((evPeriod) => ({ view: 'energy', evPeriod })),
     { view: 'energy', settings: true }, { view: 'home', settings: true, confirm: 'config' },
     { view: 'home', settings: true, diag: DIAG, lock: { ...defaultLock(), enabled: true, method: 'pin' } },
+    { view: 'home', settings: true, measured: MEASURED }, { view: 'home', settings: true, measured: { ...MEASURED, since: { ...MEASURED.since, renewed: false }, shown: { count: 3, usual: 500, longest: 900, ok: true }, back: { count: 0, longest: null, ok: null } } },
     { view: 'home', settings: true, diag: DIAG, lock: { ...defaultLock(), enabled: true, method: 'pin', pin: hashPin('1234'), scope: 'nolights', idle: 10 } },
     { view: 'home', locked: true, lock: { ...defaultLock(), enabled: true } },
     { view: 'network', locked: true, pinPad: true, pinEntry: '12', lock: { ...defaultLock(), enabled: true, method: 'pin', pin: hashPin('1234') } },

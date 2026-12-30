@@ -202,6 +202,39 @@ function diagnosticsSection({ s, t }) {
       <ul class="diag-list">${checks}</ul></div></section>`;
 }
 
+/** How long ago, or how long: minutes, then hours, then days. */
+function lasted(ms, t, f) {
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return t('measure.min', { n: f.num(min) });
+  return min < 48 * 60 ? t('measure.hours', { n: f.num(Math.floor(min / 60)) }) : t('measure.days', { n: f.num(Math.floor(min / 1440)) });
+}
+
+/** What this device measured of itself (measure.js), beside the budgets of docs/device-testing.md. */
+function measuredSection({ s, t, f }) {
+  const m = s.measured;
+  if (!m) return '';
+  const time = (ms) => (ms < 1000 ? `${f.num(Math.round(ms / 10) * 10)}\u00a0ms` : `${f.num(ms / 1000, 1)}\u00a0s`);
+  const goal = (ms) => (ms < 1000 ? `${f.num(ms)}\u00a0ms` : `${f.num(ms / 1000)}\u00a0s`);
+  const at = new Date(m.since.at);
+  const two = (n) => String(n).padStart(2, '0');
+  const when = `${two(at.getDate())}-${two(at.getMonth() + 1)}-${at.getFullYear()} ${two(at.getHours())}:${two(at.getMinutes())}`;
+  const rows = [
+    ['since', null, lasted(m.since.ms, t, f), t(m.since.renewed ? 'measure.sinceRenewed' : 'measure.sinceAt', { when })],
+    ['starts', null, t('measure.times', { n: f.num(m.starts.count) }), t('measure.startsRenewed', { n: f.num(m.starts.renewed) })],
+    ['open', m.open.ok, m.open.ms === null ? null : time(m.open.ms), t('measure.openGoal', { goal: goal(m.goal.open), first: goal(m.goal.first) })],
+    ['taps', m.taps.ok, m.taps.count ? time(m.taps.usual) : null, t('measure.tapsGoal', { n: f.num(m.taps.count), slow: f.num(m.taps.slow), goal: goal(m.goal.tap) })],
+  ];
+  if (m.live) {
+    rows.push(
+      ['shown', m.shown.ok, m.shown.count ? time(m.shown.usual) : null, m.shown.count ? t('measure.shownGoal', { n: f.num(m.shown.count), longest: time(m.shown.longest), goal: goal(m.goal.shown) }) : t('measure.shownNone')],
+      ['back', m.back.ok, m.back.count ? time(m.back.longest) : null, m.back.count ? t('measure.backGoal', { n: f.num(m.back.count), goal: goal(m.goal.back) }) : t('measure.backNone')],
+    );
+  }
+  const mark = (ok) => (ok === null ? '<i class="dot is-muted"></i>' : `${icon(ok ? 'check' : 'alert')}<span class="sr-only">${t(ok ? 'measure.ok' : 'measure.slow')}</span>`);
+  return `<section>${eyebrow(t('measure.title'))}<div class="tile"><ul class="measured">${rows.map(([key, ok, value, note]) => `<li class="${ok === null ? '' : ok ? 'is-ok' : 'is-fail'}"><span class="mark">${mark(ok)}</span>
+      <span class="what"><b>${t(`measure.${key}`)}</b><small>${note}</small></span><strong>${value === null ? t('measure.none') : value}</strong></li>`).join('')}</ul></div></section>`;
+}
+
 /** Which build this is: the commit identifies it, the tag says whether it was released. */
 function aboutSection({ t }) {
   const channel = ['dev', 'preview', 'stable'].includes(BUILD.channel) ? t(`about.channel.${BUILD.channel}`) : esc(BUILD.channel);
@@ -311,7 +344,7 @@ export function settingsSheet(c) {
   if (!canEditConfig(s)) {
     return sheet(c, head, `${device}${accessSettings(c)}${lockSection(c)}
       <section>${eyebrow(t('settings.household'))}<p class="menu-note">${t('settings.householdOnPhone')}</p></section>
-      ${diagnosticsSection(c)}${aboutSection(c)}`);
+      ${diagnosticsSection(c)}${measuredSection(c)}${aboutSection(c)}`);
   }
   // Who the home screen shows; Home Assistant has every person, the household may not want all of them on a wall tablet.
   // Hidden people are withheld by the backend, so they are listed from the configuration with their registry name.
@@ -341,7 +374,7 @@ export function settingsSheet(c) {
       <div class="btn-row"><button type="button" class="btn" ${act('config-export')}><span>${t('settings.backup.export')}</span></button>
         <label class="btn file-btn"><input type="file" class="sr-only" accept="application/json,.json" aria-label="${t('settings.backup.import')}" data-input="config-import" data-fid="config-import:"><span>${t('settings.backup.import')}</span></label>
         <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('config-reset')}><span>${t(confirming ? 'settings.backup.resetConfirm' : 'settings.backup.reset')}</span></button></div></section>
-    ${diagnosticsSection(c)}${aboutSection(c)}`,
+    ${diagnosticsSection(c)}${measuredSection(c)}${aboutSection(c)}`,
   }[tab];
   return sheet(c, head, `${tabs}${part()}`, { cls: ' has-tabs' });
 }

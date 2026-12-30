@@ -851,6 +851,15 @@ h2 { font-size: 19px; font-weight: 600; }
 .diag-list li { display: flex; align-items: center; gap: 8px; }
 .diag-list .is-ok .ic { color: var(--teal); }
 .diag-list .is-fail { color: var(--orange); font-weight: 600; }
+.measured { display: grid; gap: 14px; font-size: 14px; }
+.measured li { display: flex; align-items: flex-start; gap: 10px; }
+.measured .mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.measured .what { flex: 1; min-width: 0; }
+.measured .what b, .measured .what small { display: block; overflow-wrap: anywhere; }
+.measured .what small { color: var(--text-3); }
+.measured strong { flex: none; }
+.measured .is-ok .mark { color: var(--teal); }
+.measured .is-fail .mark, .measured .is-fail strong { color: var(--orange); }
 
 /* ---------- Child lock ---------- */
 .lock-btn { position: relative; overflow: hidden; min-width: 150px; background: var(--amber-soft); color: var(--amber); box-shadow: 0 0 0 1.5px var(--amber-fill); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
