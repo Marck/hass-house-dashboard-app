@@ -158,7 +158,7 @@ test("today's totals come from Home Assistant with fixed parameters, and are ser
   }
 });
 
-test('a statistic that began this year gives its first day, asked once; without those days there is no month or year', async () => {
+test('a statistic that began this year gives its first day, asked once a day; without those days there is no month or year', async () => {
   const day = (y, m, d) => Date.UTC(y, m, d) - 3_600_000; // midnight in a zone one hour ahead of UTC
   const FIRST = { 'sensor.gas_total': day(2026, 2, 12), 'sensor.gas_cost': day(2026, 9, 7), 'sensor.water_total': day(2024, 5, 1), 'sensor.import_t1': day(2026, 0, 1), 'sensor.import_t2': day(2025, 11, 20) };
   const asked = [];
@@ -198,6 +198,15 @@ test('a statistic that began this year gives its first day, asked once; without 
   energy.start();
   await until(() => energy.snapshot() !== last);
   assert.deepEqual(asked.slice(before).map((p) => p.statistic_ids), [['sensor.export_t1']]);
+  // The day after, older days that were added in Home Assistant count.
+  FIRST['sensor.gas_cost'] = day(2026, 4, 3);
+  at = Date.UTC(2026, 11, 31, 15);
+  energy.stop();
+  const added = energy.snapshot();
+  energy.start();
+  await until(() => energy.snapshot() !== added);
+  assert.equal(added.since['sensor.gas_cost'], day(2026, 9, 7));
+  assert.equal(energy.snapshot().since['sensor.gas_cost'], day(2026, 4, 3));
   // A new year starts over; the last hours of the old one in other time zones still count as the old one.
   at = Date.UTC(2027, 0, 1, 13);
   energy.stop();
@@ -205,6 +214,7 @@ test('a statistic that began this year gives its first day, asked once; without 
   energy.start();
   await until(() => energy.snapshot() !== then);
   assert.deepEqual(asked.at(-1).statistic_ids, ['sensor.export_t1']);
+  assert.deepEqual(energy.snapshot().since, then.since);
   at = Date.UTC(2027, 0, 1, 15);
   energy.stop();
   const next = energy.snapshot();
