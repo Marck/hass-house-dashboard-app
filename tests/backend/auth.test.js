@@ -427,6 +427,17 @@ test('a person can still sign out on a tablet without undoing its pairing', asyn
   const { device } = await pairDevice(person);
   assert.equal((await call('/auth/logout', { method: 'POST', cookie: device, headers: ORIGIN })).status, 204);
   assert.equal((await call('/api/me', { cookie: device })).status, 200);
+  // Someone who signs in on the paired tablet itself is a person there, and signing out gives the tablet back.
+  const me = async (cookie) => JSON.parse((await call('/api/me', { cookie })).body).kind;
+  const devices = async () => JSON.parse((await call('/api/devices', { cookie: person })).body).devices.map((d) => d.id);
+  const before = await devices();
+  const both = `${await signIn()}; ${device}`;
+  assert.equal(await me(both), 'person');
+  const out = await call('/auth/logout', { method: 'POST', cookie: both, headers: ORIGIN });
+  assert.equal(out.status, 204);
+  assert.equal(cookieOf(out, 'hhd_device'), undefined, 'the tablet keeps its cookie');
+  assert.equal(await me(both), 'device', 'also when the browser still sends the ended session');
+  assert.deepEqual(await devices(), before, 'the same device, so it keeps its PINs and rights');
 });
 
 test('many devices that start pairing do not push out a tablet that is waiting', async () => {
