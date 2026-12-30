@@ -3,7 +3,7 @@
 // shape the demo uses. A value without a source is null, and the views leave
 // it out; nothing is made up and unavailable is never shown as 0.
 import { COST_SLOTS } from './config.js';
-import { currencyOf, isMoney } from './costs.js';
+import { currencyOf, moneyOf } from './costs.js';
 import { numeric } from './live.js';
 
 const OFF = ['unavailable', 'unknown'];
@@ -62,33 +62,35 @@ export function energySensors(states, names = {}) {
   return out;
 }
 
-/** Sensors with an amount of money, for the costs' pickers. `skip`: Home Assistant's own cost sensors, which count on and on. */
-export function moneySensors(states, names = {}, skip = []) {
-  return Object.fromEntries(Object.entries(states)
-    .filter(([id, st]) => id.startsWith('sensor.') && !skip.includes(id) && isMoney(st && st.a))
-    .map(([id, st]) => [id, { name: names[id] || st.a.friendly_name || id }]));
+/**
+ * d.money: the sensors and number helpers with an amount of money or a price,
+ * for the costs: id -> { name, value, currency, per } (moneyOf in costs.js).
+ * `totals`: Home Assistant's own cost sensors, which count on and on.
+ */
+export function moneyEntities(states, names = {}, totals = []) {
+  const out = {};
+  for (const [id, st] of Object.entries(states)) {
+    const money = /^(sensor|input_number)\./.test(id) && st ? moneyOf(st.a) : null;
+    if (!money) continue;
+    const value = OFF.includes(st.s) ? undefined : numeric(st.s);
+    out[id] = { name: names[id] || st.a.friendly_name || id, value: value === undefined ? null : value, ...money, ...(totals.includes(id) ? { total: true } : {}) };
+  }
+  return out;
 }
 
 /**
- * d.costs: per slot { value, currency }, or nothing when it has no source. `ids`
- * are the backend's cost statistics, `today` their change today. What was fed
- * back is a credit: negative, also when the chosen sensor counts it as positive.
+ * d.costs: what the Energy settings' prices make of today, per slot
+ * { value, currency }, or nothing without a price there. `ids` are the backend's
+ * cost statistics, `today` their change today. What was fed back is a credit: negative.
  */
-function buildCosts(ids = {}, today, states, map) {
+function buildCosts(ids = {}, today, states) {
   const currency = (id) => currencyOf(states[id] && states[id].a && states[id].a.unit_of_measurement);
   const out = {};
   for (const slot of COST_SLOTS) {
-    const choice = map[slot];
-    if (choice === 'auto') {
-      const list = ids[slot] || [];
-      if (!list.length) continue;
-      const value = sum(list.map(today));
-      out[slot] = { value: value !== null && slot === 'feed' ? 0 - value : value, currency: list.map(currency).find(Boolean) || '' };
-    } else if (choice) {
-      const st = states[choice];
-      const v = st && !OFF.includes(st.s) ? numeric(st.s) : undefined;
-      out[slot] = { value: v === undefined ? null : (slot === 'feed' ? 0 - Math.abs(v) : v), currency: currency(choice) };
-    }
+    const list = ids[slot] || [];
+    if (!list.length) continue;
+    const value = sum(list.map(today));
+    out[slot] = { value: value !== null && slot === 'feed' ? 0 - value : value, currency: list.map(currency).find(Boolean) || '' };
   }
   return out;
 }
@@ -149,10 +151,9 @@ function houseUse(s, of, solarOf = of) {
 /**
  * Builds d.energy and d.utilities. `snap` is /api/ha/energy (or null), `map`
  * the configuration's energy slots, `names` entity id -> display name,
- * `devices` entity id -> name of the device it belongs to, `costMap` the
- * configuration's sources of today's costs.
+ * `devices` entity id -> name of the device it belongs to.
  */
-export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}, costMap = {}) {
+export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}) {
   const s = snap || { solar: [], grid: [], battery: [], gas: [], water: [], home: [], devices: [], today: {}, forecast: null };
   const today = (id) => (id && Number.isFinite(s.today[id]) ? s.today[id] : null);
   const solar = slot(states, map.solar, () => sum(s.solar.map((x) => settingsPower(states, x.power))));
@@ -227,6 +228,6 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
       consumption: { today: consumed, top },
     },
     utilities: gas || water ? { gas, water } : null,
-    costs: buildCosts(s.costs, today, states, costMap),
+    costs: buildCosts(s.costs, today, states),
   };
 }

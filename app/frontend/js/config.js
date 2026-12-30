@@ -38,7 +38,8 @@ export const ENERGY_SLOTS = ['solar', 'grid', 'house', 'battSoc', 'battPower'];
 export const ENERGY_ACCEPTS = { solar: ['power'], grid: ['power'], house: ['power'], battSoc: ['battery'], battPower: ['power'] };
 /**
  * Where the amounts of today come from: 'auto' is what Home Assistant's Energy
- * settings count, null leaves it out, an id is a sensor with today's amount.
+ * settings count, null leaves it out, an id is a sensor with today's amount or
+ * a helper with a price per kWh or m³, { amount } is such a price, typed.
  */
 export const COST_SLOTS = ['power', 'feed', 'gas', 'water'];
 /** Fixed costs as they are on a Dutch energy and water bill; credit is the energy tax reduction, which goes off the total. */
@@ -46,6 +47,8 @@ export const COST_FIXED = ['supply', 'grid', 'water', 'credit'];
 export const COST_PERIODS = ['day', 'month', 'year'];
 /** What the supplier charges for returned power (terugleverkosten): per kWh, or a fixed amount. */
 export const FEE_PERIODS = ['kwh', ...COST_PERIODS];
+/** Every cost a person can set, as the settings name it. Water has a price per m³ and a standing charge. */
+export const COST_KEYS = [...COST_SLOTS, 'fee', ...COST_FIXED.map((slot) => `fixed.${slot}`)];
 const COST_MAX = 100_000;
 
 /** A typed amount: a comma or a point, no thousands separator. null when it is empty, undefined when it is no amount. */
@@ -73,10 +76,11 @@ export const cleanLabel = (value) => String(value === undefined || value === nul
 
 const CALENDAR_MAX = 10;
 
+// `entity`: the sensor or helper with the amount; null is what a person typed.
 const defaultCosts = () => ({
   map: Object.fromEntries(COST_SLOTS.map((slot) => [slot, 'auto'])),
-  fixed: Object.fromEntries(COST_FIXED.map((slot) => [slot, { amount: null, per: ['credit', 'water'].includes(slot) ? 'year' : 'month' }])),
-  fee: { amount: null, per: 'kwh' },
+  fixed: Object.fromEntries(COST_FIXED.map((slot) => [slot, { amount: null, per: ['credit', 'water'].includes(slot) ? 'year' : 'month', entity: null }])),
+  fee: { amount: null, per: 'kwh', entity: null },
 });
 
 export function defaultConfig(d) {
@@ -234,13 +238,16 @@ export function normalizeConfig(raw, d) {
   const energySlot = (v) => (v === null || isId(v) ? v : 'auto');
   const costs = defaultCosts();
   const rawCosts = raw.costs && typeof raw.costs === 'object' ? raw.costs : {};
+  const amountOf = (f) => (Number.isFinite(f.amount) && f.amount >= 0 && f.amount <= COST_MAX ? f.amount : null);
   COST_SLOTS.forEach((slot) => {
-    costs.map[slot] = energySlot(rawCosts.map && rawCosts.map[slot]);
+    const v = rawCosts.map && rawCosts.map[slot];
+    costs.map[slot] = v && typeof v === 'object' ? { amount: amountOf(v) } : energySlot(v);
   });
   const typed = (to, from, periods) => {
     const f = from || {};
-    if (Number.isFinite(f.amount) && f.amount >= 0 && f.amount <= COST_MAX) to.amount = f.amount;
+    to.amount = amountOf(f);
     if (periods.includes(f.per)) to.per = f.per;
+    if (isId(f.entity)) to.entity = f.entity;
   };
   COST_FIXED.forEach((slot) => typed(costs.fixed[slot], rawCosts.fixed && rawCosts.fixed[slot], COST_PERIODS));
   typed(costs.fee, rawCosts.fee, FEE_PERIODS);
@@ -385,8 +392,13 @@ function toggleIn(list, item) {
 
 // ---------- Changes. Each mutates cfg and returns whether anything changed. ----------
 
-/** Where a typed amount is kept: the feed-in costs, or one of the fixed costs. */
-const typedCost = (cfg, slot) => (slot === 'fee' ? cfg.costs.fee : (COST_FIXED.includes(slot) ? cfg.costs.fixed[slot] : null));
+/** Where a cost is kept (a key of COST_KEYS). For electricity, gas, water and feed-in: only while its price is typed. */
+export function costAt(cfg, key) {
+  if (!COST_KEYS.includes(key)) return null;
+  if (key === 'fee') return cfg.costs.fee;
+  if (key.startsWith('fixed.')) return cfg.costs.fixed[key.slice(6)];
+  return cfg.costs.map[key] && typeof cfg.costs.map[key] === 'object' ? cfg.costs.map[key] : null;
+}
 
 export const edit = {
   addFloor(cfg, label) {
@@ -655,22 +667,30 @@ export const edit = {
     cfg.energy.map[slot] = value === 'auto' ? 'auto' : (isId(value) ? value : null);
     return true;
   },
-  setCostEntity(cfg, slot, value) {
-    if (!COST_SLOTS.includes(slot)) return false;
-    cfg.costs.map[slot] = value === 'auto' ? 'auto' : (isId(value) ? value : null);
+  /** 'typed', a sensor or helper, and for what was used also 'auto' or '' (left out). `per`: the period the helper's name mentions. */
+  setCostSource(cfg, key, value, per = null) {
+    if (!COST_KEYS.includes(key)) return false;
+    if (COST_SLOTS.includes(key)) {
+      if (value === 'typed') cfg.costs.map[key] = costAt(cfg, key) || { amount: null };
+      else cfg.costs.map[key] = value === 'auto' ? 'auto' : (isId(value) ? value : null);
+      return true;
+    }
+    const to = costAt(cfg, key);
+    to.entity = value !== 'typed' && isId(value) ? value : null;
+    if (to.entity && COST_PERIODS.includes(per)) to.per = per;
     return true;
   },
   /** `value` as typed; false when it is not an amount. */
-  setCostAmount(cfg, slot, value) {
+  setCostAmount(cfg, key, value) {
     const amount = parseAmount(value);
-    const to = typedCost(cfg, slot);
+    const to = costAt(cfg, key);
     if (!to || amount === undefined) return false;
     to.amount = amount;
     return true;
   },
-  setCostPeriod(cfg, slot, per) {
-    const to = typedCost(cfg, slot);
-    if (!to || !(slot === 'fee' ? FEE_PERIODS : COST_PERIODS).includes(per)) return false;
+  setCostPeriod(cfg, key, per) {
+    const to = COST_SLOTS.includes(key) ? null : costAt(cfg, key);
+    if (!to || !(key === 'fee' ? FEE_PERIODS : COST_PERIODS).includes(per)) return false;
     to.per = per;
     return true;
   },

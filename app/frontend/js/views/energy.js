@@ -2,7 +2,7 @@
 import { icon } from '../icons.js';
 import { anchors, chipStyle, propertyArt } from '../art/property.js';
 import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
-import { costsToday } from '../costs.js';
+import { costsToday, givenCost, usedToday } from '../costs.js';
 import { esc } from '../util.js';
 import { NIGHT } from '../energy-live.js';
 import { act, canEditConfig, cardGrid, pageTitle, weatherText } from './parts.js';
@@ -229,14 +229,9 @@ const COST_DOTS = { power: 'is-blue', feed: 'is-teal', fee: 'is-muted', gas: 'is
 
 /** What went into an amount: the kWh or m³ of today, when Home Assistant has them. */
 function costUse({ d, cfg, t, f }, slot) {
-  if (slot === 'fee' && cfg.costs.fee.per !== 'kwh') return t('costs.fixedSub');
-  const today = d.energy.today || {};
-  const u = d.utilities || {};
-  const [value, unit] = {
-    power: [today.imported, 'kWh'], feed: [today.exported, 'kWh'], fee: [today.exported, 'kWh'],
-    gas: u.gas ? [u.gas.today, u.gas.unit] : [], water: u.water ? [u.water.today, u.water.unit] : [],
-  }[slot];
-  return Number.isFinite(value) ? f.unit(value, unit, unit === 'm³' ? 2 : 1) : '';
+  if (slot === 'fixed' || (slot === 'fee' && givenCost(d, cfg.costs.fee).per !== 'kwh')) return t('costs.fixedSub');
+  const used = usedToday(d, slot);
+  return used && Number.isFinite(used.value) ? f.unit(used.value, used.unit, used.unit === 'm³' ? 2 : 1) : '';
 }
 
 /** What today cost. Only with an amount from Home Assistant; while the layout is edited it says how to get one. */
@@ -249,11 +244,10 @@ function costsCard(c) {
   if (!costs) return `<section class="card" id="card-costs">${head}<p class="muted">${t('costs.empty')}</p></section>`;
   const money = (v) => (v === null ? t('state.unavailable') : f.money(v, costs.currency));
   const rows = costs.rows.map(({ slot, value }) => row(COST_DOTS[slot], t(`costs.${slot}`), costUse(c, slot), money(value)));
-  if (costs.fixed !== null) rows.push(row(COST_DOTS.fixed, t('costs.fixed'), t('costs.fixedSub'), money(costs.fixed)));
   return `<section class="card" id="card-costs">${head}
     ${costs.total === null ? '' : `<p class="big">${money(costs.total)}</p>`}
     <ul class="balance-list">${rows.join('')}</ul>
-    ${costs.fixed === null ? `<p class="muted">${t('costs.useOnly')}</p>` : ''}
+    ${costs.rows.every((r) => r.slot !== 'fixed') ? `<p class="muted">${t('costs.useOnly')}</p>` : ''}
   </section>`;
 }
 

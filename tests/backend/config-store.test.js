@@ -116,3 +116,13 @@ test('a tablet without its household window gets the configuration without peopl
   assert.deepEqual(person.config, full);
   assert.equal(person.view, undefined);
 });
+
+test('the entities a configuration reads are kept from Home Assistant\'s hidden ones: energy, costs, charging', async () => {
+  const { mappedIds } = await import('../../app/backend/config-store.js');
+  assert.deepEqual(mappedIds({
+    energy: { map: { solar: 'sensor.a', grid: 'auto' } },
+    costs: { map: { power: 'input_number.b', gas: { amount: 1 }, feed: null }, fee: { amount: null, per: 'kwh', entity: 'input_number.c' }, fixed: { grid: { amount: 3, entity: null }, water: { entity: 'input_number.d' } } },
+    ev: { map: { soc: 'sensor.e' } },
+  }), ['sensor.a', 'auto', 'input_number.b', 'sensor.e', 'input_number.c', 'input_number.d']);
+  [null, undefined, {}, { costs: 'x' }, { costs: { map: 3, fixed: null } }].forEach((cfg) => assert.deepEqual(mappedIds(cfg), []));
+});

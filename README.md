@@ -77,16 +77,24 @@ The `uv` script also prints an address for a tablet or phone on the same network
 
 ### Costs
 
-The card shows once Home Assistant knows an amount. Two ways to get one:
+Under Settings, Household, Costs, every item takes its amount from Home Assistant or from what you type:
 
-- **Automatic:** in Home Assistant, Settings, Dashboards, Energy, give the grid import, the return to the grid, gas and water a price (a fixed price or an entity with the current price). Home Assistant then counts the costs and the dashboard shows those of today.
-- **Your own sensor:** pick one per item under Settings, Household, Costs, for example a helper with today's gas costs. It needs a currency as its unit and has to start at 0 every day.
+| Item | Choices |
+|---|---|
+| Electricity, fed back, gas, water | Automatic, a helper or sensor with a price (EUR/kWh, EUR/m³), a sensor with today's amount, or a price typed here |
+| Feed-in costs (terugleverkosten) | A helper or sensor, or typed: per kWh, day, month or year |
+| Supply charges, grid charges, water standing charge, energy tax reduction | A helper or sensor, or typed: per day, month or year |
+
+- **Automatic** uses the prices in Home Assistant's Energy settings (Settings, Dashboards, Energy), also when they change during the day. This is the best choice when they are there.
+- **A price** counts for the whole day: today's use times that price.
+- **A sensor with an amount** needs a currency as its unit and has to start at 0 every day.
+- **A helper** is a number helper (Settings, Devices and services, Helpers) with a currency (EUR) or a price (EUR/kWh, EUR/m³, EUR/month) as its unit. When the unit does not name the period, the dashboard takes it from the name ("per month", "per jaar"); check it in the settings, which show the amount as it counts.
+
+The card shows once electricity, gas, water or what was fed back has an amount. The dashboard holds no rates of its own, so none can become outdated.
 
 Prices as on a Dutch bill: per kWh and m³ enter what you really pay, including energy tax and VAT (water: including tap water tax and VAT). For the return to the grid, enter the compensation per kWh. While net metering applies (until 1 January 2027), a returned kWh is worth the full price, as long as you return less than you use in a year.
 
-What the supplier charges for returned power (terugleverkosten) goes in the dashboard's settings: per kWh, or a fixed amount when your contract has tiers. It gets its own line and can be more than the compensation. Leave it empty when the price in Home Assistant already has it taken off.
-
-The fixed costs go there too, per day, month or year: supply charges, grid charges, the water standing charge, and the energy tax reduction, which goes off the total. They count for the whole day from midnight. Take them from your own contract; the dashboard holds no rates of its own, so none can become outdated.
+Feed-in costs get their own line and can be more than the compensation. Leave them empty when the price in Home Assistant already has them taken off. The fixed costs count for the whole day from midnight; the energy tax reduction goes off the total.
 
 Rules the UI follows:
 

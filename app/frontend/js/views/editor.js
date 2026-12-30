@@ -4,8 +4,9 @@ import { calendarSettings } from './calendar.js';
 import { dayFirst, esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats, shownFloor } from '../model.js';
-import { COST_FIXED, COST_PERIODS, FEE_PERIODS, COST_SLOTS, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
+import { COST_KEYS, COST_PERIODS, FEE_PERIODS, COST_SLOTS, costAt, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
 import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../lock.js';
+import { costChoices, perOf } from '../costs.js';
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
 import { musicSettings } from './music.js';
@@ -252,40 +253,50 @@ export const SETTINGS_AT = { ev: 'household', costs: 'household', net: 'househol
 
 const COST_ICONS = { power: 'bolt', feed: 'sun', gas: 'flame', water: 'drop', fee: 'sun', supply: 'plug', grid: 'uplink', credit: 'shield' };
 
-/** Today's costs: where each amount comes from, and the fixed costs of the contracts. */
-function costSettings({ s, d, cfg, t, tx }) {
+/** Today's costs: per item where its amount comes from (Home Assistant, or typed here), and what that says now. */
+function costSettings({ s, d, cfg, t, tx, f }) {
   const on = cfg.cards.energy.includes('costs');
-  const sensors = d.moneySensors || {};
-  const sources = COST_SLOTS.map((slot) => {
-    const name = tx(`costs.${slot}`);
-    const chosen = cfg.costs.map[slot];
-    const picked = chosen !== null && chosen !== 'auto';
-    const missing = picked && !sensors[chosen];
+  const row = (key) => {
+    const use = COST_SLOTS.includes(key);
+    const name = tx(`costs.${key}`);
+    const at = costAt(cfg, key); // the typed price, or the fixed cost
+    const chosen = use ? (at ? 'typed' : cfg.costs.map[key]) : (at.entity || 'typed');
+    const list = costChoices(d, key);
+    const found = list.find((m) => m.id === chosen);
+    const missing = Boolean(chosen) && !['auto', 'typed'].includes(chosen) && !found;
     const options = [
-      { value: 'auto', label: t('settings.energy.auto'), selected: chosen === 'auto' },
-      { value: '', label: t('settings.none'), selected: chosen === null },
-    ].concat(Object.keys(sensors).map((id) => ({ value: id, label: `${esc(sensors[id].name)} (${showId(id)})`, selected: id === chosen })));
-    if (missing) options.push({ value: chosen, label: `${showId(chosen)} (${t('entity.notFound')})`, selected: true });
-    const help = picked ? 'settings.energy.picked' : (chosen === null ? 'settings.energy.off' : (d.costs && d.costs[slot] ? 'settings.energy.autoHelp' : 'settings.costs.noPrice'));
-    return `<li class="tile ed-row ed-wrap${missing ? ' is-missing' : ''}"><span class="ic-box">${icon(COST_ICONS[slot])}</span>
-      <span class="ed-name"><b>${esc(name)}</b><small>${t(help)}</small></span>
-      ${select({ label: t('settings.ev.entityFor', { name }), input: 'cost-map', arg: slot, options })}</li>`;
-  }).join('');
-  const fixed = ['fee', ...COST_FIXED].map((slot) => {
-    const fee = slot === 'fee';
-    const name = tx(fee ? 'costs.fee' : `costs.fixed.${slot}`);
-    const { amount, per } = fee ? cfg.costs.fee : cfg.costs.fixed[slot];
-    const text = amount === null ? '' : String(amount).replace('.', s.lang === 'nl' ? ',' : '.');
-    return `<li class="tile ed-row ed-wrap"><span class="ic-box">${icon(COST_ICONS[slot])}</span>
-      <span class="ed-name"><b>${esc(name)}</b><small>${t(fee ? 'costs.feeHelp' : `costs.fixed.${slot}Help`)}</small></span>
-      <span class="ed-amount"><input type="text" class="input" inputmode="decimal" maxlength="12" value="${esc(text)}" placeholder="${t('settings.costs.amount')}" aria-label="${t('settings.costs.amountFor', { name })}" data-input="cost-amount" data-arg="${slot}" data-fid="cost-amount:${slot}" autocomplete="off">
-        ${select({ label: t('settings.costs.perFor', { name }), input: 'cost-per', arg: slot, options: (fee ? FEE_PERIODS : COST_PERIODS).map((p) => ({ value: p, label: t(`settings.costs.per.${p}`), selected: p === per })) })}</span></li>`;
-  }).join('');
+      ...(use ? [{ value: 'auto', label: t('settings.energy.auto') }] : []),
+      { value: 'typed', label: t('settings.costs.typed') },
+      ...(use ? [{ value: '', label: t('settings.none') }] : []),
+      ...list.map((m) => ({ value: m.id, label: `${esc(m.name)} (${showId(m.id)})` })),
+      ...(missing ? [{ value: chosen, label: `${showId(chosen)} (${t('entity.notFound')})` }] : []),
+    ].map((o) => ({ ...o, selected: o.value === (chosen || '') }));
+    const notes = [];
+    if (!use) notes.push(t(key === 'fee' ? 'costs.feeHelp' : `costs.${key}Help`));
+    if (chosen === 'auto') notes.push(t(d.costs && d.costs[key] ? 'settings.energy.autoHelp' : 'settings.costs.noPrice'));
+    else if (chosen === null) notes.push(t('settings.energy.off'));
+    else if (use && at) notes.push(t(key === 'feed' ? 'settings.costs.timesFed' : 'settings.costs.timesUse'));
+    else if (found && found.value === null) notes.push(t('state.unavailable'));
+    else if (found && use && found.per === null) notes.push(t('settings.costs.today', { amount: f.money(found.value, found.currency) }));
+    else if (found) notes.push(t('settings.costs.now', { amount: `${f.money(found.value, found.currency, 5)} ${tx(`settings.costs.per.${found.per || at.per}`)}` }));
+    const per = (value) => t(`settings.costs.per.${value}`);
+    const amount = () => {
+      const text = at.amount === null ? '' : String(at.amount).replace('.', s.lang === 'nl' ? ',' : '.');
+      return `<input type="text" class="input" inputmode="decimal" maxlength="12" value="${esc(text)}" placeholder="${t(use ? 'settings.costs.price' : 'settings.costs.amount')}" aria-label="${t('settings.costs.amountFor', { name })}" data-input="cost-amount" data-arg="${key}" data-fid="cost-amount:${key}" autocomplete="off">`;
+    };
+    const period = () => select({ label: t('settings.costs.perFor', { name }), input: 'cost-per', arg: key, options: (key === 'fee' ? FEE_PERIODS : COST_PERIODS).map((p) => ({ value: p, label: per(p), selected: p === at.per })) });
+    // A price per kWh or m³ follows the meter; a helper whose unit names its period needs no choice either.
+    const fields = chosen === 'typed' ? `${amount()}${use ? `<span class="muted">${per(perOf(d, key))}</span>` : period()}` : (!use && !(found && found.per) ? period() : '');
+    return `<li class="tile ed-row ed-wrap${missing ? ' is-missing' : ''}"><span class="ic-box">${icon(COST_ICONS[key.replace('fixed.', '')])}</span>
+      <span class="ed-name"><b>${esc(name)}</b>${notes.map((n) => `<small>${n}</small>`).join('')}</span>
+      <span class="ed-source">${select({ label: t('settings.costs.sourceFor', { name }), input: 'cost-from', arg: key, options })}${fields ? `<span class="ed-amount">${fields}</span>` : ''}</span></li>`;
+  };
+  const part = (keys) => `<ul class="ed-list">${keys.map(row).join('')}</ul>`;
   return `<section id="set-costs">${eyebrow(t('costs.title'), t(on ? 'common.on' : 'common.off'))}
       <div class="tile ed-row"><span class="ic-box">${icon('coins')}</span><span class="ed-name"><b>${t('settings.costs.show')}</b><small>${t('settings.costs.showHelp')}</small></span>
         ${toggle({ on, label: t('settings.costs.show'), action: 'card-toggle', arg: 'costs' })}</div>
-      ${on ? `<p class="muted ed-gap">${t('settings.costs.hint')}</p><ul class="ed-list">${sources}</ul>
-        <p class="muted ed-gap">${t('settings.costs.fixedHint')}</p><ul class="ed-list">${fixed}</ul>` : ''}</section>`;
+      ${on ? `<p class="muted ed-gap">${t('settings.costs.hint')}</p>${part(COST_SLOTS)}
+        <p class="muted ed-gap">${t('settings.costs.fixedHint')}</p>${part(COST_KEYS.slice(COST_SLOTS.length))}` : ''}</section>`;
 }
 
 /** Application settings: this device, the household with its data sources, maintenance. Never a file. */
