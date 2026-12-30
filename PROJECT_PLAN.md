@@ -798,13 +798,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.34.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.34.1, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.34.0 (2026-12-30). Work merged after that is not in production yet.
+Production runs release v0.34.1 (2026-12-30). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1108,6 +1108,7 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.34.1 (2026-12-30): two repairs. Costs or meter readings that are added to Home Assistant for earlier days now move the first day on the costs card within a day; until now only a restart did. On an iPhone the page behind a sheet moved when the keyboard opened and stayed there; closing the sheet puts it back.
 - Released v0.34.0 (2026-12-30), request of the owner: the costs card shows today, this month or this year, with the dates beside its title; each device remembers its choice. A sensor with an amount counts one of the three, which its name says or a person chooses. A line that Home Assistant has counted for part of the period only says from which day.
 - Released v0.33.0 (2026-12-30): every cost comes from a Home Assistant helper or sensor or is typed in the dashboard, as the household chooses per item; a price counts times today's use. Number helpers reach the browser only with money or a price as their unit.
 - Released v0.32.0 (2026-12-30): a tablet or phone measures its own speed and shows it under Settings, Maintenance, beside the budgets of `docs/device-testing.md`: Safari there has no console, so until now these checks could not be done. Times and counts only, kept on the device.

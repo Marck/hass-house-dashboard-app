@@ -162,6 +162,7 @@ let cfg = normalizeConfig(loadJson(CONFIG_KEY), d);
 applyConfig(d, cfg);
 let i18n = createI18n(s.lang);
 let lastSheet = null;
+let pageAt = null; // where the page behind the open sheet was: { view, y }
 let focusNext = null;
 let scrollNext = null; // a selector the next render brings into view
 let sheetTop = false; // the next render starts the open sheet at its top
@@ -275,6 +276,7 @@ function render({ patch = false } = {}) {
   s.measured = s.settings ? { ...timing.report(s.layout === 'phone' ? 'phone' : 'tablet'), live: liveState.on } : null;
   const c = context(s, d, i18n, cfg);
   const sheet = sheetKey();
+  if (sheet && !lastSheet) pageAt = { view: s.view, y: window.scrollY };
 
   const fresh = document.createElement('template');
   fresh.innerHTML = appView(c);
@@ -312,6 +314,8 @@ function render({ patch = false } = {}) {
     if (target && target.select) target.select();
   }
   if (target) target.focus({ preventScroll: true });
+  // An iPhone moves the page behind the sheet when its keyboard opens, and leaves it there.
+  if (!sheet && lastSheet && pageAt.view === s.view && pageAt.y !== window.scrollY) window.scrollTo(0, pageAt.y);
   lastSheet = sheet;
   const show = scrollNext && root.querySelector(scrollNext);
   scrollNext = null;
