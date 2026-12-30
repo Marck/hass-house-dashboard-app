@@ -29,7 +29,7 @@ test('each level blocks what it says, and looking around always works', () => {
   LOCK_SCOPES.forEach((scope) => {
     samples.forEach((name, i) => assert.equal(isBlocked(on({ scope }), true, name), expected[scope][i], `${scope}: ${name}`));
   });
-  ['floor', 'close-sheet', 'net-view', 'device', 'ev-period'].forEach((name) => LOCK_SCOPES.forEach((scope) => assert.equal(isBlocked(on({ scope }), true, name), false, name)));
+  ['floor', 'close-sheet', 'net-view', 'device', 'ev-period', 'cost-span'].forEach((name) => LOCK_SCOPES.forEach((scope) => assert.equal(isBlocked(on({ scope }), true, name), false, name)));
   ['unlock', 'pin-digit', 'pin-back', 'pin-cancel'].forEach((name) => assert.equal(isBlocked(on(), true, name), false, 'the way out is never blocked'));
 });
 

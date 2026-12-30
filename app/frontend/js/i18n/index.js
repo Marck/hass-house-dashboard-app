@@ -39,6 +39,7 @@ export function createI18n(lang) {
   const plural = new Intl.PluralRules(locale);
   const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   const day = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const dates = Object.fromEntries(['long', 'short'].map((month) => [month, new Intl.DateTimeFormat(locale, { day: 'numeric', month })]));
 
   // A key can also be a literal name from Home Assistant ({ text }), shown as is.
   const tx = (key, params = {}) => (key && typeof key === 'object' ? String(key.text) : fill(lookup(lang, key), params, String));
@@ -70,5 +71,7 @@ export function createI18n(lang) {
     // 4 January 2026 is a Sunday, which makes weekday(0) Sunday.
     time: (hours, minutes) => clock.format(new Date(2026, 0, 4, hours, minutes)),
     weekday: (index) => day.format(new Date(2026, 0, 4 + index)),
+    /** A day and its month: 24 November, or 24 Nov (`month` short). */
+    date: (at, month = 'long') => dates[month].format(at),
   };
 }

@@ -2,10 +2,11 @@
 import { icon } from '../icons.js';
 import { anchors, chipStyle, propertyArt } from '../art/property.js';
 import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
-import { costsToday, givenCost, usedToday } from '../costs.js';
+import { costsIn, givenCost, spanDays, spanStart, usedIn } from '../costs.js';
+import { COST_PERIODS } from '../config.js';
 import { esc } from '../util.js';
 import { NIGHT } from '../energy-live.js';
-import { act, canEditConfig, cardGrid, pageTitle, weatherText } from './parts.js';
+import { act, canEditConfig, cardGrid, pageTitle, seg, weatherText } from './parts.js';
 import { evCard } from './ev.js';
 import { houseButton, houseEditor, plotRoom } from './house.js';
 
@@ -227,26 +228,43 @@ function utilitiesCard({ d, t, f }) {
 
 const COST_DOTS = { power: 'is-blue', feed: 'is-teal', fee: 'is-muted', gas: 'is-amber', water: 'is-blue', fixed: 'is-muted' };
 
-/** What went into an amount: the kWh or m³ of today, when Home Assistant has them. */
-function costUse({ d, cfg, t, f }, slot) {
-  if (slot === 'fixed' || (slot === 'fee' && givenCost(d, cfg.costs.fee).per !== 'kwh')) return t('costs.fixedSub');
-  const used = usedToday(d, slot);
-  return used && Number.isFinite(used.value) ? f.unit(used.value, used.unit, used.unit === 'm³' ? 2 : 1) : '';
+/** The days a span covers until now: "24 November", "1 to 24 November" or "1 Jan to 24 Nov 2026". */
+export function spanText({ t, f }, span, now) {
+  const one = spanDays(span, now) === 1;
+  if (span !== 'year') return one ? f.date(now) : t('costs.range', { from: '1', to: f.date(now) });
+  const to = `${f.date(now, 'short')} ${now.getFullYear()}`;
+  return one ? to : t('costs.range', { from: f.date(spanStart(span, now), 'short'), to });
 }
 
-/** What today cost. Only with an amount from Home Assistant; while the layout is edited it says how to get one. */
+/** What went into an amount: the kWh or m³ of the span, from which day when that is later, and whether one price counts for all of it. */
+function costUse({ d, cfg, t, tn, f }, item, span, now) {
+  const { slot, only, since } = item;
+  if (only) return t(`costs.only.${only}`);
+  if (slot === 'fixed' || (slot === 'fee' && givenCost(d, cfg.costs.fee).per !== 'kwh')) return span === 'day' ? t('costs.fixedSub') : tn('costs.fixedDays', spanDays(span, now));
+  const used = usedIn(d, slot, span);
+  // Costs that began later than their meter: its kWh are of more days than the amount.
+  const same = used && Number.isFinite(used.value) && used.since === since;
+  return [same && f.unit(used.value, used.unit, used.unit === 'm³' ? 2 : 1), since && t('costs.since', { date: f.date(since, 'short') }), item.now && t('costs.priceNow')].filter(Boolean).join(', ');
+}
+
+/** What today, this month or this year cost. Only with an amount from Home Assistant; while the layout is edited it says how to get one. */
 function costsCard(c) {
   const { s, d, cfg, t, f } = c;
-  const costs = costsToday(d, cfg);
+  const now = new Date();
+  const span = COST_PERIODS.includes(s.costSpan) ? s.costSpan : 'day';
+  const costs = costsIn(d, cfg, span, now);
   if (!costs && !s.edit) return '';
   const gear = canEditConfig(s) ? `<button type="button" class="icon-btn is-small" aria-label="${t('costs.configure')}" ${act('settings', 'costs')}>${icon('gear')}</button>` : '';
-  const head = `<header class="card-head"><span class="ic-box">${icon('coins')}</span><h2>${t('costs.title')}</h2><span class="muted">${t('util.today')}</span>${gear}</header>`;
+  const head = `<header class="card-head"><span class="ic-box">${icon('coins')}</span><h2>${t('costs.title')}</h2>${costs ? `<span class="muted">${spanText(c, span, now)}</span>` : ''}${gear}</header>`;
   if (!costs) return `<section class="card" id="card-costs">${head}<p class="muted">${t('costs.empty')}</p></section>`;
   const money = (v) => (v === null ? t('state.unavailable') : f.money(v, costs.currency));
-  const rows = costs.rows.map(({ slot, value }) => row(COST_DOTS[slot], t(`costs.${slot}`), costUse(c, slot), money(value)));
+  const rows = costs.rows.map((item) => row(COST_DOTS[item.slot], t(`costs.${item.slot}`), costUse(c, item, span, now), item.only ? '-' : money(item.value)));
+  const spans = COST_PERIODS.map((p) => ({ label: t(`costs.span.${p}`), on: p === span, attrs: act('cost-span', p) }));
   return `<section class="card" id="card-costs">${head}
+    ${seg(t('costs.span'), spans, 'seg-full')}
     ${costs.total === null ? '' : `<p class="big">${money(costs.total)}</p>`}
     <ul class="balance-list">${rows.join('')}</ul>
+    ${costs.rows.some((r) => r.since) ? `<p class="muted">${t('costs.partly')}</p>` : ''}
     ${costs.rows.every((r) => r.slot !== 'fixed') ? `<p class="muted">${t('costs.useOnly')}</p>` : ''}
   </section>`;
 }

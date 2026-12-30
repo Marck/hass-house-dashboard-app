@@ -263,7 +263,16 @@ export function createFixture() {
 
     // Gas and water today (synthetic); live mode reads them from the Energy settings.
     // Made-up round prices, in proportion to the made-up use.
-    costs: { feed: { value: -0.29, currency: 'EUR' }, gas: { value: 2.34, currency: 'EUR' }, water: { value: 0.32, currency: 'EUR' } },
+    used: {
+      day: { feed: { value: 2.9, unit: 'kWh' }, gas: { value: 1.8, unit: 'm³' }, water: { value: 0.21, unit: 'm³' } },
+      month: { feed: { value: 61, unit: 'kWh' }, gas: { value: 48, unit: 'm³' }, water: { value: 5.2, unit: 'm³' } },
+      year: { feed: { value: 1450, unit: 'kWh' }, gas: { value: 610, unit: 'm³' }, water: { value: 88, unit: 'm³' } },
+    },
+    costs: {
+      day: { feed: { value: -0.29, currency: 'EUR' }, gas: { value: 2.34, currency: 'EUR' }, water: { value: 0.32, currency: 'EUR' } },
+      month: { feed: { value: -6.1, currency: 'EUR' }, gas: { value: 62.4, currency: 'EUR' }, water: { value: 7.8, currency: 'EUR' } },
+      year: { feed: { value: -145, currency: 'EUR' }, gas: { value: 793, currency: 'EUR' }, water: { value: 132, currency: 'EUR' } },
+    },
     // Sensors and helpers with an amount or a price, for the costs' pickers (made up).
     money: {
       'input_number.gas_price': { name: 'Gas price', value: 1.3, currency: 'EUR', per: 'm3' },

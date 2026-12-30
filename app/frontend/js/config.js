@@ -37,9 +37,10 @@ export const NET_SOURCES = ['unifi', 'zigbee'];
 export const ENERGY_SLOTS = ['solar', 'grid', 'house', 'battSoc', 'battPower'];
 export const ENERGY_ACCEPTS = { solar: ['power'], grid: ['power'], house: ['power'], battSoc: ['battery'], battPower: ['power'] };
 /**
- * Where the amounts of today come from: 'auto' is what Home Assistant's Energy
- * settings count, null leaves it out, an id is a sensor with today's amount or
- * a helper with a price per kWh or m³, { amount } is such a price, typed.
+ * Where the amounts come from: 'auto' is what Home Assistant's Energy settings
+ * count, null leaves it out, an id is a sensor with an amount or a helper with
+ * a price per kWh or m³, { amount } is such a price, typed. costs.span says
+ * whether a sensor's amount is that of today, this month or this year.
  */
 export const COST_SLOTS = ['power', 'feed', 'gas', 'water'];
 /** Fixed costs as they are on a Dutch energy and water bill; credit is the energy tax reduction, which goes off the total. */
@@ -79,6 +80,7 @@ const CALENDAR_MAX = 10;
 // `entity`: the sensor or helper with the amount; null is what a person typed.
 const defaultCosts = () => ({
   map: Object.fromEntries(COST_SLOTS.map((slot) => [slot, 'auto'])),
+  span: Object.fromEntries(COST_SLOTS.map((slot) => [slot, 'day'])),
   fixed: Object.fromEntries(COST_FIXED.map((slot) => [slot, { amount: null, per: ['credit', 'water'].includes(slot) ? 'year' : 'month', entity: null }])),
   fee: { amount: null, per: 'kwh', entity: null },
 });
@@ -242,6 +244,8 @@ export function normalizeConfig(raw, d) {
   COST_SLOTS.forEach((slot) => {
     const v = rawCosts.map && rawCosts.map[slot];
     costs.map[slot] = v && typeof v === 'object' ? { amount: amountOf(v) } : energySlot(v);
+    const span = rawCosts.span && rawCosts.span[slot]; // not saved before v0.34: then a sensor counts today
+    if (COST_PERIODS.includes(span)) costs.span[slot] = span;
   });
   const typed = (to, from, periods) => {
     const f = from || {};
@@ -399,6 +403,9 @@ export function costAt(cfg, key) {
   if (key.startsWith('fixed.')) return cfg.costs.fixed[key.slice(6)];
   return cfg.costs.map[key] && typeof cfg.costs.map[key] === 'object' ? cfg.costs.map[key] : null;
 }
+
+/** Which span the sensor of electricity, gas, water or feed-in counts: day, month or year. */
+export const costSpan = (cfg, slot) => (cfg.costs.span || {})[slot] || 'day';
 
 export const edit = {
   addFloor(cfg, label) {
@@ -673,6 +680,7 @@ export const edit = {
     if (COST_SLOTS.includes(key)) {
       if (value === 'typed') cfg.costs.map[key] = costAt(cfg, key) || { amount: null };
       else cfg.costs.map[key] = value === 'auto' ? 'auto' : (isId(value) ? value : null);
+      cfg.costs.span[key] = COST_PERIODS.includes(per) ? per : 'day';
       return true;
     }
     const to = costAt(cfg, key);
@@ -689,7 +697,12 @@ export const edit = {
     return true;
   },
   setCostPeriod(cfg, key, per) {
-    const to = COST_SLOTS.includes(key) ? null : costAt(cfg, key);
+    if (COST_SLOTS.includes(key)) {
+      if (!COST_PERIODS.includes(per)) return false;
+      cfg.costs.span[key] = per;
+      return true;
+    }
+    const to = costAt(cfg, key);
     if (!to || !(key === 'fee' ? FEE_PERIODS : COST_PERIODS).includes(per)) return false;
     to.per = per;
     return true;
