@@ -39,7 +39,7 @@ test('live updates wait while a field has the focus, at most 5 minutes after the
   const now = 1_000_000;
   assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - 10 }), EDIT_POLL_MS, 'typing');
   assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - EDIT_MAX_MS + 1 }), EDIT_POLL_MS, 'just inside');
-  assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - EDIT_MAX_MS }), 0, 'a field left open on a wall tablet');
+  assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: now - EDIT_MAX_MS }), 0, 'a field left open on a shared screen');
   assert.equal(quietIn({ now, touching: false, scrolledAt: 0, editedAt: 0 }), 0, 'no field has the focus');
   assert.equal(quietIn({ now, touching: true, scrolledAt: 0, editedAt: now }), QUIET_MS, 'a finger still counts');
 });

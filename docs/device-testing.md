@@ -20,7 +20,7 @@ This serves the demo, which holds synthetic data only.
 
 ## What the dashboard tells you
 
-An iPad has no console, so the dashboard reports on itself. A paired tablet has no tabs in its settings: Diagnostics, Measured on this device and About are further down the same page. Unlock it first; a locked tablet does not open the settings.
+An iPad has no console, so the dashboard reports on itself. A paired device has no tabs in its settings: Diagnostics, Measured on this device and About are further down the same page. Unlock it first; a locked tablet does not open the settings.
 
 - **A red bar at the top** means a script error. It shows the message and the file. On a blank page this is the first thing to look for.
 - **Settings (gear), Maintenance, Diagnostics** lists the browser, the screen size, the layout in use, and a pass or fail per browser feature the dashboard needs.
@@ -31,7 +31,7 @@ An iPad has no console, so the dashboard reports on itself. A paired tablet has 
 
 Do this in portrait and landscape, in the light and the dark theme, in English and Dutch. Do it on the tablet and the phone themselves: a desktop browser or an emulator never counts as a pass.
 
-**A paired tablet shows the household's layout and cannot change it**: it has no edit buttons, and its lock, PINs and rights are set on a phone (Settings, Household, Devices, Lock and rights). To test moving things on the tablet itself, open the dashboard's address with `/auth/login` behind it in the tablet's browser and sign in as a person. Signing out afterwards leaves the pairing, the PINs and the rights as they were. Do not remove the tablet for this: that clears its PINs and rights.
+**A paired device shows the household's layout and cannot change it**: it has no edit buttons, and its lock, PINs and rights are set on a phone (Settings, Household, Devices, Lock and rights). To test moving things on the tablet itself, open the dashboard's address with `/auth/login` behind it in the tablet's browser and sign in as a person. Signing out afterwards leaves the pairing, the PINs and the rights as they were. Do not remove the tablet for this: that clears its PINs and rights.
 
 | Screen | Check |
 |---|---|
@@ -43,9 +43,9 @@ Do this in portrait and landscape, in the light and the dark theme, in English a
 | Pull to close | Pull a sheet down by its handle: it follows the finger, closes when let go far enough or with a flick, and springs back after a short slow pull. In a sheet scrolled down, pulling scrolls first. The setup and the PIN pad cannot be pulled away. |
 | Energy | Illustration and callouts do not overlap. Charts are sharp. The dots on the energy lines keep moving, and scrolling stays smooth while they do. The costs card switches between today, this month and this year, and keeps the choice after a reload. |
 | Network | The map is readable without zooming. All, UniFi and Zigbee switch at once. |
-| Settings | Opens from the gear, on the tab This device; Household and Maintenance are one tap away and the tabs stay in view while scrolling. A paired tablet has one page without tabs. Selects and text fields do not zoom the page. All diagnostics pass. |
+| Settings | Opens from the gear, on the tab This device; Household and Maintenance are one tap away and the tabs stay in view while scrolling. A paired device has one page without tabs. Selects and text fields do not zoom the page. All diagnostics pass. |
 | Editing | Signed in as a person, on the tablet too (see above the table). Add a floor, move a room, reorder a card. Everything works with taps, nothing needs dragging. Then by dragging: a card to another column, a room and a terrace on the floor, the house and a garden on the energy screen. The page does not scroll along, the piece lands where it was let go, and it is still there after a reload. Link an added garden to its area: it opens that room, and the room is gone from its old floor. Link the garden on the energy screen to that room too: a tap opens it, and closing it leaves you on the energy screen. |
-| Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. A wrong PIN is refused and the dots turn red. It locks again by itself after the set time. The PIN of a paired tablet has 6 digits and is asked twice when it is set on the phone. The PIN of any other device has 4, is set on that device, is readable while it is typed and is saved by its button. |
+| Child lock | Lock now. Controls that are blocked are dimmed with a small lock, answer with "Locked" and nothing switches; looking around still works. Hold for 3 seconds unlocks; letting go early does not. A wrong PIN is refused and the dots turn red. It locks again by itself after the set time. The PIN of a paired device has 6 digits and is asked twice when it is set on the phone. The PIN of any other device has 4, is set on that device, is readable while it is typed and is saved by its button. |
 | Phone | No floor plan, illustration or map; lists instead. The navigation sits at the bottom. On its side nothing is behind the camera cut-out. |
 | Endurance | Leave it open for an hour. It still responds and has not drifted. |
 | Sign-in | Sign in with OIDC. Close Safari, reopen: still signed in within the session time. |
@@ -69,9 +69,9 @@ A failure is anything that needs a second tap, anything cut off or overlapping, 
 The full checklist is above; this order finds the most in about 30 minutes. Note what fails and carry on.
 
 1. **Tablet, paired, 10 minutes.** Unlock it and open the settings: every diagnostic passes, and About shows the expected version. Enter the household PIN: the Week card and the Network tab open, and close by themselves after 5 minutes without use. Walk through Home, a room with an AC, Energy and Network in both orientations, once in the dark theme. Switch the period on the costs card and a few lights. Lock it, try a wrong PIN, unlock. Close Safari and restart the tablet: still paired. No household PIN yet? Set it on the phone first.
-2. **Tablet, signed in as a person, 5 minutes.** Sign in as described above the checklist. Drag a card, a room and the house to another place, reload to see that they stayed, and put them back. Sign out and open the dashboard again: it is the paired tablet as before, with its PINs and rights.
+2. **Tablet, signed in as a person, 5 minutes.** Sign in as described above the checklist. Drag a card, a room and the house to another place, reload to see that they stayed, and put them back. Sign out and open the dashboard again: it is the paired device as before, with its PINs and rights.
 3. **Phone, 10 minutes.** Sign in, the same four screens, one setting changed, close and reopen the browser: still signed in. Switch a lamp by hand: the dashboard follows within seconds, also after Wi-Fi off and on. Sign out, then press the browser's back button: the sign-in page shows, and nothing of the house. Sign in again.
-4. **Overnight.** Leave the tablet on the wall for 24 hours, screen on (see "A wall tablet"): no reload by itself except for a new release, the live view still follows. Then look at Measured on this device: open since the evening before, or since a new version.
+4. **Overnight.** Leave the tablet on for 24 hours, screen on (see "A screen that stays on"): no reload by itself except for a new release, the live view still follows. Then look at Measured on this device: open since the evening before, or since a new version.
 
 Commands are on in production since 2026-12-24 (the owner's go, tested from a computer), so a tap on the tablet or the phone is a real one.
 
@@ -87,14 +87,14 @@ Measured on the devices themselves, live mode, signed in, over the LAN. A budget
 | A state change in Home Assistant shown | 2 s | 2 s |
 | Back to live after Wi-Fi off and on, or a wake from sleep | 15 s | 15 s |
 | Page memory after an hour (Safari, Develop menu or a reload never happening by itself) | under 150 MB, no growth after the first 10 minutes | under 150 MB, no growth after the first 10 minutes |
-| Endurance | 24 hours on the wall: no reload by itself except for a new release, no frozen live view | 1 hour |
+| Endurance | 24 hours, screen on: no reload by itself except for a new release, no frozen live view | 1 hour |
 
-## A wall tablet
+## A screen that stays on
 
-- The screen has to stay on: the dashboard does not keep it awake, and a locked tablet pauses the page. On an iPad: Settings, Display & Brightness, Auto-Lock, Never, with the charger connected and Low Power Mode off.
-- A paired tablet has its lock from the start. On another device, switch on the child lock in Settings; it belongs to that device only.
-- The lock keeps small hands off the controls. It does not stop a child from leaving the dashboard. For that, use the tablet's own app pinning: on an iPad, Guided Access (Settings, Accessibility), started with a triple click of the home button.
-- If the PIN of a paired tablet is lost, a signed-in person sets a new one on a phone (Settings, Household, Devices, Lock and rights). On any other device, clear the website data for the dashboard in the browser settings; without sign-in (the plain demo) that also removes the configuration stored in that browser, so export it first when you can.
+- The screen has to stay on: the dashboard does not keep it awake, and a device that sleeps pauses the page. On an iPad: Settings, Display & Brightness, Auto-Lock, Never, with the charger connected and Low Power Mode off.
+- A paired device has its lock from the start. On another device, switch on the child lock in Settings; it belongs to that device only.
+- The lock keeps small hands off the controls. It does not stop a child from leaving the dashboard. For that, use the device's own app pinning: on an iPad, Guided Access (Settings, Accessibility), started with a triple click of the home button.
+- If the PIN of a paired device is lost, a signed-in person sets a new one on a phone (Settings, Household, Devices, Lock and rights). On any other device, clear the website data for the dashboard in the browser settings; without sign-in (the plain demo) that also removes the configuration stored in that browser, so export it first when you can.
 
 ## Record the result
 
@@ -106,5 +106,5 @@ One row per check, never a single overall pass: a check counts as verified only 
 |---|---|---|---|---|---|
 | 2026-12-28 to 29 | The tablet, a real device, Safari 15.6.8 | v0.29.0 (`92735bf`) | Endurance, 24 hours: live view | Pass | Still live after 24 hours, reported by the owner. The backend did not restart, lost no connection and logged no error |
 | 2026-12-28 to 29 | Same | Same | Endurance, 24 hours: speed | Pass | As fast as at the start, by feel; the budgets were not measured |
-| 2026-12-28 to 29 | Same | Same | Screen stays on | Pass | With the settings under "A wall tablet" |
+| 2026-12-28 to 29 | Same | Same | Screen stays on | Pass | With the settings under "A screen that stays on" |
 | 2026-12-28 to 29 | Same | Same | Endurance, 24 hours: no reload by itself | Limited | None noticed, but nobody watched it all the time and neither the page nor the server records a reload |

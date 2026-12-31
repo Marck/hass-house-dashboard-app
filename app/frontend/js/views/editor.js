@@ -358,7 +358,7 @@ export function settingsSheet(c) {
       <section>${eyebrow(t('settings.household'))}<p class="menu-note">${t('settings.householdOnPhone')}</p></section>
       ${diagnosticsSection(c)}${measuredSection(c)}${aboutSection(c)}`);
   }
-  // Who the home screen shows; Home Assistant has every person, the household may not want all of them on a wall tablet.
+  // Who the home screen shows; Home Assistant has every person, the household may not want all of them on a shared screen.
   // Hidden people are withheld by the backend, so they are listed from the configuration with their registry name.
   const known = new Set(d.people.map((p) => p.id));
   const hiddenRows = ((cfg.people && cfg.people.hidden) || []).filter((id) => !known.has(id) && id.startsWith('person.'))

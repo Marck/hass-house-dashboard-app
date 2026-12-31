@@ -13,7 +13,7 @@ Build a lightweight, responsive Home Assistant dashboard that reproduces the fou
 3. Energy/property overview: solar production, battery, energy balance and consumption.
 4. Whole-home overview: interactive isometric floor plan, room states and quick controls.
 
-Target hardware is a wall tablet on Safari 15, a phone and current desktop browsers. The dashboard must be local-first; remote access is permitted only through VPN.
+Target hardware is a tablet on Safari 15, a phone and current desktop browsers; a paired device can be any of them. The dashboard must be local-first; remote access is permitted only through VPN.
 
 ### Delivery phases
 
@@ -51,7 +51,7 @@ These apply across every phase, branch, tool, artifact, test, screenshot, CI job
 
 ### 2.3 Device compatibility and responsive behavior
 
-- Target: a wall tablet on Safari 15, a phone and desktop.
+- Target: a tablet on Safari 15, a phone and desktop.
 - On iPhone/narrow layouts, **hide the large 3D/isometric artwork and interactive floor plan entirely**. Do not scale it down to a tiny, unreadable or untappable size. Replace it with a purpose-built compact room/status interface.
 - On iPad and desktop, display the artwork at a useful size with legible labels and practical touch targets.
 - Use responsive breakpoints based on available layout width, not device-name detection alone.
@@ -177,8 +177,8 @@ Additional requirements:
 ### 2.11 Application settings, child lock and build information (added 2026-11-16)
 
 - A gear button in the top bar opens the application settings: child lock, data sources, backup, diagnostics and about.
-- Child lock, because the wall tablet hangs where small children can reach it:
-  - Per device. It is stored on the device and never in the shared configuration, so the wall tablet can be locked while a phone is not.
+- Child lock, because a shared screen can be within reach of small children:
+  - Per device. It is stored on the device and never in the shared configuration, so the shared screen can be locked while a phone is not.
   - While locked, looking and switching screens stays possible. Three levels, chosen in the settings: all controls (default), all controls except lights, or settings and editing only. Settings, editing, language and theme are blocked at every level.
   - Unlocking, chosen in the settings: press and hold the lock for 3 seconds (default), or a 4-digit PIN. Wrong PIN tries are delayed. A PIN method without a PIN falls back to hold.
   - It locks again after a set time without touch (1, 2, 5 or 10 minutes, default 2) and then returns to the home screen with sheets and edit modes closed. A "lock now" button exists.
@@ -223,7 +223,7 @@ Checked against the Home Assistant source (`cast/media_player.py` and `media_pla
 - Sign-in is enforced by the backend, never by the browser alone. A login screen in the frontend only would protect nothing. Two modes, no password store of our own:
   - Behind a sign-in proxy: the backend trusts the identity the proxy passes on, and only from that proxy.
   - Home Assistant account: people sign in at Home Assistant with the account they have. Built 2026-12-25 as a server setting (A6, `AUTH_MODE=hass`), tested with Home Assistant 2026.12.3; production uses OIDC.
-- Device pairing for a wall tablet: the tablet shows a short-lived code, a signed-in person approves it on another device, and the tablet gets its own long-lived session that can be revoked. Reason: on 2026-11-16 the identity provider's login page did not render on the Tablet (Safari 15) and its session ends when the browser closes.
+- Device pairing for a device everyone uses (at first a tablet): the tablet shows a short-lived code, a signed-in person approves it on another device, and the tablet gets its own long-lived session that can be revoked. Reason: on 2026-11-16 the identity provider's login page did not render on the Tablet (Safari 15) and its session ends when the browser closes.
 - No access token is typed into the dashboard during setup. The connection uses the token from a Secret, set up on the server (a sign-in at Home Assistant from the setup is parked, 2026-11-18). This keeps the rule that the browser never handles a Home Assistant credential.
 - Home Assistant's own sign-in page (2026.12.3) renders on Safari 15's engine, and a test user signs in there (2026-12-25, WebKit 15.0 on Linux). Not tried on the tablet itself; pairing stays the way in for it.
 
@@ -366,7 +366,7 @@ Closed: the owner moved on to Phase 2 on 2026-11-15. Open items below need the o
 - [x] Optional EV charging card with mock data, off by default, with entity pickers over synthetic entities and per-statistic visibility.
 - [x] Network views All, UniFi and Zigbee with mock devices, and settings to switch each source on or off (both, one, neither).
 
-### 5.8 Wall tablet readiness (added 2026-11-16)
+### 5.8 Shared screen readiness (added 2026-11-16)
 
 - [x] Application settings behind a gear button, replacing the separate data sources sheet.
 - [x] Child lock as in 2.11, per device. (Unit tests and browser check; not yet on the real tablet.)
@@ -798,13 +798,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.34.3, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.34.4, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.34.3 (2026-12-31). Work merged after that is not in production yet.
+Production runs release v0.34.4 (2027-01-01). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -926,7 +926,7 @@ Append an entry whenever meaningful work is completed:
 ## Progress update: 2026-11-17
 
 - Phase: 1 extensions and the early preview (7.0, stage 1).
-- Status: preview live on the wall tablet; Phase 2 still waits for the owner's go.
+- Status: preview live on the tablet; Phase 2 still waits for the owner's go.
 - Completed: settings with child lock, version and commit, diagnostics (2.11, 5.8); multi-speaker music card with tabs or a list, groups, temporary groups and stop casting (2.12, 5.9); first-run setup whose choices are all in the settings (2.13, 5.10); credits for the design inspiration in the README; preview image published by a manual workflow for amd64 and arm64; Helm chart in the owner's repository; the identity provider now sends Safari 15 and older to its simplified login page, so the iPad can log in.
 - Tests/evidence: `scripts/verify.sh` passes (lint, 84 unit tests, privacy check); browser checks per feature; the chart's test boots the pinned image as the pod runs it; the login redirect is tested in the cluster's ingress controller version and confirmed live; the owner logged in on the iPad.
 - Privacy/security review: passed for every change. Images hold demo data only, no token anywhere.
@@ -1072,7 +1072,7 @@ Append an entry whenever meaningful work is completed:
 - Open: the device tests (7.6); commands, only after their own approval.
 - Later that day: 7.3 and the Phase 3 acceptance criteria checked against the live deployment; a test now covers the diagnostics and the exported configuration (7.4). Phase 3 is accepted except what needs commands or the devices.
 - Released v0.17.0 to production: the outside review's fixes (#115) and docs without device models (#116).
-- Released v0.18.1 (2026-12-22), the owner's remarks from the wall tablet: the child lock lines up with the top bar, a sheet's close button stays in view while it scrolls, a person's Settings shows each tablet's settings (where the household PIN is set; they never loaded), the tablet says where its household PIN is set, paired devices can be renamed and show the time they were last used, a tablet setting moves on the tap and "Saved" follows it (it came first), and the energy artwork shows today's totals when Home Assistant's Energy settings name no power sensor.
+- Released v0.18.1 (2026-12-22), the owner's remarks from the tablet: the child lock lines up with the top bar, a sheet's close button stays in view while it scrolls, a person's Settings shows each tablet's settings (where the household PIN is set; they never loaded), the tablet says where its household PIN is set, paired devices can be renamed and show the time they were last used, a tablet setting moves on the tap and "Saved" follows it (it came first), and the energy artwork shows today's totals when Home Assistant's Energy settings name no power sensor.
 - v0.18.0 was tagged but never published: the image scan stopped it on a critical CVE in Node 26.13.1 (fixed in 26.15.1). v0.18.1 is the same code on the new base image, which also replaces the Node that v0.17.0 ran on.
 - Design and layout review (2026-12-22, done): 30 findings, ranked. The plan, agreed with the owner: v0.18.2 fixes what the v0.18 fixes made worse (F1 to F3), v0.19.0 the other high ones (F4 to F10, the home layout with a mockup first), then the medium and low ones.
 - Released v0.18.2 (2026-12-22): the child lock is the top bar's last item instead of floating (it overlapped the settings button in Dutch and covered content while scrolling); each sheet has a sticky bar of its own with the lock and close, so no control scrolls beside them (the sticky close button sat over 37 of 79 Settings controls); the "Demo data" chip no longer shows in live mode.
@@ -1108,6 +1108,7 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.34.4 (2027-01-01): no text assumes a tablet or a wall any more. A paired device is called a device, whatever it is, in both languages and in the docs. Only the words changed.
 - Released v0.34.3 (2026-12-31): the costs keep the date of the totals they are made of. In the first minutes after midnight the card showed yesterday's amounts under the new day, month or year, and then none at all until Home Assistant had counted something.
 - Released v0.34.2 (2026-12-30, owner's go): on a screen narrower than about 335 px the tiles with the power of now on the Energy screen stand under each other; the second one stuck out of its card. Wider screens stay the same.
 - Released v0.34.1 (2026-12-30): two repairs. Costs or meter readings that are added to Home Assistant for earlier days now move the first day on the costs card within a day; until now only a restart did. On an iPhone the page behind a sheet moved when the keyboard opened and stayed there; closing the sheet puts it back.

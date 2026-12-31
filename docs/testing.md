@@ -48,7 +48,7 @@ Checked in a browser at 1440x1000, 1024x768 dark and 390x844, in English and Dut
 
 Not tested: real speakers, Home Assistant, the tablet and phone. Three facts about Home Assistant that shape the feature were read in its source and are recorded in plan section 2.12; none was tried against a running instance.
 
-## Wall tablet readiness, 2026-11-16
+## Shared screen readiness, 2026-11-16
 
 `scripts/verify.sh`: lint clean, 60 of 60 tests pass, privacy check passes.
 

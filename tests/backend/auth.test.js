@@ -337,10 +337,10 @@ async function startPairing() {
   assert.equal(res.status, 200);
   return { code: JSON.parse(res.body).code, pairCookie: valueOf(cookieOf(res, 'hhd_pair')) };
 }
-const approve = (session, code, name = 'Wall tablet') =>
+const approve = (session, code, name = 'Kitchen screen') =>
   call('/api/devices/approve', { method: 'POST', cookie: session, headers: ORIGIN, body: { code, name } });
 
-async function pairDevice(person, name = 'Wall tablet') {
+async function pairDevice(person, name = 'Kitchen screen') {
   const { code, pairCookie } = await startPairing();
   assert.equal((await approve(person, code.toLowerCase().replace(/(.{4})/, '$1-'), name)).status, 200, 'case and separators do not matter');
   const poll = await call('/auth/pair/poll', { cookie: pairCookie });
@@ -360,7 +360,7 @@ test('a tablet gets a code, waits, and is let in once a person approves it', asy
   assert.match(set, new RegExp(`Max-Age=${3 * 24 * 3600}`), "the device cookie lasts 3 days, renewed with use");
   const device = valueOf(set);
   assert.equal((await call('/', { cookie: device })).status, 200);
-  assert.deepEqual(JSON.parse((await call('/api/me', { cookie: device })).body), { signedIn: true, via: 'oidc', kind: 'device', name: 'Wall tablet' });
+  assert.deepEqual(JSON.parse((await call('/api/me', { cookie: device })).body), { signedIn: true, via: 'oidc', kind: 'device', name: 'Kitchen screen' });
   assert.deepEqual(JSON.parse((await call('/auth/pair/poll', { cookie: pairCookie })).body), { status: 'expired' }, 'the code is used once');
   assert.equal((await approve(person, code)).status, 404, 'and cannot be approved again');
 });

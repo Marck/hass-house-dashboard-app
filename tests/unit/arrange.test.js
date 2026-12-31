@@ -376,7 +376,7 @@ test('house: only the moving lines are in the layer that is redrawn', () => {
   assert.ok(!/art-flow|art-water/.test(still) && /art-flow/.test(moving) && !/polygon|ellipse|circle/.test(moving));
   const css = readFileSync(new URL('../../app/frontend/css/app.css', import.meta.url), 'utf8');
   assert.match(css, /\.art-moving \{[^}]*will-change: transform/);
-  assert.match(css, /animation: flow [\d.]+s steps\(\d+\) infinite/, 'a smooth line repaints on every frame, all day long on a wall tablet');
+  assert.match(css, /animation: flow [\d.]+s steps\(\d+\) infinite/, 'a smooth line repaints on every frame, all day long on a shared screen');
 });
 
 test('house: a drawing without watered gardens shows no zones; that says nothing about real taps', () => {

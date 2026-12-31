@@ -1,4 +1,4 @@
-// A screen that stays open (a wall tablet) follows a new release by itself.
+// A screen that stays open (a shared screen) follows a new release by itself.
 // Every minute an unused screen reads js/build-info.js, the file that names the
 // build, and reloads once that is another build than the one it runs. No DOM
 // here: main.js passes in what it needs, so the rules are tested in Node.

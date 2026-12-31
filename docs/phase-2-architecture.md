@@ -48,6 +48,8 @@ What this means:
 
 Until 2026-11-17 the dashboard was behind forward-auth: the ingress controller asked the identity provider before every request. That suits a browser, but a tablet with a pairing session would still be stopped at the ingress when its identity provider session ends (when Safari closes, by default). Pairing only helps if the dashboard decides who gets in.
 
+"Tablet" in this document and in the code means a paired device, whatever it is: a tablet, a computer, a screen on the wall.
+
 Proposal:
 
 - **People:** the backend sends them to the identity provider with OIDC (authorization code with PKCE), then sets its own session cookie. The identity provider's simplified login page works on Safari 15 (2026-11-16).
