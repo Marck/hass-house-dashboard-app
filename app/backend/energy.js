@@ -11,6 +11,9 @@ const HOUR_MS = 3_600_000;
 const HOURS_BACK = 36;
 const DAY_MS = 24 * HOUR_MS;
 const RETRY_MS = 5_000; // cheap while not connected: the command is refused locally
+// The first minutes of a day Home Assistant has no total of it yet: the last ones stay, for no longer than this.
+const KEEP_MS = 15 * 60_000;
+const EARLY_MS = 60_000;
 // Today's change, converted by Home Assistant itself.
 const UNITS = { energy: 'kWh', volume: 'm³' };
 
@@ -201,11 +204,20 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
     }
   }
 
+  /** Whether a day has just begun: every total there was, minutes ago, is unknown now. A sensor that is away is not every one, or is for longer. */
+  function tooEarly(today, at) {
+    const had = snap && at - snap.at < KEEP_MS ? Object.keys(snap.today).filter((stat) => snap.today[stat] !== null) : [];
+    return had.length > 0 && had.every((stat) => today[stat] === null);
+  }
+
+  /** Resolves to how long to wait before the next load. */
   async function load() {
+    const at = now(); // the totals are of this moment's day, also when it ends while they are asked
     const prefs = await ha.command('energy/get_prefs');
     const info = await ha.command('energy/info').catch(() => null); // without it only the costs are missing
     const shape = { ...shapePrefs(prefs), costs: shapeCosts(prefs, info && info.cost_sensors) };
     const today = await changes(statIds(shape), 'day');
+    if (tooEarly(today, at)) return EARLY_MS;
     const { since, month, year } = await longer(costIds(shape));
     const flows = flowIds(shape);
     let hours = {};
@@ -227,15 +239,16 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
       }
     }
     const before = snap ? [...entityIds(snap)].sort().join() : '';
-    snap = { ...shape, today, month, year, since, hours, forecast, at: now() };
+    snap = { ...shape, today, month, year, since, hours, forecast, at };
     if ([...entityIds(shape)].sort().join() !== before) onIds();
+    return REFRESH_MS;
   }
 
   function tick() {
     timer = null;
     if (stopped) return;
-    load().then(() => {
-      if (!stopped) timer = timers.setTimeout(tick, REFRESH_MS);
+    load().then((wait) => {
+      if (!stopped) timer = timers.setTimeout(tick, wait);
     }, (error) => {
       if (error.message !== 'not connected') log.warn(`energy: not loaded (${error.message.startsWith('refused') ? 'refused' : error.message.slice(0, 40)})`);
       if (!stopped) timer = timers.setTimeout(tick, RETRY_MS);
