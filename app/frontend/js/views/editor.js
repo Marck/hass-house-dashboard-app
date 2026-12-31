@@ -12,7 +12,7 @@ import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floor
 import { musicSettings } from './music.js';
 import { lookSelect, planGrid } from './plangrid.js';
 import { kindName, sceneSettings } from './scenes.js';
-import { deviceChoices, accessSettings } from './onboard.js';
+import { deviceChoices, startChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
 
 const KIND_ICONS = { camera: 'camera', scene: 'star', speaker: 'speaker', light: 'bulb', switch: 'power', climate: 'radiator', door: 'door', motion: 'walk', temp: 'gauge' };
@@ -391,20 +391,21 @@ export function settingsSheet(c) {
   const { s, t } = c;
   const head = `<div><h2 id="sheet-title">${t('settings.title')}</h2><p class="lead">${t('settings.lead')}</p></div>`;
   const device = ['device', () => `<section>${eyebrow(t('settings.device'))}${deviceChoices(c)}</section>`];
+  const start = ['start', () => startChoices(c)];
   const access = ['access', () => accessSettings(c)];
   const lock = ['lock', () => lockSection(c)];
   const about = [['diagnostics', () => diagnosticsSection(c)], ['measured', () => measuredSection(c)], ['about', () => aboutSection(c)]];
   // A paired tablet keeps its own settings; the household's are changed on a phone.
   if (!canEditConfig(s)) {
     const onPhone = `<section>${eyebrow(t('settings.household'))}<p class="menu-note">${t('settings.householdOnPhone')}</p></section>`;
-    return sheet(c, head, pieces(c, 'settings', [device, access, lock, ['household', () => onPhone], ...about]));
+    return sheet(c, head, pieces(c, 'settings', [device, start, access, lock, ['household', () => onPhone], ...about]));
   }
   const rooms = `<section>${eyebrow(t('settings.rooms'))}<p class="muted">${t('settings.rooms.hint')}</p>
       <div class="btn-row"><button type="button" class="btn" ${act('rooms-edit')}>${icon('edit')}<span>${t('settings.rooms.open')}</span></button></div></section>`;
   const tab = SETTINGS_TABS.includes(s.settingsTab) ? s.settingsTab : SETTINGS_TABS[0];
   const tabs = `<div class="sheet-tabs">${seg(t('settings.title'), SETTINGS_TABS.map((id) => ({ label: t(`settings.tab.${id}`), on: id === tab, attrs: act('settings-tab', id) })), 'seg-full')}</div>`;
   const part = {
-    device: [device, lock],
+    device: [device, start, lock],
     household: [access, ['rooms', () => rooms], ['people', () => peopleSettings(c)], ['calendars', () => calendarSettings(c)], ['scenes', () => sceneSettings(c)],
       ['ev', () => evSettings(c)], ['energy', () => energySettings(c)], ['costs', () => costSettings(c)], ['network', () => netSettings(c)], ['music', () => musicSettings(c)]],
     care: [['backup', () => backupSettings(c)], ...about],

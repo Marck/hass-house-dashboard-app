@@ -12,6 +12,8 @@ The dashboard is **in production** since 2026-12-21, with device commands on sin
 
 The image runs the Node backend (`app/backend`), which serves the frontend. In demo mode (the default) it serves synthetic data and refuses to start when any `HASS_` or `HOME_ASSISTANT_` setting is present. In live mode it reads Home Assistant, and switches devices only with commands turned on (see below). The same image does both. It runs as a non-root user with a read-only root filesystem; it writes only to the data volume. It listens on port 8080 and answers `/healthz` for probes. Since 2026-11-17 the backend signs people in itself with OIDC against the identity provider (`AUTH_MODE=oidc`); there is no forward-auth at the ingress any more.
 
+For probes and monitoring, both without sign-in: `/healthz` answers 200 while the server runs; use it for liveness and readiness. `/healthz/data` answers 200 while Home Assistant's data arrives and 503 while it does not; use it for an alert only, since a restart does not repair a Home Assistant that is away.
+
 The chart runs it in its own namespace: Pod Security `restricted`, inbound from the ingress controller and the uptime monitor only, outbound to DNS, the identity provider and the Home Assistant API port only, the image pinned by digest. Its test boots the pinned image the way the pod runs it.
 
 To publish: Actions, Image, Run workflow. It builds for amd64 and arm64 and pushes the commit SHA and the channel name as tags. The package is public, so the cluster needs no pull secret. A new build is deployed by putting its digest in the chart.
@@ -78,6 +80,8 @@ Calendars (the Week card): the backend reads one week of events with a GET to Ho
 2. Sign in to that account at account.apple.com, Sign-In and Security, App-Specific Passwords, and create one for Home Assistant.
 3. In Home Assistant, Settings, Integrations, add CalDAV with URL `https://caldav.icloud.com`, the account's email address and the app-specific password. Its calendars appear as `calendar.` entities.
 4. In the dashboard, a signed-in person opens Settings, Calendars, switches on the calendars to show and picks a colour for each.
+
+Waste: the evening card says what is collected today and tomorrow, from a calendar with one all-day event per collection, as the waste integrations for Home Assistant make. The dashboard takes the first calendar whose id contains afval, waste, garbage, trash, rubbish or recycl; choose another, or none, under Settings, Calendars. Every device shows it, also without a PIN, so choose a calendar with nothing else in it.
 
 To keep an item private, start its title with 🔒 in the calendar app. Home Assistant drops the iCalendar privacy class and Apple Calendar cannot set it, so the title is the only marker.
 

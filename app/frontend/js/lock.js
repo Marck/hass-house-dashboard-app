@@ -18,7 +18,7 @@ export const PIN_WAIT_MS = 30000;
 // locked until someone decides otherwise.
 const KINDS = {
   // Looking around never changes anything.
-  view: ['room', 'close-sheet', 'floor', 'net-tab', 'net-view', 'net-filter', 'site', 'device', 'ev-period', 'cost-span', 'flow', 'speaker-tab', 'cal-week'],
+  view: ['room', 'close-sheet', 'floor', 'net-tab', 'net-view', 'net-filter', 'site', 'device', 'ev-period', 'cost-span', 'flow', 'speaker-tab', 'cal-week', 'attn-all'],
   light: ['light', 'lights-all', 'power-on', 'dim'],
   control: ['climate', 'ac-mode', 'ac-fan', 'ac-preset', 'switch', 'zone', 'music', 'scene', 'ha-scene', 'climate-target', 'volume', 'volume-step', 'music-group', 'music-pick', 'music-pick-room', 'music-group-start', 'music-dissolve'],
   // The way out of the lock.

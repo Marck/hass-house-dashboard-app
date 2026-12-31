@@ -19,7 +19,7 @@ const CALLERS = {
 };
 const ha = {
   status: () => ({ state: 'connected' }), registry: () => ({ floors: [], areas: [], devices: 0, entities: [{ id: 'camera.c', domain: 'camera' }] }),
-  states: () => ({ 'light.x': { s: 'on', a: {}, lc: 1 } }), onChange: () => () => {}, network: () => ({ unifi: null, zigbee: null, speedtest: null }),
+  states: () => ({ 'light.x': { s: 'on', a: {}, lc: 1 } }), arriving: () => true, onChange: () => () => {}, network: () => ({ unifi: null, zigbee: null, speedtest: null }),
   personPicture: (id) => (id === 'person.p' ? '/local/p.png' : null),
   calendars: () => [{ id: 'calendar.family', name: 'Family' }],
   guestRegistry: () => ({ floors: [], areas: [], devices: 0, entities: [] }),
@@ -43,6 +43,7 @@ const MATRIX = [
   ['GET', '/api/ha/calendars', { none: 401, device: 403, person: 200 }],
   ['GET', `/api/ha/calendar?week=${thisMonday()}`, { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/calendar', { none: 401, device: 405, person: 405 }],
+  ['GET', '/api/ha/waste', { none: 401, device: 200, person: 200 }], // the one calendar that is not private
   ['GET', '/api/config', { none: 401, device: 200, person: 200 }],
   ['PUT', '/api/config', { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/states', { none: 401, device: 405, person: 405 }],

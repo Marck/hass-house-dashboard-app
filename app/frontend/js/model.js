@@ -165,6 +165,39 @@ function together(list) {
   return list.every((c) => c.unavailable) ? 'unavailable' : 'off';
 }
 
+export const BATTERY_LOW = 20; // percent
+export const OPEN_LONG_S = 30 * 60;
+export const GONE_LONG_S = 15 * 60;
+const URGENT = ['alarm', 'problem', 'open', 'battery', 'gone'];
+const FIXED_KINDS = ['light', 'switch', 'climate', 'door', 'motion', 'temp']; // a speaker, a camera or a scene comes and goes
+
+/**
+ * What needs a look, the most urgent first: a danger or a problem a sensor reports, a door or window open for long, a
+ * battery that is nearly empty, a device that stopped answering. roomOf(area) gives the room it is in, or null.
+ * An item: { id, kind, cls, name, part, level, since, room, quiet }. A sensor without an answer reports nothing.
+ */
+export function attention(d, roomOf = () => null, now = Date.now() / 1000) {
+  const option = (id, key) => Boolean(d.entityOptions && d.entityOptions[id] && d.entityOptions[id][key]);
+  const items = [];
+  const add = (id, kind, area, more) => items.push({ id, kind, room: area ? roomOf(area) : null, quiet: option(id, 'quiet'), ...more });
+  Object.entries(d.watch || {}).forEach(([id, w]) => {
+    const about = { cls: w.cls, name: w.name, nameKey: w.nameKey, part: w.part || null };
+    if (w.cls !== 'battery') { if (w.on) add(id, w.cls === 'problem' ? 'problem' : 'alarm', w.area, about); }
+    else if (w.on || w.level < BATTERY_LOW) add(id, 'battery', w.area, { ...about, level: w.level });
+  });
+  const seen = new Set();
+  Object.entries((d.ha && d.ha.entities) || {}).forEach(([id, e]) => {
+    if (e.kind === 'door' && e.door && e.door.open && e.openAt && now - e.openAt >= OPEN_LONG_S) add(id, 'open', e.area, { name: e.name, since: e.openAt });
+    if (!e.goneAt || now - e.goneAt < GONE_LONG_S || !FIXED_KINDS.includes(e.kind) || !e.area || !roomOf(e.area) || option(id, 'ignoreOffline')) return;
+    const device = e.device && d.ha.devices[e.device];
+    if (seen.has(e.device || id)) return; // one line per device
+    seen.add(e.device || id);
+    add(id, 'gone', e.area, { name: device ? device.name : e.name, since: e.goneAt });
+  });
+  const level = (item) => (Number.isFinite(item.level) ? item.level : 0);
+  return items.sort((a, b) => URGENT.indexOf(a.kind) - URGENT.indexOf(b.kind) || level(a) - level(b) || String(a.name).localeCompare(String(b.name)));
+}
+
 export function homeSummary(d) {
   const ids = Object.keys(d.rooms);
   const unique = (key) => [...new Set(ids.reduce((all, id) => all.concat(d.rooms[id][key]), []))];

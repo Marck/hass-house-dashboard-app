@@ -16,7 +16,7 @@ test('landscape tablet and computer: lights and music beside the floor plan, ton
   ['landscape', 'desktop'].forEach((layout) => {
     const html = render({ state: { layout } });
     const side = part(html, 'home-side', 'grid-home');
-    assert.deepEqual(slots(side), HOME_SIDE, layout);
+    assert.deepEqual(slots(side), ['attention', ...HOME_SIDE], layout);
     assert.deepEqual(slots(part(html, 'home-under', 'home-side')), HOME_UNDER, layout);
     assert.deepEqual(slots(part(html, 'grid-home')), ['week', 'irrigation'], layout);
     assert.ok(html.indexOf('class="card plan"') < html.indexOf('home-side'), layout);
@@ -38,8 +38,8 @@ test('landscape tablet: without lights and music the floor plan has the full wid
 test('landscape tablet: a card moves within its own column, and the arrows end where that column ends', () => {
   const html = render({ state: { layout: 'landscape', edit: true } });
   const arrow = (id, dir) => (html.match(new RegExp(`<button[^>]*data-action="card-move" data-arg="${id}" data-val="${dir}"[^>]*>`)) || [''])[0];
-  [['lights', 'up'], ['music', 'down'], ['week', 'up'], ['irrigation', 'down'], ['tonight', 'up'], ['tonight', 'down']].forEach(([id, dir]) => assert.match(arrow(id, dir), / disabled/, `${id} ${dir}`));
-  [['lights', 'down'], ['music', 'up'], ['week', 'down'], ['irrigation', 'up']].forEach(([id, dir]) => {
+  [['attention', 'up'], ['music', 'down'], ['week', 'up'], ['irrigation', 'down'], ['tonight', 'up'], ['tonight', 'down']].forEach(([id, dir]) => assert.match(arrow(id, dir), / disabled/, `${id} ${dir}`));
+  [['attention', 'down'], ['lights', 'up'], ['lights', 'down'], ['music', 'up'], ['week', 'down'], ['irrigation', 'up']].forEach(([id, dir]) => {
     assert.ok(arrow(id, dir), `${id} ${dir}`);
     assert.doesNotMatch(arrow(id, dir), / disabled/, `${id} ${dir}`);
   });

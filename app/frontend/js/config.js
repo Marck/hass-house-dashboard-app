@@ -13,10 +13,12 @@ import { PART_SIZES, PLAN_PARTS, PARTS_MAX, ROOM_LOOKS, freeSpot, gridPos, isFre
 export const CONFIG_VERSION = 1;
 export const LABEL_MAX = 40;
 export const CARDS = {
-  home: ['week', 'lights', 'music', 'irrigation', 'tonight'],
+  home: ['attention', 'week', 'lights', 'music', 'irrigation', 'tonight'],
   energy: ['battery', 'balance', 'costs', 'consumption', 'utilities', 'ev'],
   network: ['stats', 'map', 'wan'],
 };
+/** Cards that came after v0.34. A configuration saved before one gets it once, in its usual place; hidden after that, it stays hidden (cardsSeen). */
+export const NEW_CARDS = ['attention'];
 /** Optional cards start hidden. */
 const OFF_BY_DEFAULT = ['ev'];
 /** Cards of the demo only: nothing is read from Home Assistant for them yet, and made-up values never stand between real ones. */
@@ -101,6 +103,7 @@ export function defaultConfig(d) {
     floors: Object.keys(d.floorDefs).map((id) => ({ id, label: '', rooms: [...d.floorDefs[id].rooms] })),
     rooms,
     cards,
+    cardsSeen: [...NEW_CARDS],
     places: {},
     house: plot.defaultHouse(),
     ev: { map: Object.fromEntries(EV_SLOTS.map((slot) => [slot, null])), hide: [] },
@@ -133,7 +136,15 @@ function normalizeCalendar(raw) {
   const colors = {};
   const rc = r.colors && typeof r.colors === 'object' ? r.colors : {};
   Object.keys(rc).forEach((id) => { if (CAL_ID.test(id) && CALENDAR_COLORS.includes(rc[id])) colors[id] = rc[id]; });
-  return { ids, colors };
+  return { ids, colors, ...(r.waste === null || (typeof r.waste === 'string' && CAL_ID.test(r.waste)) ? { waste: r.waste } : {}) };
+}
+
+const WASTE = /afval|waste|garbage|trash|rubbish|recycl/;
+/** The calendar that says when waste is collected: chosen, none (null), or without a choice the first whose id says so; the server finds the same one. */
+export function wasteCalendar(choice, list) {
+  if (choice === null) return null;
+  const hit = list.find((cal) => (choice && choice !== 'auto' ? cal.id === choice : WASTE.test(cal.id)));
+  return hit ? hit.id : null;
 }
 
 const PEOPLE_MAX = 100;
@@ -144,7 +155,7 @@ export const personHidden = (cfg, id) => Boolean(cfg.people && cfg.people.hidden
  * Per-entity options, set in a room's settings but kept with the entity, so they hold in every room that shows it.
  * commands: a switch, scene or valve a person enabled for commands (step 10); the backend checks it on every command.
  */
-export const ENTITY_OPTIONS = ['readOnly', 'ignoreOffline', 'commands', 'guest'];
+export const ENTITY_OPTIONS = ['readOnly', 'ignoreOffline', 'commands', 'guest', 'quiet'];
 const ENTITY_OPTIONS_MAX = 1000;
 
 function normalizeEntities(raw) {
@@ -291,8 +302,14 @@ export function normalizeConfig(raw, d) {
   const people = { hidden: ids(raw.people && raw.people.hidden).slice(0, PEOPLE_MAX) };
   // A configuration saved before calendars existed gets the Week card once; live, until a calendar is chosen it asks for one (hidden while Home Assistant has none).
   if (!raw.calendar && !cards.home.includes('week')) cards.home.unshift('week');
+  const seen = Array.isArray(raw.cardsSeen) ? raw.cardsSeen : [];
+  Object.keys(CARDS).forEach((view) => CARDS[view].forEach((id, i) => {
+    if (!NEW_CARDS.includes(id) || seen.includes(id) || cards[view].includes(id)) return;
+    const after = CARDS[view].slice(i + 1).find((other) => cards[view].includes(other));
+    cards[view].splice(after ? cards[view].indexOf(after) : cards[view].length, 0, id);
+  }));
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
-  return { version: CONFIG_VERSION, floors, rooms, cards, places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, costs, net, music, entities: normalizeEntities(raw.entities), people, calendar };
+  return { version: CONFIG_VERSION, floors, rooms, cards, cardsSeen: [...NEW_CARDS], places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, costs, net, music, entities: normalizeEntities(raw.entities), people, calendar };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -346,8 +363,10 @@ export const HOME_SIDE = ['lights', 'music'];
 export const HOME_UNDER = ['tonight'];
 /** Where a home card is on a wide screen: beside the plan, above or under it, or below everything. The household chooses. */
 export const HOME_PLACES = ['left', 'right', 'top', 'under', 'below'];
-const defaultPlace = (id) => (HOME_SIDE.includes(id) ? 'right' : HOME_UNDER.includes(id) ? 'under' : 'below');
-export const homePlace = (cfg, id) => (cfg.places && cfg.places[id]) || defaultPlace(id);
+const defaultPlace = (id) => (id === 'attention' ? null : HOME_SIDE.includes(id) ? 'right' : HOME_UNDER.includes(id) ? 'under' : 'below');
+/** The attention card comes and goes: without a chosen place it joins a column that is there, so the plan never changes its width for it. */
+const besideOthers = (cfg) => ['right', 'left'].find((side) => cfg.cards.home.some((id) => id !== 'attention' && homePlace(cfg, id) === side)) || 'top';
+export const homePlace = (cfg, id) => (cfg.places && cfg.places[id]) || defaultPlace(id) || besideOthers(cfg);
 /** Whether the screen is wide enough for them there: a landscape tablet or a computer. */
 export const planBeside = (layout) => layout === 'landscape' || layout === 'desktop';
 
@@ -517,6 +536,14 @@ export const edit = {
     if (!cfg.people) cfg.people = { hidden: [] };
     if (!cfg.people.hidden.includes(id) && cfg.people.hidden.length >= PEOPLE_MAX) return false;
     toggleIn(cfg.people.hidden, id);
+    return true;
+  },
+  /** Which calendar says when waste is collected: its id, null for none, or 'auto'. */
+  setWaste(cfg, id) {
+    if (id !== null && id !== 'auto' && !CAL_ID.test(String(id))) return false;
+    if (!cfg.calendar) cfg.calendar = { ids: [], colors: {} };
+    if (id === 'auto') delete cfg.calendar.waste;
+    else cfg.calendar.waste = id;
     return true;
   },
   /** Switch a per-entity option (ENTITY_OPTIONS) on or off. */

@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # GitHub disables schedules after 60 days without a commit.
+  # GitHub disables schedules after 60 days without a commit. The rule on main refuses this job's empty
+  # commit; when it fails, any merge to main starts the 60 days again.
   keepalive:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest

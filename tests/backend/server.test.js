@@ -57,7 +57,7 @@ test('serves the frontend with the hardening headers', async () => {
 });
 
 test('health, info and unknown paths', async () => {
-  assert.deepEqual([(await get('/healthz')).status, (await get('/healthz')).body], [200, 'ok\n']);
+  for (const path of ['/healthz', '/healthz/data']) assert.deepEqual([(await get(path)).status, (await get(path)).body], [200, 'ok\n'], path);
   assert.deepEqual(JSON.parse((await get('/api/info')).body), { mode: 'demo', auth: 'none' });
   assert.deepEqual(JSON.parse((await get('/api/me')).body), { signedIn: false, via: 'none' });
   assert.equal((await get('/api/anything')).status, 404);

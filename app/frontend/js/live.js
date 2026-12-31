@@ -15,6 +15,9 @@ export const lit = (text) => ({ text: String(text) });
 
 const DOOR = ['door', 'window', 'opening', 'garage_door'];
 const MOTION = ['motion', 'occupancy', 'presence'];
+// What the attention card watches besides the rooms (attention, model.js): batteries, and sensors that report a danger or a problem.
+const WATCHED = ['smoke', 'carbon_monoxide', 'gas', 'moisture', 'safety', 'problem', 'battery'];
+const isWatched = (id, cls) => (id.startsWith('binary_sensor.') ? WATCHED.includes(cls) : id.startsWith('sensor.') && cls === 'battery');
 const OFF = ['unavailable', 'unknown'];
 // A person state that names no zone: Home Assistant's own two and what a broken tracker sends.
 const NO_VALUE = /^(unavailable|unknown|none|null|undefined|nan|[-+]?inf(inity)?)?$/i;
@@ -115,6 +118,7 @@ export function buildLive(d, registry, states) {
   });
   d.roomDefs = {};
   d.ha = { areas: {}, devices: {}, entities: {}, people: {} };
+  d.watch = {};
   d.lights = {};
   d.switches = {};
   d.climate = {};
@@ -143,6 +147,12 @@ export function buildLive(d, registry, states) {
     const st = states[e.id];
     // A hidden person's state stays in the backend; the settings still list them by their registry name.
     if (e.domain === 'person') d.ha.people[e.id] = e.name || null;
+    const cls = st && st.a && st.a.device_class;
+    if (!e.hidden && !e.phone && isWatched(e.id, cls)) {
+      const full = nameOf(e, st);
+      const owner = e.device && d.ha.devices[e.device] ? d.ha.devices[e.device].name : null;
+      d.watch[e.id] = { cls, name: owner || full, part: owner ? shortName(full, owner) : null, area: e.area };
+    }
     const kind = kindOf(e.id, st && st.a);
     if (!kind || e.hidden || e.category) return;
     // Occupancy and presence stay on for minutes after the movement (a motion sensor's own hold).
@@ -230,12 +240,14 @@ export function applyStates(d, states, now = Date.now() / 1000) {
   const apply = (id, st) => {
     if (id.startsWith('person.')) return setPerson(d, id, st);
     if (id.startsWith('weather.')) return setWeather(d, id, st);
+    const ok = usable(st);
+    const on = ok && st.s === 'on';
+    if (d.watch && d.watch[id]) Object.assign(d.watch[id], { on, level: ok ? numeric(st.s) : undefined });
     const e = d.ha.entities[id];
     if (!e) return undefined;
     const a = (st && st.a) || {};
     const nameKey = lit(e.name);
-    const ok = usable(st);
-    const on = ok && st.s === 'on';
+    e.goneAt = !ok && st && st.lc ? st.lc : null; // since when it does not answer
     if (e.kind === 'light') {
       const modes = Array.isArray(a.supported_color_modes) ? a.supported_color_modes : [];
       const pick = ok && d.picked && d.picked[id];
@@ -276,7 +288,10 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       const area = d.ha.areas[e.area];
       const short = area && shortName(e.name, area.nameKey.text);
       d.scenes[id] = { nameKey, shortKey: short ? lit(short) : null, reachable: ok, running: ok && st.s === 'running' };
-    } else if (e.kind === 'door') e.door = { nameKey, open: on, unknown: !on && !(st && st.s === 'off') }; // a sensor that does not answer never says "closed"
+    } else if (e.kind === 'door') {
+      e.door = { nameKey, open: on, unknown: !on && !(st && st.s === 'off') }; // a sensor that does not answer never says "closed"
+      e.openAt = on && st.lc ? st.lc : null;
+    }
     else if (e.kind === 'motion') {
       e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion
       e.motion = on ? 'now' : (e.since && now - e.since < RECENT_S ? 'recent' : null);
