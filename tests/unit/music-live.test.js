@@ -66,7 +66,7 @@ test('step 9: speakers and permanent groups are managed by default; TVs, account
 test('group members come from the configuration only; capabilities from supported_features; no grouping without the capability', () => {
   const { d, cfg } = live(STATES, (c) => { c.music.members['media_player.all'] = ['media_player.one', 'media_player.two', 'media_player.nope']; });
   assert.deepEqual(target(d, cfg, 'media_player.all').members, ['media_player.one', 'media_player.two'], 'an unknown member is dropped');
-  assert.deepEqual(d.speakers['media_player.one'].features.sort(), ['play', 'stop', 'volume'].sort());
+  assert.deepEqual(d.speakers['media_player.one'].features.sort(), ['media', 'play', 'stop', 'volume'].sort());
   assert.ok(d.speakers['media_player.tv'].features.includes('next'), 'the TV reports next and previous; the speakers do not');
   assert.equal(can(d.speakers['media_player.gone'], 'group'), false, 'an unavailable player offers nothing');
   assert.equal(canGroup(d, cfg), false, 'no managed speaker reports grouping');

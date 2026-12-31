@@ -118,6 +118,8 @@ Each step is one or a few small pull requests, merged only with green checks, an
      | `media_player.media_play`, `media_pause`, `media_next_track`, `media_previous_track`, `media_stop`, `volume_set` (0 to 1) | Everyday | Sound only; volume bounded |
      | `climate.set_temperature` (within the entity's min and max), `set_hvac_mode`, `set_fan_mode`, `set_preset_mode` (from the entity's own lists) | Everyday | Bounded by the device; no schedules |
      | `switch.turn_on`, `switch.turn_off` | Elevated | A switch can power anything; each one is enabled for commands by a person, per entity |
+     | `media_player.play_favourite` (since v0.37.0; the id of a favourite, never an address) | Everyday | Plays a stream a person added; the backend looks its address up in the household's settings and sends it as `play_media` |
+     | `input_boolean.turn_on`, `input_boolean.turn_off` (since v0.37.0) | Elevated | An automation may do anything with it; each one is chosen by a person, per helper |
      | `scene.turn_on` | Elevated, confirmed | Changes several devices; each scene enabled by a person (settings, Scenes and scripts; one tap since v0.25.1) |
      | `script.turn_on`, without variables | Elevated, confirmed | Runs whatever the script does, so also what has no command here (locks, alarms, covers). Only a script a person made a button of; under the scenes right (since v0.25.1) |
      | All lights off (several `light.turn_off`) | Elevated, confirmed | Several devices |

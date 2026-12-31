@@ -28,6 +28,23 @@ export function homeScenes(c) {
   return ids.length ? `<p class="field-label">${c.t('scenes.title')}</p><div class="btn-row">${buttons(c, ids, false)}</div>` : '';
 }
 
+/** The chosen on/off helpers, as rows of the lights card. `row` is that card's own (stateRow). */
+export const homeHelpers = ({ d, t, tx }, row) => (d.helpers || []).map((x) => {
+  const name = x.nameKey ? tx(x.nameKey) : x.name;
+  return row(t, 'power', esc(name), x.reachable ? (x.on ? 'on' : 'off') : 'unavailable', toggle({ on: x.on, label: esc(name), action: 'helper', arg: x.id, disabled: !x.reachable }));
+}).join('');
+
+/** Settings, On/off helpers: which ones get a switch here. That is also what allows them, as with scenes. */
+export function helperSettings({ d, cfg, t, tx }) {
+  const list = d.helperChoices || [];
+  if (!list.length) return '';
+  const nameOf = (x) => (x.nameKey ? tx(x.nameKey) : x.name);
+  const rows = list.map((x) => `<li class="tile ed-row"><span class="ic-box">${icon('power')}</span>
+      <span class="ed-name"><b>${esc(nameOf(x))}</b><small class="mono">${showId(x.id)}</small></span>
+      ${toggle({ on: entityOption(cfg, x.id, 'commands'), label: t('helpers.show', { name: nameOf(x) }), action: 'entity-commands', arg: x.id })}</li>`).join('');
+  return `<section id="set-helpers">${eyebrow(t('helpers.title'))}<p class="muted">${t('helpers.hint')}</p><ul class="ed-list">${rows}</ul></section>`;
+}
+
 /** The chosen scenes of one room, in its sheet. */
 export function roomScenes(c, roomId) {
   const ids = chosenScenes(c.d, c.d.rooms[roomId].scenes);

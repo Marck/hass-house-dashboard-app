@@ -86,6 +86,19 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Leaving, undo, the doorbell, favourites and helpers, 2027-01-01
+
+For v0.37.0, against a made-up live house with a doorbell, a camera beside it, on/off helpers and speakers that take an address.
+
+| Check | Result |
+|---|---|
+| Used like a person does, in Chrome: choose a helper and switch it, add a favourite and play it, turn off what is ticked, undo | Each sends the command it should, undo with the brightness and mode of before. Fixed on the way: the button sent nothing in a live house, and a paired device showed a newly chosen helper only after the next change |
+| Somebody rings, on a phone upright and lying, a tablet, and a paired device that may not see the camera | The door is there within a second, over everything, with its picture and the close button in view; the paired device shows nothing |
+| Every screen, sheet and menu at 320 px, as a person, in the demo and as a paired device | Nothing sticks out or is cut off |
+| The Safari 15.0 engine: the same steps, and 160 screens and buttons | Works, no script errors. Fixed: this engine refuses to remove an inline style and keeps the old one, so it is emptied instead |
+
+Not checked: a real doorbell and a real radio station.
+
 ## Weather, appliances, solar to spare, parcels and the night screen, 2026-12-31
 
 For v0.36.0, in Chrome with a made-up live house: a forecast with a shower tonight, a dryer that runs, a washing machine that is done, solar power that goes back to the grid, parcels of two carriers.

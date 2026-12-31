@@ -34,6 +34,13 @@ export const STATES = {
   'camera.door_one': { s: 'idle', a: { entity_picture: '/api/camera_proxy/camera.door_one?token=' + CAM, ['access_token']: CAM }, c: { id: 'ctx2', user_id: 'user-not-real' }, lc: 2 },
 };
 
+// What Home Assistant's list has of an entity (as_partial_dict in its entity_registry.py, 2026.12.3): no device class, for
+// one. A row in a test that has more loses it here, so no test counts on what the real list leaves out.
+const ENTITY_FIELDS = ['area_id', 'categories', 'config_entry_id', 'config_subentry_id', 'created_at', 'device_id', 'disabled_by', 'entity_category', 'entity_id', 'hidden_by', 'icon', 'id', 'labels',
+  'modified_at', 'name', 'next_name_part', 'options', 'original_name', 'platform', 'translation_key', 'unique_id'];
+const asListed = (type, list) => (type === 'config/entity_registry/list' && Array.isArray(list)
+  ? list.map((row) => (row && typeof row === 'object' ? Object.fromEntries(Object.entries(row).filter(([key]) => ENTITY_FIELDS.includes(key))) : row)) : list);
+
 function frame(text) {
   const body = Buffer.from(text);
   const head = body.length < 126 ? Buffer.from([0x81, body.length])
@@ -126,10 +133,10 @@ export async function startFakeHa({ token = TOKEN, data = DATA, states = STATES,
           sent.push(msg);
           const result = data[msg.type](msg);
           if (result instanceof Error) say({ id: msg.id, type: 'result', success: false, error: { code: result.message, message: result.message } });
-          else say({ id: msg.id, type: 'result', success: true, result });
+          else say({ id: msg.id, type: 'result', success: true, result: asListed(msg.type, result) });
         }
         else if (silent.has(msg.type)) { /* never answered */ }
-        else if (data[msg.type]) say({ id: msg.id, type: 'result', success: true, result: data[msg.type] });
+        else if (data[msg.type]) say({ id: msg.id, type: 'result', success: true, result: asListed(msg.type, data[msg.type]) });
         else say({ id: msg.id, type: 'result', success: false, error: { code: 'unknown_command', message: 'Unknown command.' } });
       }
       if (closed) socket.end();

@@ -32,11 +32,15 @@ import { parcelsNow } from './parcels.js';
 import { sunLeft } from './sunleft.js';
 import { readForecast } from './weather.js';
 import { nightScreen } from './views/night.js';
+import { bellCamera, bellChoices, bellOf, rangAt, RING_MS } from './doorbell.js';
+import { helperChoices, helpersNow } from './helpers.js';
+import { leaveCommands, leavePicked, leaving } from './leave.js';
+import { ringScreen } from './views/ring.js';
 import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
 import { createMeasure } from './measure.js';
 import { periodIn } from './costs.js';
 import { buildLive, nameOf, applyStates, pickTarget, removeStates, sunFrom, sunTimes, ageMotion } from './live.js';
-import { toCommand, tapCommand, NOTHING, answerOf, createPacer, SLIDERS } from './command.js';
+import { toCommand, tapCommand, NOTHING, answerOf, createPacer, pretend, SLIDERS, undoOf } from './command.js';
 import { buildEnergy, deviceNames, energySensors, moneyEntities } from './energy-live.js';
 import { buildNetworkLive } from './network-live.js';
 import { PIN6, TABLET_RIGHTS, newPin, withTabletChange } from './views/tablet.js';
@@ -58,6 +62,7 @@ const THEME_COLORS = { light: '#e9efed', dark: '#0e1413' };
 const root = document.getElementById('app');
 const toastEl = document.getElementById('toast');
 const nightEl = document.getElementById('night');
+const ringEl = document.getElementById('ring');
 
 function loadJson(key) {
   try {
@@ -151,6 +156,10 @@ const s = {
   diag: null, // filled while the settings are open
   measured: null, // the same
   grouping: false, // the sheet for temporary speaker groups
+  leaving: false, // the sheet for going out or to bed
+  leavePick: {}, // what was ticked or unticked there by hand
+  undo: null, // the commands that put the last tap for several devices back, while the toast offers it
+  favForm: { name: '', url: '' }, // the favourite being typed in the settings
   musicSel: null, // the speaker or group the music card shows
   musicPick: [], // speakers ticked in that sheet
   onboard: null, // the first-run setup while it is open
@@ -213,11 +222,33 @@ const saveSetup = (state) => {
 };
 if (s.onboard) saveSetup('started');
 
-function toast(key, params) {
+const TOAST_MS = 3200;
+const UNDO_MS = 9000;
+/** `undo`: commands that put back what was just done, behind a button in the message. */
+function toast(key, params, undo = []) {
   toastEl.textContent = i18n.tx(key, params);
+  s.undo = undo.length ? undo : null;
+  if (s.undo) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-btn';
+    button.setAttribute('data-action', 'undo');
+    button.textContent = i18n.tx('toast.undo');
+    toastEl.append(button);
+  }
+  toastEl.classList.toggle('has-undo', Boolean(s.undo));
   toastEl.classList.add('is-visible');
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toastEl.classList.remove('is-visible'), 3200);
+  toastTimer = window.setTimeout(hideToast, s.undo ? UNDO_MS : TOAST_MS);
+}
+function hideToast() {
+  window.clearTimeout(toastTimer);
+  if (s.undo && toastEl.contains(document.activeElement)) { // somebody is on the button with the keyboard
+    toastTimer = window.setTimeout(hideToast, TOAST_MS);
+    return;
+  }
+  toastEl.classList.remove('is-visible');
+  s.undo = null;
 }
 
 /** On a smaller screen the floor plan has one column beside it. */
@@ -241,10 +272,11 @@ const sheetKey = () => {
   if (s.onboard && !s.locked) return `onboard/${s.onboard.step}`;
   if (s.settings) return 'settings';
   if (s.grouping) return 'speakers';
+  if (s.leaving) return 'leave';
   return s.room ? `${s.room}${s.roomCfg ? '/config' : ''}` : null;
 };
 // Which control gets the focus back when a sheet closes.
-const OPENERS = { settings: 'settings::', pin: 'unlock::', speakers: 'music-group::' };
+const OPENERS = { settings: 'settings::', pin: 'unlock::', speakers: 'music-group::', leave: 'leave::' };
 
 /** What the browser on this device can do. Shown in the settings, since a tablet has no console. */
 function diagnostics() {
@@ -417,7 +449,7 @@ function measure() {
  */
 function route({ background = false } = {}) {
   // Room ids are the demo's room_NN or, live, Home Assistant area ids.
-  const match = /^#\/(home|energy|network)(?:\/(settings|speakers|[a-z0-9_]{1,60}))?(?:\/(config))?$/.exec(window.location.hash);
+  const match = /^#\/(home|energy|network)(?:\/(settings|speakers|leave|[a-z0-9_]{1,60}))?(?:\/(config))?$/.exec(window.location.hash);
   s.view = match ? match[1] : s.start;
   if (s.view === 'network' && !netViews(cfg).length) s.view = 'home'; // no source, no network screen
   const sub = match ? match[2] : null;
@@ -427,6 +459,8 @@ function route({ background = false } = {}) {
   if (s.settings && !had) loadMachineChoices();
   s.grouping = sub === 'speakers' && s.view === 'home';
   if (!s.grouping) s.musicPick = [];
+  s.leaving = sub === 'leave' && s.view === 'home';
+  if (!s.leaving) s.leavePick = {};
   s.room = sub && sub !== 'settings' && ROOM_VIEWS.includes(s.view) && d.rooms[sub] ? sub : null;
   s.roomCfg = Boolean(s.room && match[3]) && !s.locked;
   s.diag = s.settings ? diagnostics() : null;
@@ -472,6 +506,7 @@ const sync = createConfigSync({
     if (s.onboard && !deviceOnly(s.onboard)) s.onboard = startOnboarding(paired() ? DEVICE_STEPS.filter((id) => id !== 'lock') : DEVICE_STEPS);
     applyConfig(d, cfg);
     if (liveState.ready) liveEnergy(); // another device may have chosen other sensors
+    workOutHome(); // or other machines and helpers
     loadWeek(); // another device may have chosen other calendars
     route({ background: true });
     renderSoon();
@@ -582,6 +617,44 @@ document.addEventListener('visibilitychange', () => {
   goBack();
   nightCheck();
 });
+
+// ----- Somebody rings (doorbell.js) -----
+let ring = null; // { at, camera, test, used, shown }
+let ringTimer = 0;
+/** The door over everything else, for a minute or until somebody closes it. It wakes the night screen, which comes back by itself. */
+function ringNow(at, test = false) {
+  const used = ring ? ring.used : usedAt;
+  if (resting) wake();
+  usedAt = Date.now();
+  ring = { at, test, camera: bellCamera(d, cfg, bellOf(d.bellStates || {}, cfg)), used, shown: usedAt };
+  attempt('screen/ring', () => { ringEl.innerHTML = ringScreen(context(s, d, i18n, cfg), ring); }, () => { ringEl.textContent = ''; });
+  ringEl.hidden = false;
+  root.inert = true;
+  root.setAttribute('aria-hidden', 'true');
+  const button = ringEl.querySelector('.ring-close');
+  if (button) button.focus({ preventScroll: true });
+  window.clearTimeout(ringTimer);
+  ringTimer = window.setTimeout(closeRing, RING_MS);
+}
+function closeRing(byHand = false) {
+  if (!ring) return;
+  // Nobody was there: the night screen is back where it was.
+  if (byHand) usedAt = Date.now();
+  else if (usedAt === ring.shown) usedAt = ring.used;
+  ring = null;
+  window.clearTimeout(ringTimer);
+  ringEl.hidden = true;
+  ringEl.textContent = '';
+  root.inert = false;
+  root.removeAttribute('aria-hidden');
+  nightCheck();
+}
+/** Called with the states this screen knew and the ones that just came. */
+function checkBell(known, set) {
+  const bell = bellOf(set, cfg);
+  const at = bell && set[bell] ? rangAt(known[bell], set[bell]) : null;
+  if (at !== null) ringNow(at);
+}
 
 /** Lock the device and go back to its start screen, with sheets and edit modes closed. */
 function lockNow() {
@@ -902,6 +975,53 @@ const actions = {
     s.musicSel = id;
   },
   'music-group': () => go('#/home/speakers'),
+  /** Going out or to bed: what is still on or open. */
+  leave: () => go('#/home/leave'),
+  'leave-pick'(key, _, el) {
+    s.leavePick[key] = el.getAttribute('aria-checked') !== 'true';
+  },
+  'leave-go'() {
+    const cmds = leaveCommands(d, cfg, leavePicked(leaving(d, cfg).off, s.leavePick));
+    if (cmds.length) doAll(cmds, cmds.flatMap((cmd) => undoOf(cmd, d, 1)));
+  },
+  undo() {
+    const back = s.undo;
+    hideToast();
+    if (back) doAll(back);
+  },
+  // Live these two are commands (sendCommand); the demo changes its own house.
+  helper(id) {
+    const st = d.demoStates && d.demoStates[id];
+    if (!st) return;
+    st.s = st.s === 'on' ? 'off' : 'on';
+    workOutHome();
+  },
+  fav(favId, id) {
+    const fav = cfg.music.favs.find((x) => x.id === favId);
+    if (fav && d.speakers[id]) Object.assign(d.speakers[id], { state: 'playing', titleKey: { text: fav.name }, artistKey: null, art: null });
+  },
+  'fav-add'() {
+    const wrong = edit.addFavourite(cfg, s.favForm.name, s.favForm.url);
+    if (wrong) {
+      toast(`toast.fav.${wrong}`);
+      return;
+    }
+    s.favForm = { name: '', url: '' };
+    hideToast(); // what was wrong before is not any more
+    commit();
+  },
+  'fav-remove'(id) {
+    if (confirmed(`fav:${id}`) && edit.removeFavourite(cfg, id)) commit();
+  },
+  'ring-close'() {
+    closeRing(true);
+    return false;
+  },
+  /** From the settings: what everybody sees when somebody rings. */
+  'ring-test'() {
+    ringNow(Date.now(), true);
+    return false;
+  },
   'music-pick'(id) {
     const at = s.musicPick.indexOf(id);
     if (at < 0) s.musicPick.push(id);
@@ -1097,10 +1217,10 @@ const actions = {
     if (!on && !confirmed(`guest:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'guest', !on)) commit();
   },
-  // Enabling a switch for commands needs a second tap; disabling is one. A scene or script asks when it is started.
+  // Enabling a switch for commands needs a second tap; disabling is one. A scene or script asks when it is started, and a helper is chosen for this alone.
   'entity-commands'(entityId) {
     const on = entityOption(cfg, entityId, 'commands');
-    if (!on && !(d.scenes && d.scenes[entityId]) && !confirmed(`cmd:${entityId}`)) return;
+    if (!on && !(d.scenes && d.scenes[entityId]) && !entityId.startsWith('input_boolean.') && !confirmed(`cmd:${entityId}`)) return;
     if (edit.setEntityOption(cfg, entityId, 'commands', !on)) commit();
   },
   'cal-week'(dir) {
@@ -1502,6 +1622,12 @@ const inputs = {
   'machine-add'(_, id) {
     if (edit.addMachine(cfg, (d.machines || []).map((m) => m.id), id)) commit();
   },
+  bell(_, value) {
+    if (edit.setBell(cfg, value, d.bellChoices || [])) commit();
+  },
+  'bell-camera'(_, value) {
+    if (edit.setBellCamera(cfg, value)) commit();
+  },
   'waste-calendar'(_, value) {
     // The backend reads the household's saved choice, so the days load once it is saved.
     if (edit.setWaste(cfg, value || null)) Promise.resolve(commit()).then(loadWaste);
@@ -1553,7 +1679,7 @@ window.addEventListener('hashchange', () => {
   if (from !== null && window.performance.now() - from < 5000) afterPaint((at) => timing.tapped(at - from)); // older: the back button, not this tap
 });
 
-root.addEventListener('click', (event) => {
+function tapped(event) {
   const el = event.target.closest('[data-action]');
   const hadMenu = Boolean(s.menu);
   const hadConfirm = s.confirm;
@@ -1577,26 +1703,33 @@ root.addEventListener('click', (event) => {
     render();
     return;
   }
-  if (liveControl(name) && name !== 'volume-step') {
+  if (liveControl(name)) {
     sendCommand(name, el.getAttribute('data-arg') || '', el.getAttribute('data-val') || '', armed);
     render();
     return;
   }
-  const result = fn(el.getAttribute('data-arg') || '', el.getAttribute('data-val') || '', el);
+  const [arg, val] = [el.getAttribute('data-arg') || '', el.getAttribute('data-val') || ''];
+  const back = ['light', 'control'].includes(actionKind(name)) ? undoOf(tapCommand(name, arg, val, d), d) : [];
+  const result = fn(arg, val, el);
+  if (back.length) toast('toast.done', null, back);
   if (hadConfirm && s.confirm === hadConfirm) s.confirm = null; // any other tap disarms a pending confirmation
   if (result !== false) render();
-});
+}
+root.addEventListener('click', tapped);
+toastEl.addEventListener('click', tapped);
+ringEl.addEventListener('click', tapped);
 
 // Range inputs update only the parts that change, so a drag is never interrupted.
-// The pairing fields are kept as they are typed and never re-rendered on their
+// The fields of a form (TYPED) are kept as they are typed and never re-rendered on their
 // own: a render on blur would move the focus while the next field is typed in.
-const PAIR_FIELDS = { 'pair-code': 'code', 'pair-name': 'name' };
+const TYPED = { 'pair-code': ['pairForm', 'code'], 'pair-name': ['pairForm', 'name'], 'fav-name': ['favForm', 'name'], 'fav-url': ['favForm', 'url'] };
 
 root.addEventListener('input', (event) => {
   const el = event.target;
   const kind = el.getAttribute && el.getAttribute('data-input');
-  if (PAIR_FIELDS[kind]) {
-    s.pairForm[PAIR_FIELDS[kind]] = el.value;
+  if (TYPED[kind]) {
+    const [form, key] = TYPED[kind];
+    s[form][key] = el.value;
     return;
   }
   if (kind === 'lock-pin') {
@@ -1651,7 +1784,7 @@ root.addEventListener('change', (event) => {
   }
   if (['climate-target', 'volume', 'dim'].includes(kind)) render(); // a group's volume can move the speakers in it
   if (kind === 'config-import') importConfig(el.files && el.files[0]);
-  if (PAIR_FIELDS[kind]) return;
+  if (TYPED[kind]) return;
   if (!inputs[kind]) return;
   // Putting the focus back on a select after a render makes iOS open its picker
   // again. A select gives up the focus once it has changed.
@@ -1688,7 +1821,7 @@ root.addEventListener('pointerdown', activePing, { passive: true });
 const CAMERA_REFRESH_MS = 5000;
 window.setInterval(() => {
   if (document.visibilityState !== 'visible') return;
-  const images = root.querySelectorAll('img[data-cam]');
+  const images = document.querySelectorAll('img[data-cam]');
   if (!images.length) return;
   s.camTick += 1;
   images.forEach((img) => { img.src = img.src.replace(/([?&]t=)\d+/, `$1${s.camTick}`); });
@@ -1705,12 +1838,12 @@ function faceGone(id) {
   }, FACE_RETRY_MS);
 }
 // A snapshot that fails (camera off, private again) shows "camera off" instead of a broken image.
-root.addEventListener('error', (event) => {
+document.addEventListener('error', (event) => {
   const img = event.target;
   if (img && img.matches && img.matches('img[data-cam]')) img.parentNode.classList.add('is-off');
   if (img && img.matches && img.matches('.avatar img')) faceGone(img.src.split('/').pop());
 }, true);
-root.addEventListener('load', (event) => {
+document.addEventListener('load', (event) => {
   const img = event.target;
   if (img && img.matches && img.matches('img[data-cam]')) img.parentNode.classList.remove('is-off');
 }, true);
@@ -1742,6 +1875,10 @@ document.addEventListener('keydown', (event) => {
   }
   const open = sheetKey();
   if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && holdButton(event)) startHold(holdButton(event));
+  if (ring) {
+    if (event.key === 'Escape') closeRing(true);
+    return;
+  }
   const pad = s.pin6 ? 'pin6' : (s.pinPad ? 'pin' : null);
   if (pad && (/^\d$/.test(event.key) || event.key === 'Backspace')) {
     if (actions[event.key === 'Backspace' ? `${pad}-back` : `${pad}-digit`](event.key) !== false) render();
@@ -1766,11 +1903,15 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key !== 'Tab' || !open) return;
   const sheet = root.querySelector('.sheet');
-  const items = sheet ? sheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select') : [];
+  const undo = s.undo && toastEl.querySelector('.toast-btn'); // over the sheet: the last stop of it
+  const items = sheet ? [...sheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select'), ...(undo ? [undo] : [])] : [];
   if (!items.length) return;
   const first = items[0];
   const last = items[items.length - 1];
-  if (!sheet.contains(document.activeElement)) {
+  if (undo && !event.shiftKey && document.activeElement === items[items.length - 2]) {
+    event.preventDefault();
+    undo.focus();
+  } else if (!sheet.contains(document.activeElement) && document.activeElement !== undo) {
     event.preventDefault();
     first.focus();
   } else if (event.shiftKey && document.activeElement === first) {
@@ -1912,12 +2053,43 @@ root.addEventListener('click', (event) => {
 // data never appears as if it were the house, and a saved configuration is
 // read against the real areas.
 const liveState = { on: false, ready: false, registry: null, source: null, timer: 0, retry: 0, states: {}, energy: null, network: null };
-const liveControl = (name) => liveState.on && ['light', 'control'].includes(actionKind(name));
+// Not the ones that send commands of their own: several at once, or paced.
+const SENDS_ITSELF = ['volume-step', 'leave-go', 'undo'];
+const liveControl = (name) => liveState.on && ['light', 'control'].includes(actionKind(name)) && !SENDS_ITSELF.includes(name);
 
 /** The sun for the automatic theme and the evening card. */
 function setSun(state) {
   s.sun = sunFrom(state);
   Object.assign(d.tonight, sunTimes(state));
+}
+
+/**
+ * Several commands for one tap (leaving, undo), a few at a time as the backend takes them. One that comes too soon
+ * after the last to the same device is sent once more. `back`: what undoes them, offered when all went well.
+ */
+const AT_ONCE = 3;
+async function doAll(cmds, back = []) {
+  if (!liveState.on) {
+    cmds.forEach((cmd) => pretend(d, cmd));
+    toast('toast.done', null, back);
+    render();
+    return;
+  }
+  const send = (cmd, again = true) => api('POST', '/api/command', cmd).then(({ status, body }) => {
+    if (status !== 429 || !again) return answerOf(status, body);
+    return new Promise((done) => { window.setTimeout(done, 1200); }).then(() => send(cmd, false));
+  });
+  const answers = [];
+  for (let i = 0; i < cmds.length && !answers.some((a) => a.locked); i += AT_ONCE) {
+    answers.push(...await Promise.all(cmds.slice(i, i + AT_ONCE).map((cmd) => send(cmd))));
+  }
+  const wrong = answers.find((a) => a.toast);
+  if (answers.some((a) => a.locked)) {
+    loadTablet();
+    lockedHint();
+  } else if (wrong) toast(wrong.toast);
+  else toast('toast.done', null, back);
+  renderSoon();
 }
 
 // Step 10: a live control asks the backend (POST /api/command), which checks
@@ -1934,6 +2106,7 @@ function sendCommand(name, arg, val, armed) {
     return;
   }
   const key = JSON.stringify(cmd);
+  const back = undoOf(cmd, d);
   const confirm = armed && armed.key === key && armed.until > Date.now() ? armed.id : null;
   const { temperature, brightness_pct: brightness, volume_level: volume } = cmd.params || {};
   const picked = temperature ?? brightness ?? (volume === undefined ? undefined : Math.round(volume * 100));
@@ -1951,6 +2124,7 @@ function sendCommand(name, arg, val, armed) {
       lockedHint();
     } else if (a.toast) toast(a.toast);
     else if (name === 'ha-scene') toast(startedToast(arg)); // nothing on the screen shows that it ran
+    else if (back.length) toast('toast.done', null, back);
     renderSoon();
   });
   if (SLIDERS.includes(name)) {
@@ -2014,6 +2188,8 @@ function workOutHome() {
   const states = liveState.on ? liveState.states : d.demoStates;
   attempt('data/machines', () => { d.machines = machinesNow(states, cfg.machines); }, () => { d.machines = []; });
   attempt('data/parcels', () => { d.parcels = parcelsNow(states); }, () => { d.parcels = null; });
+  attempt('data/helpers', () => { d.helpers = helpersNow(states, cfg.entities); }, () => { d.helpers = []; });
+  d.bellStates = states; // the settings say which doorbell was found
   if (liveState.on) attempt('data/sun', () => { d.sunLeft = sunLeft(d.sunLeft, d.energy || {}); }, () => { d.sunLeft = null; });
 }
 
@@ -2091,16 +2267,19 @@ function loadForecast() {
   });
 }
 
-/** What a person can choose from for the machines, when the settings open: the backend knows the helpers. */
+/** What a person can choose from for the machines, the helpers and the doorbell, when the settings open: the backend knows those. */
 function loadMachineChoices() {
   if (!liveState.on) {
     d.machineChoices = machineChoices(d.demoStates);
+    d.helperChoices = helperChoices(d.demoHelpers);
     return;
   }
   if (!s.me || s.me.kind !== 'person') return;
   ask('/api/ha/helpers', (body) => {
     if (!body || !Array.isArray(body.helpers)) return false;
     d.machineChoices = machineChoices(liveState.states, body.helpers);
+    d.helperChoices = helperChoices(body.helpers);
+    d.bellChoices = bellChoices(liveState.states, body.helpers);
     renderSoon();
     return true;
   });
@@ -2196,9 +2375,11 @@ function liveConnect(start) {
       }
       const states = latest;
       latest = null;
+      const known = liveState.states;
       liveState.states = { ...states };
       const taken = takeHouse(states);
       if (liveState.ready) {
+        checkBell(known, states); // somebody may have rung while the stream was gone for a moment
         liveSchedule(); // without a new house, the one it had
         return;
       }
@@ -2239,6 +2420,7 @@ function liveConnect(start) {
       return;
     }
     if (!liveState.ready) return;
+    checkBell(liveState.states, change.set || {});
     Object.assign(liveState.states, change.set || {});
     (change.remove || []).forEach((id) => { delete liveState.states[id]; });
     timing.changed(Object.keys(change.set || {}));
@@ -2328,7 +2510,7 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
     setInterval(loadNetwork, 60_000);
     d.calendars = []; // the demo's calendars never show in a live house
     d.waste = []; // nor what it says is collected; before the first answer, which may come before the house itself
-    Object.assign(d, { forecast: null, sunLeft: null, machines: [], parcels: null });
+    Object.assign(d, { forecast: null, sunLeft: null, machines: [], parcels: null, demoFavs: [], demoHelpers: [], helpers: [] });
     loadCalendars();
     setInterval(loadWeek, 60_000);
     loadWaste();

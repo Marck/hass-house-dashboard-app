@@ -152,3 +152,13 @@ test('background renders patch; a tap still draws afresh', () => {
   assert.match(body('render'), /morphChildren\(root, fresh\.content, active && isField\(active\) \? active : null\)/);
   assert.equal(src.split('render({ patch: true })').length - 1, 2, 'only the two background paths patch');
 });
+
+test('a left-over style is emptied, not removed: Safari 15 refuses to remove one', () => {
+  const root = frag(el('i', { style: 'width: 10%;' }));
+  const [bar] = root.childNodes;
+  bar.style = { cssText: 'width: 10%;' };
+  const removed = [];
+  bar.removeAttribute = (name) => removed.push(name);
+  morphChildren(root, frag(el('i', {})));
+  assert.deepEqual([bar.style.cssText, removed], ['', []]);
+});

@@ -24,7 +24,7 @@ import { createEnergy } from './energy.js';
 import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
-import { createConfigStore, machineIds, mappedIds } from './config-store.js';
+import { createConfigStore, machineIds, mappedIds, chosenIds } from './config-store.js';
 import { createCommands, openedEntities } from './commands.js';
 
 let config;
@@ -46,10 +46,10 @@ try {
       const people = configStore && configStore.get().config && configStore.get().config.people;
       return new Set(people && Array.isArray(people.hidden) ? people.hidden.filter((id) => typeof id === 'string' && id.startsWith('person.')) : []);
     };
-    // Read by the dashboard also when it is hidden in Home Assistant, or a helper: the Energy settings' sensors, the ones the household mapped, and its machines.
+    // Read by the dashboard also when it is hidden in Home Assistant, or a helper: the Energy settings' sensors, the ones the household mapped, its machines, helpers and doorbell.
     const needed = (helpers) => {
       const own = configStore && configStore.get().config;
-      return new Set([...(energy ? energy.ids() : []), ...mappedIds(own), ...machineIds(own, helpers)]);
+      return new Set([...(energy ? energy.ids() : []), ...mappedIds(own), ...chosenIds(own), ...machineIds(own, helpers)]);
     };
     ha = createHa({ ...haConfig, withhold: hiddenPeople, keep: needed });
     energy = createEnergy({ ha, onIds: () => ha.resend() });

@@ -12,7 +12,8 @@ import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floor
 import { machineSettings } from './machines.js';
 import { musicSettings } from './music.js';
 import { lookSelect, planGrid } from './plangrid.js';
-import { kindName, sceneSettings } from './scenes.js';
+import { helperSettings, kindName, sceneSettings } from './scenes.js';
+import { bellSettings } from './ring.js';
 import { deviceChoices, startChoices, accessSettings } from './onboard.js';
 import { evValueText, SLOT_ICONS } from './ev.js';
 
@@ -408,6 +409,7 @@ export function settingsSheet(c) {
   const part = {
     device: [device, start, lock],
     household: [access, ['rooms', () => rooms], ['people', () => peopleSettings(c)], ['calendars', () => calendarSettings(c)], ['machines', () => machineSettings(c)], ['scenes', () => sceneSettings(c)],
+      ['helpers', () => helperSettings(c)], ['bell', () => bellSettings(c)],
       ['ev', () => evSettings(c)], ['energy', () => energySettings(c)], ['costs', () => costSettings(c)], ['network', () => netSettings(c)], ['music', () => musicSettings(c)]],
     care: [['backup', () => backupSettings(c)], ...about],
   }[tab];

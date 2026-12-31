@@ -43,7 +43,7 @@ export const FORECAST_READ = Object.freeze(['weather/subscribe_forecast', 'unsub
 /** Every command this connection may send. Nothing here can change anything. */
 export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ, ...FORECAST_READ]);
 // The domains a command may target (commands.js); their registry entries are kept in the backend for revalidation.
-const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 'script', 'valve'];
+const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 'script', 'valve', 'input_boolean'];
 
 // The browser gets only the attributes the dashboard reads (an allowlist): a
 // new attribute in Home Assistant never reaches it by accident. Anything that
@@ -68,6 +68,8 @@ const ALLOWED_ATTR = {
   // A camera's entity_picture and access_token open its image to anyone holding them: never sent.
   camera: ['friendly_name'],
   zone: ['friendly_name'],
+  // What happened, as a word (ring): a doorbell can report more than a ring.
+  event: [...BASE_ATTR, 'event_type'],
 };
 // Only the domains the dashboard shows reach the browser, as states and as
 // registry entries: no device trackers, zones, calendars or
@@ -79,10 +81,11 @@ const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
 // A number helper reaches it only with an amount of money or a price as its unit (EUR, €/kWh): the costs
 // card reckons with those a person chose. What the other helpers are for is nobody's business.
 const MONEY = /^(€|\$|£|EUR|USD|GBP|CHF|SEK|NOK|DKK|PLN|CZK|CAD|AUD|NZD)\s*(\/[^/]+)?$/;
-const isHelper = (id) => String(id).startsWith('input_');
-/** Helpers a household can choose from in the settings (helpers()). The browser gets only the ones it uses: keep(). */
-export const CHOSEN_DOMAINS = Object.freeze(['input_select']);
+/** Helpers and events a household can choose from in the settings (helpers()). The browser gets only the ones it uses: keep(). */
+export const CHOSEN_DOMAINS = Object.freeze(['input_select', 'input_boolean', 'event']);
 const choosable = (id) => CHOSEN_DOMAINS.includes(String(id).split('.')[0]);
+/** An event that says somebody rings the doorbell, by its class: the browser gets it without a choice (doorbell.js). */
+const isBell = (id, cls) => String(id).startsWith('event.') && cls === 'doorbell';
 const moneyHelper = (id, st) => String(id).startsWith('input_number.') && MONEY.test(String((st && st.a && st.a.unit_of_measurement) || '').trim());
 
 /** The attribute names an entity of this domain may send to the browser. */
@@ -124,13 +127,14 @@ export function cleanState(compressed, id = '') {
  * Every state that may reach the browser, cleaned; the ones that may not are
  * left out: other domains, and entities the household withholds (hidden people).
  * So is one that cannot be read: it must not cost the browser all the others.
- * `needed`: the ids the dashboard reads (keep() of createHa); a helper goes out only when it is one.
+ * `needed`: the ids the dashboard reads (keep() of createHa); a helper or an event goes out only when it is one, or a doorbell.
  */
 function cleanAll(entries, withheld, needed, odd = () => {}) {
   const out = {};
   for (const [id, st] of entries) {
     try {
-      if (!(streamed(id) || moneyHelper(id, st) || (choosable(id) && needed.has(id))) || withheld.has(id)) continue;
+      const wanted = streamed(id) || moneyHelper(id, st) || (choosable(id) && needed.has(id)) || isBell(id, st && st.a && st.a.device_class);
+      if (!wanted || withheld.has(id)) continue;
       const clean = cleanState(st, id);
       if (clean) out[id] = clean;
     } catch (error) {
@@ -211,7 +215,7 @@ const domainOf = (e) => String(e.entity_id).split('.')[0];
 /** Private whatever it belongs to: people, phones, the network, cameras, alarm panels and locks. */
 const privateItself = (e) => PRIVATE_DOMAINS.includes(domainOf(e)) || PRIVATE_PLATFORMS.includes(e.platform)
   || (e.platform === 'zha' && PRIVATE_ZHA_KEYS.includes(e.translation_key))
-  || (domainOf(e) === 'binary_sensor' && PRIVATE_CLASSES.includes(e.device_class || e.original_device_class));
+  || (domainOf(e) === 'binary_sensor' && PRIVATE_CLASSES.includes(e.device_class));
 
 /**
  * What is private only because it sits on the device of a camera, alarm panel or lock, with those
@@ -223,11 +227,11 @@ export function privateParts(entities = []) {
     if (e.device_id && PART_OWNERS.includes(domainOf(e))) owners.set(e.device_id, [...(owners.get(e.device_id) || []), e.entity_id]);
   });
   return new Map(entities.filter((e) => owners.has(e.device_id) && !privateItself(e)
-    && !(domainOf(e) === 'sensor' && ROOM_READINGS.includes(e.device_class || e.original_device_class || e.translation_key)))
+    && !(domainOf(e) === 'sensor' && ROOM_READINGS.includes(e.device_class || e.translation_key)))
     .map((e) => [e.entity_id, owners.get(e.device_id)]));
 }
 
-/** The entity ids that are private data, from Home Assistant's entity registry. */
+/** The entity ids that are private data. `entities`: Home Assistant's entity registry, each with the device class of its state. */
 export function privateEntities(entities = []) {
   const parts = privateParts(entities);
   return new Set(entities.filter((e) => parts.has(e.entity_id) || privateItself(e)).map((e) => e.entity_id));
@@ -257,7 +261,7 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
   // A room groups a device's entities under its name (the user's name first).
   const named = new Map(devices.map((d) => [d.id, d.name_by_user || d.name || null]).filter(([, name]) => name));
   // The weather is read from its state; its name here is often the town.
-  const shown = entities.filter((e) => !e.disabled_by && streamed(e.entity_id) && !e.entity_id.startsWith('weather.') && !PARCEL_ID.test(e.entity_id));
+  const shown = entities.filter((e) => !e.disabled_by && (streamed(e.entity_id) || domainOf(e) === 'event') && !e.entity_id.startsWith('weather.') && !PARCEL_ID.test(e.entity_id));
   const deviceNames = {};
   shown.forEach((e) => { if (named.has(e.device_id)) deviceNames[e.device_id] = named.get(e.device_id); });
   return {
@@ -300,10 +304,14 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let since = null;
   let registry = null;
   let netRegistry = null; // UniFi and ZHA entries for the network map, never sent as they are
-  let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
-  let parts = new Map(); // what belongs to a camera, alarm panel or lock (privateParts)
+  // The device class of an entity is in its state: Home Assistant's list of entities leaves it out (as_partial_dict in its
+  // entity_registry.py), and an entity from YAML need not be in that list. The last one known counts.
+  const classes = new Map();
+  let entries = []; // the entity registry as it came
+  let facts = null; // privacy(), until one of the two changes
+  let statesSeen = false; // the first full list of states is in
   let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
-  const sentHelpers = new Set(); // the helpers browsers know
+  const sentHelpers = new Set(); // the helpers and events browsers know
   let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
   const contextListeners = new Set();
   let serviceCallerTaken = false;
@@ -392,8 +400,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       const [floors, areas, devices, entities] = (await Promise.all(LISTS.map((type) => command(type)))).map((list, i) => rows(list, LIST_KEYS[i]));
       registry = shapeRegistry({ floors, areas, devices, entities });
       netRegistry = keepNetworkRegistry({ devices, entities });
-      privateIds = privateEntities(entities);
-      parts = privateParts(entities);
+      entries = entities;
+      facts = null;
       hiddenIds = new Set(entities.filter((e) => e.hidden_by && !String(e.entity_id).startsWith('person.')).map((e) => e.entity_id));
       commandEntities = new Map(entities.filter((e) => COMMAND_DOMAINS.includes(String(e.entity_id).split('.')[0])).map((e) => [e.entity_id, {
         hidden: Boolean(e.hidden_by), disabled: Boolean(e.disabled_by),
@@ -469,6 +477,27 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     }
   }
 
+  function noteClass(id, st) {
+    const cls = st && st.a && st.a.device_class;
+    if (typeof cls !== 'string' || classes.get(id) === cls) return;
+    classes.set(id, cls);
+    facts = null;
+  }
+
+  /**
+   * ids: private data (privateEntities), for a person or an open household window only.
+   * parts: what belongs to a camera, alarm panel or lock (privateParts).
+   */
+  function privacy() {
+    if (!facts) {
+      const listed = new Set(entries.map((e) => e.entity_id));
+      const all = entries.map((e) => ({ ...e, device_class: classes.get(e.entity_id) || null }))
+        .concat([...classes].filter(([id]) => !listed.has(id)).map(([id, cls]) => ({ entity_id: id, device_class: cls })));
+      facts = { ids: privateEntities(all), parts: privateParts(all) };
+    }
+    return facts;
+  }
+
   /** What the dashboard reads although it is hidden or a helper; keep() is told which helpers there are. */
   const neededIds = () => keep([...states.keys()].filter(choosable));
 
@@ -480,9 +509,9 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     return out;
   }
 
-  /** Which helpers browsers were sent, so only those are named when they go. */
+  /** Which helpers and events browsers were sent, so only those are named when they go. */
   function remember(set) {
-    Object.keys(set).filter(isHelper).forEach((id) => sentHelpers.add(id));
+    Object.keys(set).filter((id) => !streamed(id)).forEach((id) => sentHelpers.add(id));
     return set;
   }
 
@@ -491,9 +520,9 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
 
   /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
   function shownRegistry() {
-    if (!registry) return null;
+    if (!registry || !statesSeen) return null;
     const needed = neededIds();
-    return withoutPrivate(registry, (id) => hiddenIds.has(id) && !needed.has(id));
+    return withoutPrivate(registry, (id) => !needed.has(id) && (hiddenIds.has(id) || (id.startsWith('event.') && !isBell(id, classes.get(id)))));
   }
 
   /** The context id of a compressed state or diff (a string, or { id }), for commands.js to match its calls. */
@@ -508,12 +537,15 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     if (fresh) {
       fresh = false;
       states.clear();
-      for (const [id, st] of Object.entries(event.a || {})) states.set(id, st);
+      for (const [id, st] of Object.entries(event.a || {})) { states.set(id, st); noteClass(id, st); }
+      statesSeen = true;
+      const listed = new Set(entries.map((e) => e.entity_id));
+      for (const id of classes.keys()) if (!states.has(id) && !listed.has(id)) classes.delete(id); // long gone
       followWeather();
       return queue({ reset: true });
     }
     const set = [];
-    for (const [id, st] of Object.entries(event.a || {})) { states.set(id, st); set.push(id); tellContext(st); }
+    for (const [id, st] of Object.entries(event.a || {})) { states.set(id, st); noteClass(id, st); set.push(id); tellContext(st); }
     for (const [id, diff] of Object.entries(event.c || {})) {
       const old = states.get(id);
       if (!old) continue;
@@ -525,6 +557,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       if ('lu' in add) next.lu = add.lu;
       for (const key of (diff && diff['-'] && diff['-'].a) || []) delete next.a[key];
       states.set(id, next);
+      noteClass(id, next);
       set.push(id);
     }
     for (const id of event.r || []) states.delete(id);
@@ -675,10 +708,10 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
      */
     guestRegistry(exempt = new Set()) {
       const shown = shownRegistry();
-      return shown && withoutPrivate(shown, (id) => !exempt.has(id) && (privateIds.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0])));
+      return shown && withoutPrivate(shown, (id) => !exempt.has(id) && (privacy().ids.has(id) || PRIVATE_DOMAINS.includes(id.split('.')[0])));
     },
-    privateIds: () => privateIds,
-    privateParts: () => parts,
+    privateIds: () => privacy().ids,
+    privateParts: () => privacy().parts,
     /** Registry facts about an entity a command may target, or null (commands.js). Never sent to a browser. */
     entity: (id) => commandEntities.get(id) || null,
     /** The state as Home Assistant sent it (commands.js checks capabilities and ranges). Never sent to a browser. */
@@ -712,12 +745,17 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     calendars: (chosen = []) => (calendarList ? calendarList.filter((c) => !hiddenIds.has(c.id) || chosen.includes(c.id)).map((c) => ({ ...c })) : null),
     /** The hours and days ahead (forecast.js), or null while Home Assistant's data does not arrive. */
     forecast: () => (arriving() ? forecast.get() : null),
-    /** The helpers a person can choose from in the settings: id and name only, or null while they are not known. */
+    /**
+     * The helpers and events a person can choose from in the settings, or null while they are not known: id and name
+     * only, and of an event the camera of the same device, which is most likely the one at the door.
+     */
     helpers() {
       if (!arriving()) return null;
       const needed = neededIds();
-      return [...states].filter(([id]) => choosable(id) && (!hiddenIds.has(id) || needed.has(id)))
-        .map(([id, st]) => ({ id, name: clearText(st && st.a && st.a.friendly_name, 80) || id }));
+      return [...states].filter(([id]) => choosable(id) && (!hiddenIds.has(id) || needed.has(id))).map(([id, st]) => {
+        const camera = id.startsWith('event.') && (privacy().parts.get(id) || []).find((owner) => owner.startsWith('camera.'));
+        return { id, name: clearText(st && st.a && st.a.friendly_name, 80) || id, ...(camera ? { camera } : {}) };
+      });
     },
     /** The path of a person's picture (avatar.js), or null. */
     personPicture(id) {

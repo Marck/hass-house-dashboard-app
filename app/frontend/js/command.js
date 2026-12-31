@@ -35,6 +35,12 @@ export function toCommand(name, arg, val, d) {
       if (!light || !light.dims || light.reachable === false || val === '' || !Number.isFinite(v)) return null;
       return one('light.turn_on', arg, { brightness_pct: Math.min(100, Math.max(1, v)) });
     }
+    case 'helper': {
+      const helper = (d.helpers || []).find((x) => x.id === arg);
+      return helper && helper.reachable ? one(helper.on ? 'input_boolean.turn_off' : 'input_boolean.turn_on', arg) : null;
+    }
+    case 'fav':
+      return d.speakers && d.speakers[val] && arg ? one('media_player.play_favourite', val, { favourite: arg }) : null;
     case 'switch':
       return sw ? one(sw.on ? 'switch.turn_off' : 'switch.turn_on', arg) : null;
     case 'power-on':
@@ -74,7 +80,7 @@ export function toCommand(name, arg, val, d) {
 
 /** What tapCommand says when everything is as asked already. */
 export const NOTHING = Object.freeze({});
-const MANY_MAX = 30; // the backend takes no more devices in one command
+export const MANY_MAX = 30; // the backend takes no more devices in one command
 
 /**
  * The command a tap asks for, also when it is for several devices: a room's
@@ -101,6 +107,51 @@ export function tapCommand(name, arg, val, d) {
       .filter((id) => d.climate[id].kind === kind && d.climate[id].on && !readOnlyEntity(d, id)), { hvac_mode: 'off' });
   }
   return toCommand(name, arg, val, d);
+}
+
+/**
+ * What puts the devices of a command back as they are now, before it is sent: a list of commands. Empty for one
+ * device (its own control is right there; `least` 1 for a sheet that names several things), and for a scene or a
+ * script, which can do anything.
+ */
+export function undoOf(cmd, d, least = 2) {
+  const name = cmd && cmd.command;
+  const all = name === 'light.all_off';
+  const ids = (all ? Object.keys(d.lights) : (cmd && cmd.entities) || []).filter((id) => !readOnlyEntity(d, id));
+  if (name === 'media_player.media_pause') return least > 1 ? [] : [{ command: 'media_player.media_play', entity: cmd.entity }];
+  if (!all && ids.length < least) return [];
+  const groups = new Map();
+  const add = (command, id, params) => {
+    const key = `${command} ${JSON.stringify(params || {})}`;
+    if (!groups.has(key)) groups.set(key, { command, entities: [], ...(params ? { params } : {}) });
+    groups.get(key).entities.push(id);
+  };
+  if (all || name === 'light.turn_off' || name === 'light.turn_on') {
+    ids.map((id) => [id, d.lights[id]]).filter(([, lamp]) => lamp && lamp.reachable !== false).forEach(([id, lamp]) => {
+      if (!lamp.on) { if (name === 'light.turn_on') add('light.turn_off', id); } // it was off and goes on
+      else if (name !== 'light.turn_on') add('light.turn_on', id, lamp.dims && lamp.brightness ? { brightness_pct: lamp.brightness } : null);
+    });
+  } else if (name === 'climate.set_hvac_mode') {
+    ids.forEach((id) => { const c = d.climate[id]; if (c && c.mode) add('climate.set_hvac_mode', id, { hvac_mode: c.on ? hvac(c.mode) : 'off' }); });
+  }
+  return [...groups.values()].flatMap((group) => Array.from({ length: Math.ceil(group.entities.length / MANY_MAX) }, (_, i) => ({
+    ...group, entities: group.entities.slice(i * MANY_MAX, (i + 1) * MANY_MAX),
+  })));
+}
+
+/** The demo does what a command says, in its own made-up house. */
+export function pretend(d, cmd) {
+  const { brightness_pct: level, hvac_mode: mode } = cmd.params || {};
+  const ids = cmd.entities || [cmd.entity];
+  if (cmd.command.startsWith('light.')) ids.forEach((id) => Object.assign(d.lights[id], { on: cmd.command === 'light.turn_on' }, level ? { brightness: level } : {}));
+  if (cmd.command === 'climate.set_hvac_mode') ids.forEach((id) => Object.assign(d.climate[id], mode === 'off' ? { on: false } : { on: true, mode: mode === 'fan_only' ? 'fan' : mode }));
+  if (cmd.command.startsWith('media_player.')) {
+    const temp = (d.tempGroups || []).find((g) => g.id === cmd.entity);
+    const group = d.speakers[cmd.entity];
+    const members = temp ? temp.members : [cmd.entity, ...((group && group.members) || [])];
+    const state = { 'media_player.media_pause': 'paused', 'media_player.media_play': 'playing', 'media_player.media_stop': 'idle' }[cmd.command];
+    if (state) members.filter((id) => d.speakers[id]).forEach((id) => { d.speakers[id].state = state; });
+  }
 }
 
 const REFUSALS = {

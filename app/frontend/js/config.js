@@ -65,6 +65,39 @@ export function parseAmount(value) {
   return amount <= COST_MAX ? amount : undefined;
 }
 
+/** Radio stations and streams with a button on the music card. The address stays with people: a paired device gets the names (config-store.js). */
+export const FAVS_MAX = 12;
+const FAV_URL_MAX = 500;
+/** An address a speaker can play: a web address, or one of Home Assistant's own media sources. The backend checks the same. */
+export function isMediaAddress(text) {
+  if (typeof text !== 'string' || text.length > FAV_URL_MAX || /[^!-~]/.test(text)) return false;
+  if (/^media-source:\/\/[a-z0-9_]+\/./.test(text)) return true;
+  try {
+    return ['http:', 'https:'].includes(new URL(text).protocol);
+  } catch (err) {
+    return false;
+  }
+}
+function normalizeFavs(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).flatMap((fav) => {
+    const name = cleanLabel(fav && fav.name);
+    if (!name || !isId(fav.id) || seen.has(fav.id) || (fav.url !== undefined && !isMediaAddress(fav.url))) return [];
+    seen.add(fav.id);
+    return [{ id: fav.id, name, ...(fav.url === undefined ? {} : { url: fav.url }) }];
+  }).slice(0, FAVS_MAX);
+}
+
+/** The doorbell: left out what follows by itself (doorbell.js); null is "none". */
+function normalizeDoorbell(raw) {
+  const pick = (key, domains) => {
+    const v = raw && typeof raw === 'object' ? raw[key] : undefined;
+    return v === null || (isId(v) && domains.includes(String(v).split('.')[0])) ? { [key]: v } : {};
+  };
+  const own = { ...pick('bell', ['event', 'binary_sensor']), ...pick('camera', ['camera']) };
+  return Object.keys(own).length ? { doorbell: own } : {};
+}
+
 /** Playback details on the music card that can be switched off. */
 export const MUSIC_SHOW = ['artwork', 'artist', 'room'];
 export const MUSIC_FLAGS = ['multi', 'overview'];
@@ -112,8 +145,8 @@ export function defaultConfig(d) {
     costs: defaultCosts(),
     net: { unifi: true, zigbee: true },
     music: defaultMusic(d),
-    // The demo's own scenes are buttons; in a real house a person chooses them.
-    entities: Object.fromEntries(Object.keys(d.scenes || {}).filter((id) => typeof d.scenes[id].nameKey === 'string').map((id) => [id, { commands: true }])),
+    // The demo's own scenes and helper are there; in a real house a person chooses them.
+    entities: Object.fromEntries([...Object.keys(d.scenes || {}).filter((id) => typeof d.scenes[id].nameKey === 'string'), ...(d.demoHelpers || []).map((x) => x.id)].map((id) => [id, { commands: true }])),
     people: { hidden: [] },
     // The demo's own calendars (named by a translation key) are on; a real house starts with none chosen.
     calendar: { ids: (d.calendars || []).filter((cal) => cal.nameKey).map((cal) => cal.id).slice(0, CALENDAR_MAX), colors: {} },
@@ -186,7 +219,7 @@ function defaultMusic(d) {
     members[id] = [...(d.speakers[id].members || [])];
   });
   // Tabs by default; the list replaces them when it is switched on. Never both.
-  return { multi: true, overview: false, players: all, names: {}, preferred: null, show: [...MUSIC_SHOW], members };
+  return { multi: true, overview: false, players: all, names: {}, preferred: null, show: [...MUSIC_SHOW], members, favs: normalizeFavs(d.demoFavs) };
 }
 
 /** The parts of a floor that are no room; floors: those before it, an id is used once. */
@@ -297,6 +330,7 @@ export function normalizeConfig(raw, d) {
       preferred: players.includes(m.preferred) ? m.preferred : null,
       show: Array.isArray(m.show) ? MUSIC_SHOW.filter((key) => m.show.includes(key)) : base.music.show,
       members,
+      favs: normalizeFavs(m.favs),
     };
   }
 
@@ -311,7 +345,7 @@ export function normalizeConfig(raw, d) {
   }));
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
   // Left out: the machines found by their id (machines.js), and the parcels shown.
-  const more = { ...(Array.isArray(raw.machines) ? { machines: ids(raw.machines).slice(0, MACHINES_MAX) } : {}), ...(raw.parcels === false ? { parcels: false } : {}) };
+  const more = { ...(Array.isArray(raw.machines) ? { machines: ids(raw.machines).slice(0, MACHINES_MAX) } : {}), ...(raw.parcels === false ? { parcels: false } : {}), ...normalizeDoorbell(raw.doorbell) };
   return { version: CONFIG_VERSION, floors, rooms, cards, cardsSeen: [...NEW_CARDS], places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, costs, net, music, entities: normalizeEntities(raw.entities), people, calendar, ...more };
 }
 
@@ -567,6 +601,49 @@ export const edit = {
     return true;
   },
   /** Back to the machines found by themselves. */
+  /** Returns what is wrong ('name', 'url', 'full') or null when it was added. */
+  addFavourite(cfg, name, url) {
+    const label = cleanLabel(name);
+    const address = String(url || '').trim();
+    if (!label) return 'name';
+    if (!isMediaAddress(address)) return 'url';
+    if (cfg.music.favs.length >= FAVS_MAX) return 'full';
+    const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'fav';
+    let id = base;
+    for (let n = 2; cfg.music.favs.some((fav) => fav.id === id); n += 1) id = `${base}_${n}`;
+    cfg.music.favs.push({ id, name: label, url: address });
+    return null;
+  },
+  removeFavourite(cfg, id) {
+    const at = cfg.music.favs.findIndex((fav) => fav.id === id);
+    if (at < 0) return false;
+    cfg.music.favs.splice(at, 1);
+    return true;
+  },
+  /** choices: what bellChoices() offers. The camera of the same device comes along. */
+  setBell(cfg, value, choices) {
+    const own = { ...(cfg.doorbell || {}) };
+    if (value === 'auto') { delete own.bell; delete own.camera; }
+    else if (value === '') own.bell = null;
+    else {
+      const choice = choices.find((x) => x.id === value);
+      if (!choice) return false;
+      own.bell = value;
+      if (choice.camera) own.camera = choice.camera;
+    }
+    cfg.doorbell = own;
+    if (!Object.keys(own).length) delete cfg.doorbell;
+    return true;
+  },
+  setBellCamera(cfg, value) {
+    if (value !== 'auto' && value !== '' && !(isId(value) && value.startsWith('camera.'))) return false;
+    const own = { ...(cfg.doorbell || {}) };
+    if (value === 'auto') delete own.camera;
+    else own.camera = value || null;
+    cfg.doorbell = own;
+    if (!Object.keys(own).length) delete cfg.doorbell;
+    return true;
+  },
   autoMachines(cfg) {
     if (!cfg.machines) return false;
     delete cfg.machines;

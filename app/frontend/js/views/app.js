@@ -8,6 +8,7 @@ import { roomConfigSheet, settingsSheet } from './editor.js';
 import { pinPad } from './lock.js';
 import { pin6Pad } from './tablet.js';
 import { groupSheet } from './music.js';
+import { leaveSheet } from './leave.js';
 import { onboardSheet } from './onboard.js';
 
 export const VIEWS = { home: homeView, energy: energyView, network: networkView };
@@ -20,6 +21,7 @@ function overlayOf(c) {
   if (s.onboard && !s.locked) return ['setup', () => onboardSheet(c)];
   if (s.settings && !s.locked) return ['settings', () => settingsSheet(c)];
   if (s.grouping) return ['speakers', () => groupSheet(c)];
+  if (s.leaving) return ['leave', () => leaveSheet(c)];
   if (s.room && d.rooms[s.room]) return s.roomCfg && !s.locked ? ['room settings', () => roomConfigSheet(c, s.room)] : ['room', () => roomSheet(c, s.room)];
   return null;
 }

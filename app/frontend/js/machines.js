@@ -52,7 +52,7 @@ export function machineChoices(states, helpers = []) {
   const uses = (id) => ['W', 'kW'].includes(states[id].a && states[id].a.unit_of_measurement);
   const own = Object.keys(states).filter((id) => MACHINE_DOMAINS.includes(id.split('.')[0]) && (MACHINE.test(id) || uses(id)));
   const named = own.map((id) => ({ id, name: nameText(states[id].a && states[id].a.friendly_name) || id }));
-  const more = helpers.filter((x) => x && typeof x.id === 'string' && !own.includes(x.id)).map((x) => ({ id: x.id, name: nameText(x.name) || x.id }));
+  const more = helpers.filter((x) => x && typeof x.id === 'string' && x.id.startsWith('input_select.') && !own.includes(x.id)).map((x) => ({ id: x.id, name: nameText(x.name) || x.id }));
   return [...more, ...named].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
 }
 

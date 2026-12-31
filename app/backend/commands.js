@@ -60,7 +60,7 @@ const LOOK_MS = 200;
 const BRIGHTNESS_OFF = 4; // of 255: a lamp rounds to its own steps
 
 // Media player features (Home Assistant's MediaPlayerEntityFeature).
-const FEATURE = { PAUSE: 1, VOLUME_SET: 4, PREVIOUS: 16, NEXT: 32, STOP: 4096, PLAY: 16384 };
+const FEATURE = { PAUSE: 1, VOLUME_SET: 4, PREVIOUS: 16, NEXT: 32, PLAY_MEDIA: 512, STOP: 4096, PLAY: 16384 };
 const supports = (bit) => (st) => ((Number(st.a && st.a.supported_features) || 0) & bit) === bit;
 const dims = (st) => {
   const modes = st.a && st.a.supported_color_modes;
@@ -78,11 +78,29 @@ const ELEVATED = 'elevated';
 // slow: only `reached` counts, and it gets longer (heating and air conditioning).
 // many: one request may name several entities, each checked as if it came alone.
 // enable: the household must have enabled the entity for commands; group: no entity, every one of a domain.
+// service, data: Home Assistant's service when it has another name, and what it is sent, made from the household's
+// configuration: null when what the browser named is not in it.
 const media = (bit) => ({ category: 'music', class: EVERYDAY, needs: supports(bit), params: {} });
 const lamp = (on) => (params, st) => st.s === (on ? 'on' : 'off')
   && (!on || params.brightness_pct === undefined || Math.abs(Number(st.a && st.a.brightness) - params.brightness_pct * 2.55) <= BRIGHTNESS_OFF);
 const mode = (key, list, more = {}) => ({ ...more, slow: true, category: 'climate', class: EVERYDAY, params: { [key]: { type: 'string', required: true, oneOf: listOf(list) } },
   reached: (params, st) => (key === 'hvac_mode' ? st.s : st.a && st.a[key]) === params[key] });
+/** An address a speaker can fetch by itself, or one of Home Assistant's own media sources (a radio station). */
+export const isMediaAddress = (text) => {
+  if (typeof text !== 'string' || text.length > 500 || /[^!-~]/.test(text)) return false;
+  if (/^media-source:\/\/[a-z0-9_]+\/./.test(text)) return true;
+  try {
+    return ['http:', 'https:'].includes(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+};
+/** What Home Assistant needs to play one of the household's favourites, or null when it is none. */
+function favouriteData({ favourite }, config) {
+  const favs = config && config.music && Array.isArray(config.music.favs) ? config.music.favs : [];
+  const fav = favs.find((f) => f && f.id === favourite);
+  return fav && isMediaAddress(fav.url) ? { media_content_type: 'music', media_content_id: fav.url, extra: { title: String(fav.name || '').slice(0, 40) } } : null;
+}
 export const COMMANDS = Object.freeze({
   'light.turn_on': { category: 'lights', class: EVERYDAY, many: true, reached: lamp(true), params: { brightness_pct: { type: 'integer', min: 1, max: 100, needs: dims } } },
   'light.turn_off': { category: 'lights', class: EVERYDAY, many: true, reached: lamp(false), params: {} },
@@ -93,6 +111,8 @@ export const COMMANDS = Object.freeze({
   'media_player.media_previous_track': media(FEATURE.PREVIOUS),
   'media_player.media_stop': media(FEATURE.STOP),
   'media_player.volume_set': { ...media(FEATURE.VOLUME_SET), params: { volume_level: { type: 'number', min: 0, max: 1, required: true } } },
+  // The browser names a favourite; the address is the household's and never comes from a request.
+  'media_player.play_favourite': { ...media(FEATURE.PLAY_MEDIA), service: 'play_media', data: favouriteData, params: { favourite: { type: 'string', required: true } } },
   'climate.set_temperature': {
     category: 'climate', class: EVERYDAY, slow: true,
     reached: (params, st) => Boolean(st.a) && Math.abs(st.a.temperature - params.temperature) < 0.01,
@@ -103,6 +123,9 @@ export const COMMANDS = Object.freeze({
   'climate.set_preset_mode': mode('preset_mode', 'preset_modes'),
   'switch.turn_on': { category: 'switches', class: ELEVATED, enable: true, params: {} },
   'switch.turn_off': { category: 'switches', class: ELEVATED, enable: true, params: {} },
+  // An on/off helper does whatever the household's automations make of it: only one a person chose.
+  'input_boolean.turn_on': { category: 'switches', class: ELEVATED, enable: true, params: {} },
+  'input_boolean.turn_off': { category: 'switches', class: ELEVATED, enable: true, params: {} },
   'scene.turn_on': { category: 'scenes', class: ELEVATED, confirm: true, enable: true, params: {} },
   // Answers once the script runs, not when it is finished. It can do anything in Home Assistant, also what has no
   // command here (locks, alarms, covers): only a script a person chose, without parameters.
@@ -479,6 +502,8 @@ export function createCommands({
     if (badParams) return badParams;
     if (!ha || !call || !ha.connected()) return answer(503, 'Home Assistant not connected');
     const params = { ...(request.params || {}) };
+    const serviceData = spec.data ? spec.data(params, household()) : params;
+    if (!serviceData) return answer(400, 'out of range');
     let targets;
     let left = 0; // of several, those that may not or cannot be switched: not sent, and not called done
     if (spec.group) {
@@ -521,7 +546,7 @@ export function createCommands({
     let calls;
     try {
       // All at once: one after the other, each waiting for its state, ten lamps took 15 seconds.
-      calls = await Promise.all(targets.map((entity) => send(domain, spec.group ? 'turn_off' : service, spec.group ? {} : params, entity)));
+      calls = await Promise.all(targets.map((entity) => send(domain, spec.group ? 'turn_off' : spec.service || service, spec.group ? {} : serviceData, entity)));
     } finally {
       // Home Assistant has them now: waiting for a slow device holds up nothing else, nor a newer command to it.
       inFlight -= 1;

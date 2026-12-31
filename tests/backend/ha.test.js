@@ -437,6 +437,69 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
   }
 });
 
+test('the device class comes from the state: Home Assistant\'s list has none, and an entity from YAML is not in it', async () => {
+  const sensor = (device_class, s = 'on') => ({ s, a: { friendly_name: 'X', ...(device_class ? { device_class } : {}) }, c: 'c', lc: 1 });
+  const row = (entity_id, device_id = null) => ({ entity_id, area_id: null, device_id, disabled_by: null, hidden_by: null, entity_category: null, name: null, original_name: entity_id, platform: 'x', translation_key: null });
+  const own = await startFakeHa({
+    states: {
+      'binary_sensor.front': sensor('lock'), 'binary_sensor.yaml': sensor('lock'), 'binary_sensor.window': sensor('window'), 'camera.nursery': { s: 'idle', a: {}, c: 'c', lc: 1 },
+      'sensor.nursery_temp': sensor('temperature', '19'), 'binary_sensor.nursery_seen': sensor('motion'),
+    },
+    data: { ...DATA, 'config/entity_registry/list': [row('binary_sensor.front'), row('binary_sensor.window'), row('camera.nursery', 'dev1'), row('sensor.nursery_temp', 'dev1'), row('binary_sensor.nursery_seen', 'dev1')] },
+  });
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast });
+  try {
+    assert.equal(ha.guestRegistry(), null);
+    ha.start();
+    await until(() => ha.states() && ha.guestRegistry());
+    const named = () => ha.guestRegistry().entities.map((e) => e.id).sort();
+    assert.deepEqual([...ha.privateIds()].sort(), ['binary_sensor.front', 'binary_sensor.nursery_seen', 'binary_sensor.yaml', 'camera.nursery']);
+    assert.deepEqual(named(), ['binary_sensor.window', 'sensor.nursery_temp']);
+    // One that comes later, one that changes, and one that is gone for a moment.
+    own.pushStates({ a: { 'binary_sensor.new': sensor('lock') }, c: { 'binary_sensor.window': { '+': { a: { device_class: 'lock' } } } }, r: ['binary_sensor.front'] });
+    await until(() => ha.privateIds().has('binary_sensor.new'));
+    assert.ok(ha.privateIds().has('binary_sensor.window') && ha.privateIds().has('binary_sensor.front'));
+    assert.deepEqual(named(), ['sensor.nursery_temp']);
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
+
+test('an event reaches a browser when it is a doorbell or chosen; the settings learn which camera is on its device', async () => {
+  const event = (cls) => ({ s: '2027-01-04T12:00:00+00:00', a: { friendly_name: 'Ring', event_type: 'ring', event_types: ['ring'], ...(cls ? { device_class: cls } : {}) }, c: 'c', lc: 5 });
+  const row = (entity_id, more = {}) => ({ entity_id, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, name: null, original_name: entity_id, platform: 'x', ...more });
+  const own = await startFakeHa({
+    states: { ...STATES, 'event.front': event('doorbell'), 'event.button': event(null), 'event.remote': event('button'), 'camera.front': { s: 'idle', a: {}, c: 'c', lc: 1 } },
+    data: {
+      ...DATA,
+      'config/device_registry/list': [...DATA['config/device_registry/list'], { id: 'dev_door', area_id: null, name: 'Front door' }],
+      'config/entity_registry/list': [...DATA['config/entity_registry/list'], row('event.front', { device_id: 'dev_door' }), row('event.button', { device_id: 'dev_door' }),
+        row('event.remote'), row('camera.front', { device_id: 'dev_door' })],
+    },
+  });
+  let chosen = [];
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast, keep: () => new Set(chosen) });
+  try {
+    ha.start();
+    await until(() => ha.states());
+    const events = () => Object.keys(ha.states()).filter((id) => id.startsWith('event.'));
+    assert.deepEqual(events(), ['event.front']);
+    assert.deepEqual(ha.states()['event.front'].a, { friendly_name: 'Ring', device_class: 'doorbell', event_type: 'ring' });
+    assert.deepEqual(ha.registry().entities.filter((e) => e.domain === 'event').map((e) => [e.id, e.device]), [['event.front', 'dev_door']]);
+    assert.ok(ha.privateIds().has('event.front'), 'as private as the camera beside it');
+    assert.ok(!ha.guestRegistry().entities.some((e) => e.domain === 'event'));
+    chosen = ['event.button'];
+    assert.deepEqual(events().sort(), ['event.button', 'event.front']);
+    const choices = ha.helpers();
+    assert.deepEqual(choices.filter((x) => x.camera).map((x) => [x.id, x.camera]), [['event.front', 'camera.front'], ['event.button', 'camera.front']]);
+    assert.ok(choices.some((x) => x.id === 'event.remote' && !x.camera));
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
+
 test('a list helper reaches a browser only when the dashboard uses it; a person can choose from all of them', async () => {
   const of = (s, name) => ({ s, a: { options: ['Idle', 'Running'], friendly_name: name }, c: 'c', lc: 5 });
   const own = await startFakeHa({
