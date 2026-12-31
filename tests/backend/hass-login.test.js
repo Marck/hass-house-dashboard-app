@@ -113,7 +113,7 @@ let server;
 let port;
 
 const make = (timeoutMs = 2_000) => createAuth({
-  publicUrl, insecure: true, now: () => clock, log: { warn: (m) => warnings.push(m) }, secret: OWN,
+  publicUrl, insecure: true, now: () => clock, log: { warn: (m) => warnings.push(m), info() {} }, secret: OWN,
   devices: createDevices({ store: jsonFile(join(site, 'data', 'devices.json')), now: () => clock }),
   sessions: createSessions({ store: jsonFile(file), now: () => clock }),
   provider: createHassLogin({

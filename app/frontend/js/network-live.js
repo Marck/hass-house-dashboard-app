@@ -11,6 +11,8 @@ export const SITE = 'site_01';
 const ZB_ICON = { light: 'bulb', climate: 'radiator', door: 'door', motion: 'walk', leak: 'drop', plug: 'plug', climate_sensor: 'gauge', other: 'chip' };
 const BANDS = ['wired', 'g5', 'g24', 'unknown'];
 const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+/** The entries of a list that say what they are. */
+const known = (list) => (Array.isArray(list) ? list.filter((x) => x && x.id) : []);
 const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
 /** Nothing yet, or nothing in Home Assistant: no source, and no demo data either. */
@@ -37,8 +39,8 @@ function speed(t, now) {
 }
 
 function unifi(u, t, now) {
-  if (!u || !Array.isArray(u.nodes) || !u.nodes.length) return null;
-  const nodes = u.nodes.map((n) => ({
+  if (!u || !known(u.nodes).length) return null;
+  const nodes = known(u.nodes).map((n) => ({
     id: String(n.id),
     nameKey: n.id === 'wired' ? 'net.node.wiredClients' : lit(text(n.name) || String(n.id)),
     typeKey: n.id === 'wired' ? 'net.type.portUnknown' : n.main ? 'net.type.router' : (text(n.model) ? lit(n.model) : 'net.type.device'),
@@ -49,7 +51,7 @@ function unifi(u, t, now) {
   const main = nodes.find((n) => !n.link) || nodes[0];
   main.link = null;
   nodes.sort((a, b) => Number(Boolean(a.link)) - Number(Boolean(b.link)));
-  const devices = (u.devices || []).map((v) => ({
+  const devices = known(u.devices).map((v) => ({
     id: String(v.id), nameKey: lit(text(v.name) || String(v.id)), icon: 'network',
     node: ids.has(String(v.node)) ? String(v.node) : main.id,
     band: BANDS.includes(v.band) ? v.band : 'unknown', online: v.online === true, traffic: false,
@@ -70,7 +72,7 @@ function zigbee(z) {
   // Home Assistant does not say which router a device uses, so the devices hang
   // off one group instead of a made-up mesh.
   const group = { id: 'zb_devices', nameKey: 'zb.devices', typeKey: 'zb.type.routesUnknown', link: 'zigbee' };
-  const devices = (z.devices || []).map((v) => {
+  const devices = known(z.devices).map((v) => {
     const out = {
       id: String(v.id), nameKey: lit(text(v.name) || String(v.id)), icon: ZB_ICON[v.kind] || 'chip',
       node: group.id, band: 'zb', online: v.online === true,

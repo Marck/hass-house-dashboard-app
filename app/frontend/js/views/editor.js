@@ -4,11 +4,11 @@ import { calendarSettings } from './calendar.js';
 import { dayFirst, esc } from '../util.js';
 import { icon } from '../icons.js';
 import { roomEntities, evStats, netModel, netStats, shownFloor } from '../model.js';
-import { COST_KEYS, COST_PERIODS, FEE_PERIODS, COST_SLOTS, costAt, costSpan, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
+import { COST_KEYS, COST_PERIODS, FEE_PERIODS, COST_SLOTS, costAt, costSpan, EV_SLOTS, EV_ACCEPTS, ENERGY_SLOTS, ENERGY_ACCEPTS, NET_SOURCES, DEMO_CARDS, hiddenCards, netSources, entityOption, personHidden } from '../config.js';
 import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../lock.js';
 import { costChoices, perOf } from '../costs.js';
 import { BUILD } from '../build-info.js';
-import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig } from './parts.js';
+import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig, pieces } from './parts.js';
 import { musicSettings } from './music.js';
 import { lookSelect, planGrid } from './plangrid.js';
 import { kindName, sceneSettings } from './scenes.js';
@@ -17,14 +17,14 @@ import { evValueText, SLOT_ICONS } from './ev.js';
 
 const KIND_ICONS = { camera: 'camera', scene: 'star', speaker: 'speaker', light: 'bulb', switch: 'power', climate: 'radiator', door: 'door', motion: 'walk', temp: 'gauge' };
 
-const iconBtn = (action, arg, val, ic, label, disabled = false) => `<button type="button" class="icon-btn is-small" aria-label="${label}"${disabled ? ' disabled' : ''} ${act(action, arg, val)}>${icon(ic)}</button>`;
+const iconBtn = (action, arg, val, ic, label, disabled = false, cls = '') => `<button type="button" class="icon-btn is-small${cls}" aria-label="${label}"${disabled ? ' disabled' : ''} ${act(action, arg, val)}>${icon(ic)}</button>`;
 
 const floorOptions = (c, current) => c.d.floors.map((fl) => ({ value: fl.id, label: floorName(c, fl), selected: fl.id === current }));
 
 /** Shown under the top bar while the card layout is being edited. */
 export function editBar(c) {
   const { s, cfg, t } = c;
-  const hidden = hiddenCards(cfg, s.view);
+  const hidden = hiddenCards(cfg, s.view).filter((id) => !(c.d.live && DEMO_CARDS.includes(id)));
   const add = hidden.map((id) => `<button type="button" class="btn" ${act('card-show', id)}>${icon('plus')}<span>${t(`card.${id}`)}</span></button>`).join('');
   return `<div class="banner is-edit" role="region" aria-label="${t('layout.title')}"><span class="ic-box">${icon('edit')}</span>
     <p><b>${t('layout.title')}</b><small>${t(hidden.length ? 'layout.hintHidden' : 'layout.hint')}</small></p>
@@ -41,11 +41,11 @@ export function planEditor(c) {
     const name = floorNameRaw(c, fl);
     const rooms = fl.rooms.map((id, ri) => {
       const rname = roomNameRaw(c, id);
-      return `<li class="ed-row"><span class="ic-box">${icon(d.rooms[id].icon)}</span><b class="ed-name">${esc(rname)}</b>
+      return `<li class="ed-row ed-room"><span class="ic-box">${icon(d.rooms[id].icon)}</span><b class="ed-name">${esc(rname)}</b>
         ${select({ label: t('edit.roomFloor', { name: rname }), input: 'room-floor', arg: id, options: floorOptions(c, fl.id) })}
         ${iconBtn('room-move', id, 'up', 'up', t('edit.moveUp', { name: rname }), ri === 0)}
         ${iconBtn('room-move', id, 'down', 'down', t('edit.moveDown', { name: rname }), ri === fl.rooms.length - 1)}
-        ${iconBtn('room-config', id, '', 'gear', t('edit.roomSettings', { name: rname }))}</li>`;
+        ${iconBtn('room-config', id, '', 'gear', t('edit.roomSettings', { name: rname }), false, ' ed-gear')}</li>`;
     }).join('');
     return `<section class="tile ed-floor">
       <header class="ed-row">${textInput(t('edit.floorName'), 'floor-label', fl.id, name)}
@@ -57,7 +57,7 @@ export function planEditor(c) {
     </section>`;
   }).join('');
   return `<div class="editor" role="group" aria-label="${t('edit.title')}">
-    <div class="editor-head"><h2>${t('edit.title')}</h2><button type="button" class="btn btn-solid" ${act('plan-edit', 'done')}><span>${t('common.done')}</span></button></div>
+    <div class="editor-head"><h2>${t('edit.title')}</h2><button type="button" class="btn btn-solid" ${act('plan-edit', 'done')}><span>${t('common.close')}</span></button></div>
     ${planGrid(c, shownFloor(d, c.s.floor))}
     <p class="muted">${t('edit.hint')}</p>${floors}
     <button type="button" class="btn btn-dashed" ${act('floor-add')}>${icon('plus')}<span>${t('edit.addFloor')}</span></button></div>`;
@@ -132,7 +132,7 @@ export function roomConfigSheet(c, id) {
     const control = e.via === 'manual'
       ? `<button type="button" class="btn" ${act('entity-drop', id, e.id)}><span>${t('roomcfg.remove')}</span></button>`
       : toggle({ on: !e.excluded, label: t('roomcfg.show', { name: ename }), action: 'entity-toggle', arg: id, val: e.id });
-    return `<li class="tile ed-row ed-wrap${e.excluded ? ' is-dim' : ''}"><span class="ic-box">${icon(KIND_ICONS[e.kind] || 'chip')}</span>
+    return `<li class="tile ed-row ed-wrap${e.excluded ? ' is-dim' : ''}"><span class="ic-box">${icon(e.kind === 'climate' && d.climate[e.id] && d.climate[e.id].kind === 'ac' ? 'snow' : KIND_ICONS[e.kind] || 'chip')}</span>
       <span class="ed-name"><b>${esc(ename)}</b><small>${e.kind === 'scene' ? kindName(t, e.id) : t(`entity.kind.${e.kind}`)} · <span class="mono">${showId(e.id)}</span></small><small>${source}</small></span>${control}
       ${entityOptions(c, e, ename)}</li>`;
   }).join('');
@@ -188,7 +188,7 @@ function lockSection({ s, t, f }) {
 }
 
 /** What the browser on this device can do, for checking a real tablet without a console. */
-function diagnosticsSection({ s, t }) {
+function diagnosticsSection({ s, t, tn, f }) {
   const diag = s.diag;
   if (!diag) return '';
   const rows = [
@@ -198,9 +198,13 @@ function diagnosticsSection({ s, t }) {
   ];
   const failed = diag.checks.filter((check) => !check.ok).length;
   const checks = diag.checks.map((check) => `<li class="${check.ok ? 'is-ok' : 'is-fail'}">${icon(check.ok ? 'check' : 'alert')}<span>${t(`diag.check.${check.id}`)}</span></li>`).join('');
+  // The pieces that could not be drawn and the data that could not be read (attempt.js): there is no console to look in.
+  const clock = (ms) => { const at = new Date(ms); return f.time(at.getHours(), at.getMinutes()); };
+  const broken = !(s.failed && s.failed.length) ? '' : `<h4 class="diag-failed">${t('diag.failed')}</h4><p class="muted">${t('diag.failedHint')}</p>
+      <ul class="diag-list is-failed">${s.failed.map((x) => `<li class="is-fail">${icon('alert')}<span><b class="mono">${esc(x.name)}</b> ${esc(x.message)} <small>${tn('diag.failedAt', x.times, { time: clock(x.at) })}</small></span></li>`).join('')}</ul>`;
   return `<section>${eyebrow(t('diag.title'), t(failed ? 'diag.someFail' : 'diag.allPass'))}
     <div class="tile"><dl class="kv">${rows.map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`).join('')}</dl>
-      <ul class="diag-list">${checks}</ul></div></section>`;
+      <ul class="diag-list">${checks}</ul>${broken}</div></section>`;
 }
 
 /** How long ago, or how long: minutes, then hours, then days. */
@@ -300,12 +304,11 @@ function costSettings({ s, d, cfg, t, tx, f }) {
         <p class="muted ed-gap">${t('settings.costs.fixedHint')}</p>${part(COST_KEYS.slice(COST_SLOTS.length))}` : ''}</section>`;
 }
 
-/** Application settings: this device, the household with its data sources, maintenance. Never a file. */
-export function settingsSheet(c) {
-  const { s, d, cfg, t, tx, f } = c;
+function evSettings(c) {
+  const { d, cfg, t, tx } = c;
+  if (d.live) return '';
   const all = evStats(d, { ev: { map: cfg.ev.map, hide: [] } });
   const evOn = cfg.cards.energy.includes('ev');
-
   const slots = EV_SLOTS.map((slot) => {
     const name = tx(`ev.slot.${slot}`);
     const mapped = cfg.ev.map[slot];
@@ -319,9 +322,14 @@ export function settingsSheet(c) {
       ${select({ label: t('settings.ev.entityFor', { name }), input: 'ev-map', arg: slot, options })}
       ${toggle({ on: Boolean(mapped) && !cfg.ev.hide.includes(slot), label: t('settings.ev.showStat', { name }), action: 'ev-stat', arg: slot, disabled: !mapped })}</li>`;
   }).join('');
+  return `<section id="set-ev">${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
+      <div class="tile ed-row"><span class="ic-box">${icon('car')}</span><span class="ed-name"><b>${t('settings.ev.show')}</b><small>${t('settings.ev.showHelp')}</small></span>
+        ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
+      ${evOn ? `<p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul>` : ''}</section>`;
+}
 
-  const sources = netSources(cfg);
-  // Live power on the energy screen: the Energy settings' sensor (auto), none, or one picked here.
+/** Live power on the energy screen: the Energy settings' sensor (auto), none, or one picked here. */
+function energySettings({ d, cfg, t, tx }) {
   const sensors = d.energySensors || {};
   const energyRows = ENERGY_SLOTS.map((slot) => {
     const name = tx(`energy.slot.${slot}`);
@@ -337,7 +345,10 @@ export function settingsSheet(c) {
       <span class="ed-name"><b>${esc(name)}</b><small>${t(chosen === 'auto' ? 'settings.energy.autoHelp' : (chosen === null ? 'settings.energy.off' : 'settings.energy.picked'))}</small></span>
       ${select({ label: t('settings.ev.entityFor', { name }), input: 'energy-map', arg: slot, options })}</li>`;
   }).join('');
+  return `<section>${eyebrow(t('settings.energy'))}<p class="muted">${t('settings.energy.hint')}</p><ul class="ed-list">${energyRows}</ul></section>`;
+}
 
+function netSettings({ s, d, cfg, t, tx, f }) {
   const sourceRows = NET_SOURCES.map((src) => {
     const on = cfg.net[src];
     const stats = on ? netStats(netModel(d, { net: { unifi: src === 'unifi', zigbee: src === 'zigbee' } }, src, s.site)) : null;
@@ -346,47 +357,57 @@ export function settingsSheet(c) {
       <span class="ed-name"><b>${t(`net.src.${src}`)}</b><small>${on ? '<i class="dot is-ok"></i> ' : ''}${status}</small></span>
       ${toggle({ on, label: t('settings.net.use', { name: tx(`net.src.${src}`) }), action: 'net-source', arg: src })}</li>`;
   }).join('');
-  const confirming = s.confirm === 'config';
+  return `<section id="set-net">${eyebrow(t('settings.net'))}<p class="muted">${t('settings.net.hint')}</p><ul class="ed-list">${sourceRows}</ul>
+      ${netSources(cfg).length ? '' : `<p class="menu-note is-warn">${t('settings.net.hidden')}</p>`}</section>`;
+}
 
-  const head = `<div><h2 id="sheet-title">${t('settings.title')}</h2><p class="lead">${t('settings.lead')}</p></div>`;
-  const device = `<section>${eyebrow(t('settings.device'))}${deviceChoices(c)}</section>`;
-  const rooms = `<section>${eyebrow(t('settings.rooms'))}<p class="muted">${t('settings.rooms.hint')}</p>
-      <div class="btn-row"><button type="button" class="btn" ${act('rooms-edit')}>${icon('edit')}<span>${t('settings.rooms.open')}</span></button></div></section>`;
-  // A paired tablet keeps its own settings; the household's are changed on a phone.
-  if (!canEditConfig(s)) {
-    return sheet(c, head, `${device}${accessSettings(c)}${lockSection(c)}
-      <section>${eyebrow(t('settings.household'))}<p class="menu-note">${t('settings.householdOnPhone')}</p></section>
-      ${diagnosticsSection(c)}${measuredSection(c)}${aboutSection(c)}`);
-  }
-  // Who the home screen shows; Home Assistant has every person, the household may not want all of them on a shared screen.
-  // Hidden people are withheld by the backend, so they are listed from the configuration with their registry name.
+/**
+ * Who the home screen shows; Home Assistant has every person, the household may not want all of them on a shared screen.
+ * Hidden people are withheld by the backend, so they are listed from the configuration with their registry name.
+ */
+function peopleSettings(c) {
+  const { d, cfg, t } = c;
   const known = new Set(d.people.map((p) => p.id));
   const hiddenRows = ((cfg.people && cfg.people.hidden) || []).filter((id) => !known.has(id) && id.startsWith('person.'))
     .map((id) => ({ id, nameKey: { text: (d.ha && d.ha.people && d.ha.people[id]) || id.split('.')[1] } }));
   const everyone = d.people.concat(hiddenRows);
-  const people = everyone.length ? `<section>${eyebrow(t('settings.people'))}<p class="muted">${t('settings.people.hint')}</p><ul class="ed-list">${everyone.map((p) => {
+  return everyone.length ? `<section>${eyebrow(t('settings.people'))}<p class="muted">${t('settings.people.hint')}</p><ul class="ed-list">${everyone.map((p) => {
     const name = c.tx(p.nameKey);
     return `<li class="tile ed-row"><span class="ic-box">${icon('user')}</span><span class="ed-name"><b>${t(p.nameKey)}</b></span>
       ${toggle({ on: !personHidden(cfg, p.id), label: t('settings.people.show', { name }), action: 'person-toggle', arg: p.id })}</li>`;
   }).join('')}</ul></section>` : '';
+}
+
+function backupSettings({ s, t }) {
+  const confirming = s.confirm === 'config';
+  return `<section>${eyebrow(t('settings.backup'))}<p class="muted">${t('settings.backup.hint')}</p>
+      <div class="btn-row"><button type="button" class="btn" ${act('config-export')}><span>${t('settings.backup.export')}</span></button>
+        <label class="btn file-btn"><input type="file" class="sr-only" accept="application/json,.json" aria-label="${t('settings.backup.import')}" data-input="config-import" data-fid="config-import:"><span>${t('settings.backup.import')}</span></label>
+        <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('config-reset')}><span>${t(confirming ? 'settings.backup.resetConfirm' : 'settings.backup.reset')}</span></button></div></section>`;
+}
+
+/** Application settings: this device, the household with its data sources, maintenance. Never a file. */
+export function settingsSheet(c) {
+  const { s, t } = c;
+  const head = `<div><h2 id="sheet-title">${t('settings.title')}</h2><p class="lead">${t('settings.lead')}</p></div>`;
+  const device = ['device', () => `<section>${eyebrow(t('settings.device'))}${deviceChoices(c)}</section>`];
+  const access = ['access', () => accessSettings(c)];
+  const lock = ['lock', () => lockSection(c)];
+  const about = [['diagnostics', () => diagnosticsSection(c)], ['measured', () => measuredSection(c)], ['about', () => aboutSection(c)]];
+  // A paired tablet keeps its own settings; the household's are changed on a phone.
+  if (!canEditConfig(s)) {
+    const onPhone = `<section>${eyebrow(t('settings.household'))}<p class="menu-note">${t('settings.householdOnPhone')}</p></section>`;
+    return sheet(c, head, pieces(c, 'settings', [device, access, lock, ['household', () => onPhone], ...about]));
+  }
+  const rooms = `<section>${eyebrow(t('settings.rooms'))}<p class="muted">${t('settings.rooms.hint')}</p>
+      <div class="btn-row"><button type="button" class="btn" ${act('rooms-edit')}>${icon('edit')}<span>${t('settings.rooms.open')}</span></button></div></section>`;
   const tab = SETTINGS_TABS.includes(s.settingsTab) ? s.settingsTab : SETTINGS_TABS[0];
   const tabs = `<div class="sheet-tabs">${seg(t('settings.title'), SETTINGS_TABS.map((id) => ({ label: t(`settings.tab.${id}`), on: id === tab, attrs: act('settings-tab', id) })), 'seg-full')}</div>`;
   const part = {
-    device: () => `${device}${lockSection(c)}`,
-    household: () => `${accessSettings(c)}${rooms}${people}${calendarSettings(c)}${sceneSettings(c)}<section id="set-ev">${eyebrow(t('card.ev'), t(evOn ? 'common.on' : 'common.off'))}
-      <div class="tile ed-row"><span class="ic-box">${icon('car')}</span><span class="ed-name"><b>${t('settings.ev.show')}</b><small>${t('settings.ev.showHelp')}</small></span>
-        ${toggle({ on: evOn, label: t('settings.ev.show'), action: 'card-toggle', arg: 'ev' })}</div>
-      ${evOn ? `<p class="muted ed-gap">${t('settings.ev.hint')}</p><ul class="ed-list">${slots}</ul>` : ''}</section>
-    <section>${eyebrow(t('settings.energy'))}<p class="muted">${t('settings.energy.hint')}</p><ul class="ed-list">${energyRows}</ul></section>
-    ${costSettings(c)}
-    <section id="set-net">${eyebrow(t('settings.net'))}<p class="muted">${t('settings.net.hint')}</p><ul class="ed-list">${sourceRows}</ul>
-      ${sources.length ? '' : `<p class="menu-note is-warn">${t('settings.net.hidden')}</p>`}</section>
-    ${musicSettings(c)}`,
-    care: () => `<section>${eyebrow(t('settings.backup'))}<p class="muted">${t('settings.backup.hint')}</p>
-      <div class="btn-row"><button type="button" class="btn" ${act('config-export')}><span>${t('settings.backup.export')}</span></button>
-        <label class="btn file-btn"><input type="file" class="sr-only" accept="application/json,.json" aria-label="${t('settings.backup.import')}" data-input="config-import" data-fid="config-import:"><span>${t('settings.backup.import')}</span></label>
-        <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('config-reset')}><span>${t(confirming ? 'settings.backup.resetConfirm' : 'settings.backup.reset')}</span></button></div></section>
-    ${diagnosticsSection(c)}${measuredSection(c)}${aboutSection(c)}`,
+    device: [device, lock],
+    household: [access, ['rooms', () => rooms], ['people', () => peopleSettings(c)], ['calendars', () => calendarSettings(c)], ['scenes', () => sceneSettings(c)],
+      ['ev', () => evSettings(c)], ['energy', () => energySettings(c)], ['costs', () => costSettings(c)], ['network', () => netSettings(c)], ['music', () => musicSettings(c)]],
+    care: [['backup', () => backupSettings(c)], ...about],
   }[tab];
-  return sheet(c, head, `${tabs}${part()}`, { cls: ' has-tabs' });
+  return sheet(c, head, `${tabs}${pieces(c, 'settings', part)}`, { cls: ' has-tabs' });
 }

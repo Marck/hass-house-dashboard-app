@@ -22,7 +22,7 @@ This serves the demo, which holds synthetic data only.
 
 An iPad has no console, so the dashboard reports on itself. A paired device has no tabs in its settings: Diagnostics, Measured on this device and About are further down the same page. Unlock it first; a locked tablet does not open the settings.
 
-- **A red bar at the top** means a script error. It shows the message and the file. On a blank page this is the first thing to look for.
+- **A red bar at the top** means a script error. It shows the message and the file, and × closes it. On a blank page this is the first thing to look for.
 - **Settings (gear), Maintenance, Diagnostics** lists the browser, the screen size, the layout in use, and a pass or fail per browser feature the dashboard needs.
 - **Settings, Maintenance, Measured on this device** shows how fast it is, beside the budgets below: opening, the answer to a tap, switching, and coming back after a break. Also since when the page is open without a reload, and how often it was opened in 7 days, with how many of those for a new version. Only times and counts, kept on the device. The taps, switching and breaks start again with each reload.
 - **Settings, Maintenance, About** shows the version and the commit. Compare the commit with the repository to be sure the device runs what you think it runs.

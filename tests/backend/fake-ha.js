@@ -22,6 +22,7 @@ export const DATA = {
     { entity_id: 'switch.setting_one', area_id: 'living', device_id: null, name: 'Auto update', disabled_by: null, hidden_by: null, entity_category: 'config' },
     { entity_id: 'calendar.family_one', area_id: null, device_id: null, name: null, original_name: 'Family', disabled_by: null, hidden_by: null },
     { entity_id: 'calendar.off_one', area_id: null, device_id: null, name: 'Off', disabled_by: 'user', hidden_by: null },
+    { entity_id: 'calendar.hidden_one', area_id: null, device_id: null, name: 'Hidden', disabled_by: null, hidden_by: 'user' },
   ],
 };
 
@@ -130,6 +131,8 @@ export async function startFakeHa({ token = TOKEN, data = DATA, states = STATES,
     received,
     /** Sends a state message ({ a, c, r }) to every subscriber. */
     pushStates: (event) => { for (const sub of subscribers) sub.say({ id: sub.id, type: 'event', event }); },
+    /** Sends any message at all, as JSON. */
+    pushRaw: (msg) => { for (const sub of subscribers) sub.say(msg); },
     sent,
     /** The event types the client subscribed to. */
     eventTypes,

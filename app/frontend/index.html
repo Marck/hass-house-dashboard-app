@@ -7,7 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e9efed">
+  <meta name="apple-mobile-web-app-title" content="Dashboard">
   <title>Home dashboard</title>
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/app.css">
   <script src="js/boot.js"></script>
@@ -15,7 +18,7 @@
 <body>
   <div id="app"><noscript>This dashboard needs JavaScript. Dit dashboard heeft JavaScript nodig.</noscript></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <div id="fatal" class="fatal" role="alert"></div>
+  <div id="fatal" class="fatal"><span id="fatal-text" role="alert"></span><button type="button" id="fatal-close" aria-label="Close">×</button></div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

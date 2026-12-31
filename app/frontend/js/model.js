@@ -64,20 +64,18 @@ function lookOf(def, look) {
 export function applyConfig(d, cfg) {
   // Per-entity options (read-only, ignore when unavailable), for the views and summaries.
   d.entityOptions = cfg.entities || {};
-  d.rooms = {};
-  d.floors = cfg.floors.map((fl) => {
+  const all = {};
+  const floors = cfg.floors.map((fl) => {
     const rooms = fl.rooms.map((id) => {
       const found = roomEntities(d, cfg.rooms[id]);
       const shown = found.list.filter((e) => !e.excluded);
       const refs = (kind) => shown.filter((e) => e.kind === kind).map((e) => e.id);
-      const first = (kind) => {
-        const hit = shown.find((e) => e.kind === kind);
-        return hit ? d.ha.entities[hit.id] : null;
-      };
-      const door = first('door');
+      // A room can have several doors and windows: an open one counts, then one that does not answer.
+      const doors = refs('door').map((ref) => d.ha.entities[ref].door).filter(Boolean);
+      const door = doors.find((x) => x.open) || doors.find((x) => x.unknown) || doors[0];
       const motion = roomMotion(d, shown);
       const temp = refs('temp').filter((ref) => !coldInside(ref, d.ha.entities[ref])).map((ref) => d.ha.entities[ref])[0];
-      d.rooms[id] = {
+      all[id] = {
         icon: 'door',
         size: [3, 3],
         ...d.roomDefs[id],
@@ -91,18 +89,19 @@ export function applyConfig(d, cfg) {
         speakers: refs('speaker'),
         cameras: refs('camera'),
         scenes: refs('scene'),
-        door: door ? door.door : undefined,
+        door,
         motion: motion.state,
         history: motion.history,
         temp: temp ? temp.temp : undefined,
         missingAreas: found.missingAreas,
         missingEntities: found.missingEntities,
       };
-      return d.rooms[id];
+      return all[id];
     });
     layoutFloor(rooms, fl.parts);
     return { ...d.floorDefs[fl.id], id: fl.id, label: fl.label, rooms: [...fl.rooms], parts: fl.parts || [] };
   });
+  Object.assign(d, { rooms: all, floors });
 }
 
 /**
@@ -153,9 +152,17 @@ export function roomSummary(d, id) {
     unavailable,
     available: states.filter((s) => s !== 'unavailable').length,
     doorOpen,
+    doorUnknown: Boolean(room.door && room.door.unknown),
     missing,
     attention: unavailable > 0 || doorOpen || missing > 0,
   };
+}
+
+/** What the heating, or the air conditioning, does as a whole; 'unavailable' when none of it answers, null in a house without. */
+function together(list) {
+  if (!list.length) return null;
+  if (list.some((c) => c.on)) return 'on';
+  return list.every((c) => c.unavailable) ? 'unavailable' : 'off';
 }
 
 export function homeSummary(d) {
@@ -167,11 +174,13 @@ export function homeSummary(d) {
   return {
     doorsOpen: ids.filter((id) => d.rooms[id].door && d.rooms[id].door.open),
     doors: ids.filter((id) => d.rooms[id].door),
+    doorsUnknown: ids.filter((id) => d.rooms[id].door && d.rooms[id].door.unknown),
     motionNow: ids.filter((id) => d.rooms[id].motion === 'now'),
+    lights: lights.length,
     lightsOn: lights.filter((s) => s === 'on').length,
     unreachable: lightIds.filter((id, i) => lights[i] === 'unavailable' && !ignoredOffline(d, id)).length,
-    acOn: climate.some((c) => c.kind === 'ac' && c.on),
-    heatingOn: climate.some((c) => c.kind === 'heating' && c.on),
+    ac: together(climate.filter((c) => c.kind === 'ac')),
+    heating: together(climate.filter((c) => c.kind === 'heating')),
   };
 }
 

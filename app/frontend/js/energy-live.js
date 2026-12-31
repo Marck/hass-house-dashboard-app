@@ -5,6 +5,7 @@
 import { COST_PERIODS, COST_SLOTS } from './config.js';
 import { currencyOf, moneyOf, spanStart } from './costs.js';
 import { numeric } from './live.js';
+import { nameText } from './util.js';
 
 const OFF = ['unavailable', 'unknown'];
 const POWER = { W: 1, kW: 1000, MW: 1e6 };
@@ -57,7 +58,7 @@ export function energySensors(states, names = {}) {
   for (const [id, st] of Object.entries(states)) {
     const a = (st && st.a) || {};
     if (!id.startsWith('sensor.') || !POWER_CLASSES.includes(a.device_class)) continue;
-    out[id] = { name: names[id] || a.friendly_name || id, cls: a.device_class, unit: typeof a.unit_of_measurement === 'string' ? a.unit_of_measurement : '' };
+    out[id] = { name: names[id] || nameText(a.friendly_name) || id, cls: a.device_class, unit: typeof a.unit_of_measurement === 'string' ? a.unit_of_measurement : '' };
   }
   return out;
 }
@@ -73,7 +74,7 @@ export function moneyEntities(states, names = {}, totals = []) {
     const money = /^(sensor|input_number)\./.test(id) && st ? moneyOf(st.a) : null;
     if (!money) continue;
     const value = OFF.includes(st.s) ? undefined : numeric(st.s);
-    out[id] = { name: names[id] || st.a.friendly_name || id, value: value === undefined ? null : value, ...money, ...(totals.includes(id) ? { total: true } : {}) };
+    out[id] = { name: names[id] || nameText(st.a.friendly_name) || id, value: value === undefined ? null : value, ...money, ...(totals.includes(id) ? { total: true } : {}) };
   }
   return out;
 }
@@ -166,7 +167,8 @@ function houseUse(s, of, solarOf = of) {
 export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}) {
   // The totals are of the day they were counted on: shortly after midnight that is still yesterday.
   const countedAt = snap && Number.isFinite(snap.at) ? new Date(snap.at) : now;
-  const s = snap || { solar: [], grid: [], battery: [], gas: [], water: [], home: [], devices: [], today: {}, forecast: null };
+  // What an answer lacks (one of another version, just after a release) counts as not configured.
+  const s = { solar: [], grid: [], battery: [], gas: [], water: [], home: [], devices: [], today: {}, forecast: null, ...snap };
   const today = (id) => (id && Number.isFinite(s.today[id]) ? s.today[id] : null);
   const solar = slot(states, map.solar, () => sum(s.solar.map((x) => settingsPower(states, x.power))));
   const grid = slot(states, map.grid, () => sum(s.grid.map((x) => settingsPower(states, x.power))));
@@ -179,6 +181,10 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
     const parts = [solar, grid, s.battery.length ? battPower : 0];
     return parts.every((v) => v !== null) && (solar !== null || grid !== null) ? Math.max(0, parts.reduce((a, b) => a + b, 0)) : null;
   });
+
+  // Sensors for the power now are there, but none of them answers: that is something else than none chosen.
+  const chosen = (key, list) => (map[key] === 'auto' ? list.some((x) => x.power) : Boolean(map[key]));
+  const silent = [house, solar, grid].every((v) => v === null) && (chosen('solar', s.solar) || chosen('grid', s.grid) || chosen('house', s.home));
 
   const solarToday = s.solar.length ? sum(s.solar.map((x) => today(x.energy))) : null;
   const imported = s.grid.length ? sum(s.grid.flatMap((g) => g.import.map(today))) : null;
@@ -225,6 +231,7 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
   return {
     energy: {
       live: true,
+      silent,
       house,
       solar,
       grid,

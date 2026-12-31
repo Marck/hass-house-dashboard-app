@@ -76,6 +76,10 @@ export function withTabletChange(tablet, id, change) {
   return { ...tablet, tablets: { ...tablet.tablets, [id]: next } };
 }
 
+/** Whether this person signed in long ago for what needs a recent sign-in, and then the way to do it again. */
+export const signInAgain = ({ s, t }, key) => (s.tablet && s.tablet.recent === false
+  ? `<p class="menu-note is-warn">${t(key)} <button type="button" class="btn is-small" ${act('sign-in-again')}><span>${t('tablet.signInAgain')}</span></button></p>` : '');
+
 /** What a person sets for one tablet: rights, how it unlocks, both PINs, lock now. */
 export function tabletPanel(c, id) {
   const { s, t } = c;
@@ -92,9 +96,10 @@ export function tabletPanel(c, id) {
   const pinRow = (which) => row('lock', t(`tablet.pin.${which}`), t(tab.pins[which] ? 'tablet.pin.set' : 'tablet.pin.none'),
     `<span class="btn-row"><button type="button" class="btn" ${act('tablet-pin', id, which)}${off ? ' disabled' : ''}><span>${t(tab.pins[which] ? 'tablet.pin.change' : 'tablet.pin.add')}</span></button>
       ${tab.pins[which] ? `<button type="button" class="btn" ${act('tablet-pin-remove', id, which)}${off ? ' disabled' : ''}><span>${t('tablet.pin.remove')}</span></button>` : ''}</span>`, ' ed-wrap');
-  const again = recent ? '' : `<p class="menu-note is-warn">${t('tablet.recent')} <button type="button" class="btn is-small" ${act('sign-in-again')}><span>${t('tablet.signInAgain')}</span></button></p>`;
-  return `<div class="tablet-panel">${again}
-    <p class="muted">${t(`tablet.level.${tab.level}`)}${tab.pinsOff ? ` ${t('tablet.pinsOff')}` : ''}</p>
+  // Its PINs went off after too many tries, and it unlocks with one: only a person can open it again.
+  const shut = tab.method === 'pin' && !tab.pins.unlock;
+  return `<div class="tablet-panel">${signInAgain(c, 'tablet.recent')}
+    <p class="muted">${t(`tablet.level.${tab.level}`)}${tab.pinsOff ? ` ${t('tablet.pinsOff')}` : ''}${shut ? ` ${t('tablet.shut')}` : ''}</p>
     ${eyebrow(t('tablet.rights'))}${rights}
     ${eyebrow(t('tablet.unlock'))}<div class="tile ed-row ed-wrap">${method}${idle}</div>
     ${pinRow('unlock')}${pinRow('household')}

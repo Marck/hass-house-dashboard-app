@@ -44,7 +44,7 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
     const [x, y, w, h] = item.pos;
     const on = item === chosen;
     const [across, down] = nameSpot(items, item);
-    return `<button type="button" class="ed-item is-${item.look || item.kind}${standsOn(item) ? ' is-up' : ''}${on ? ' is-on' : ''}" aria-pressed="${on}" data-item="${item.id}" data-pos="${item.pos.join()}" data-drag="plan"
+    return `<button type="button" class="ed-item is-${item.look || item.kind}${standsOn(item) ? ' is-up' : ''}${on ? ' is-on' : ''}" aria-pressed="${on}" data-item="${esc(item.id)}" data-pos="${item.pos.join()}" data-drag="plan"
       data-style="left:${pct(x + margin, cols)};top:${pct(y + margin, rows)};width:${pct(w, cols)};height:${pct(h, rows)};justify-content:${FLEX[across]};align-items:${FLEX[down]}" ${act('plan-pick', item.id)}><span>${esc(item.name)}</span>${on && !item.fixed ? '<i class="ed-corner" data-drag="size" aria-hidden="true"></i>' : ''}</button>`;
   }).join('');
 

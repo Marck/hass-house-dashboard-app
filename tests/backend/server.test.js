@@ -50,6 +50,8 @@ test('serves the frontend with the hardening headers', async () => {
     assert.equal(res.headers['content-security-policy'], "frame-ancestors 'none'");
     assert.equal(res.headers['referrer-policy'], 'no-referrer');
     assert.equal(res.headers['cache-control'], 'no-cache');
+    assert.equal(res.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.equal(res.headers['permissions-policy'], 'camera=(), geolocation=(), microphone=()');
   }
   assert.match((await get('/js/a.js')).headers['content-type'], /^text\/javascript/);
 });
@@ -99,6 +101,23 @@ test('nothing outside the site is served', async () => {
   assert.equal(resolvePath(root, '/../secret.txt'), null);
   assert.equal(resolvePath(root, '/%2e%2e/secret.txt'), null);
   assert.equal(resolvePath(`${root}`, '/../site-other/x'), null, 'a sibling with the same prefix is outside');
+});
+
+test('an address that is none answers 400, and is no error on the log', async () => {
+  for (const path of ['///', '//', '//:', '//[']) assert.equal((await get(path)).status, 400, path);
+});
+
+test('live data without sign-in is only for this machine by its own name', async () => {
+  const live = createServer(createHandler({ mode: 'live', root, log: { error() {} } }));
+  await new Promise((done) => live.listen(0, '127.0.0.1', done));
+  const { port: at } = live.address();
+  const ask = (host) => new Promise((done) => request({ host: '127.0.0.1', port: at, path: '/api/info', headers: { host } }, (res) => { res.resume(); done(res.statusCode); }).end());
+  try {
+    for (const host of [`127.0.0.1:${at}`, `localhost:${at}`, 'LOCALHOST', `[::1]:${at}`]) assert.equal(await ask(host), 200, host);
+    for (const host of ['dashboard.example', `localhost.example:${at}`, '127.0.0.1.example', 'localhost:']) assert.equal(await ask(host), 403, host);
+  } finally {
+    live.close();
+  }
 });
 
 test('settings: demo by default, and a demo holds no Home Assistant credential', () => {

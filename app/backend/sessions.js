@@ -8,6 +8,11 @@ import { createHash, randomBytes } from 'node:crypto';
 
 const hash = (id) => createHash('sha256').update(id).digest('base64url');
 const DAY = 24 * 3600 * 1000;
+/** What gives lasting access (rights, PINs, a new device, commands back on) asks for a sign-in no longer ago than this. */
+export const RECENT_SIGN_IN_MS = 10 * 60_000;
+export const signedInRecently = (who, now) => Boolean(who) && who.kind === 'person' && Number.isFinite(who.signedIn) && now - who.signedIn <= RECENT_SIGN_IN_MS;
+/** A person in the log: the same one every time, without saying who. */
+export const opaqueSub = (sub) => createHash('sha256').update(String(sub)).digest('hex').slice(0, 8);
 export const SESSION_IDLE_DAYS = 7;
 export const SESSION_MAX_DAYS = 30;
 // Writing on every request would wear the volume; an hour is precise enough

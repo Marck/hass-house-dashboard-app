@@ -1,7 +1,7 @@
 // First-run setup, one step at a time. Every step can be skipped and every
 // choice is also in the settings afterwards.
 import { esc } from '../util.js';
-import { commandsSettings, tabletPanel, tabletSelf } from './tablet.js';
+import { commandsSettings, signInAgain, tabletPanel, tabletSelf } from './tablet.js';
 import { textInput } from './parts.js';
 import { icon } from '../icons.js';
 import { LANGS } from '../i18n/index.js';
@@ -66,14 +66,15 @@ function devicesLive(c) {
     return `${eyebrow(t('devices.heading'))}${row('link', t('devices.thisOne'), esc(s.me.name), '', '')}${tabletSelf(c)}`;
   }
   const f = s.pairForm || { code: '', name: '' };
-  const form = row('link', t('onboard.pair.title'), t('devices.help'),
+  const again = signInAgain(c, 'devices.recent');
+  const form = again + row('link', t('onboard.pair.title'), t('devices.help'),
     `<span class="pair-fields">${textInput(t('devices.code'), 'pair-code', '', f.code).replace('autocapitalize="sentences"', 'autocapitalize="characters" placeholder="ABCD EFGH"')}
       ${textInput(t('devices.name'), 'pair-name', '', f.name).replace('autocomplete="off"', `autocomplete="off" placeholder="${t('devices.namePlaceholder')}"`)}</span>
-      <button type="button" class="btn" ${act('device-approve')}><span>${t('devices.approve')}</span></button>`, ' ed-wrap');
+      <button type="button" class="btn"${again ? ' disabled' : ''} ${act('device-approve')}><span>${t('devices.approve')}</span></button>`, ' ed-wrap');
   // Each tablet's lock and rights (step 10), opened one at a time.
   const panel = (id) => (s.tabletOpen === id ? tabletPanel(c, id) : '');
   const list = (s.devices || []).map((d) => row('link', esc(d.name),
-    t('devices.lastUsed', { date: new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) }),
+    t('devices.lastUsed', { date: c.f.stamp(new Date(d.lastSeen)) }),
     `<span class="btn-row">${s.tablet && s.tablet.tablets && s.tablet.tablets[d.id] ? `<button type="button" class="btn${s.tabletOpen === d.id ? ' is-on' : ''}" aria-pressed="${s.tabletOpen === d.id}" ${act('tablet-open', d.id)}><span>${t('tablet.settings')}</span></button>` : ''}
       <button type="button" class="btn" ${act('device-rename', d.id)}><span>${t('devices.rename')}</span></button>
       <button type="button" class="btn" ${act('device-revoke', d.id)}><span>${t('devices.remove')}</span></button></span>`, ' ed-wrap') + panel(d.id));
@@ -113,11 +114,11 @@ function rooms(c) {
   return `<p class="muted">${t('onboard.rooms.help')}</p>${floors}`;
 }
 
-function features({ cfg, t }) {
+function features({ d, cfg, t }) {
   const item = (ic, key, on, action, arg) => row(ic, t(`onboard.features.${key}`), t(`onboard.features.${key}Help`),
     toggle({ on, label: t(`onboard.features.${key}`), action, arg }));
   return `<div class="ed-list">${item('speakers', 'speakers', cfg.music.multi, 'speakers-flag', 'multi')}
-    ${item('car', 'ev', cfg.cards.energy.includes('ev'), 'card-toggle', 'ev')}
+    ${d.live ? '' : item('car', 'ev', cfg.cards.energy.includes('ev'), 'card-toggle', 'ev')}
     ${item('router', 'unifi', cfg.net.unifi, 'net-source', 'unifi')}
     ${item('chip', 'zigbee', cfg.net.zigbee, 'net-source', 'zigbee')}</div>
     <p class="muted ed-gap">${t('onboard.features.help')}</p>`;

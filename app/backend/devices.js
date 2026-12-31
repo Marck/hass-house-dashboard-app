@@ -14,21 +14,31 @@ const DAY = 24 * 3600 * 1000;
 export const DEVICE_IDLE_DAYS = 3;
 const TOUCH_EVERY = 3600 * 1000;
 
-/** A JSON document in one file. Writes go to a temporary file and are renamed into place. */
-export function jsonFile(path, log = console) {
+/**
+ * A JSON document in one file. Writes go to a temporary file and are renamed into place.
+ *
+ * Only a file that was never there reads as null. One that is there but cannot be read (a volume that does
+ * not answer) stops the start: as if it were empty, the next save would wipe it, and until then nothing
+ * would be hidden, read-only or locked by a PIN. A damaged one does the same with `must`, for what protects
+ * something; without it the start is empty (no session, no paired device: closed).
+ */
+export function jsonFile(path, log = console, { must = false } = {}) {
   return {
     read() {
       try {
         return JSON.parse(readFileSync(path, 'utf8'));
       } catch (error) {
-        if (error.code !== 'ENOENT') log.warn(`store: ${path} unreadable (${error.code || error.name}), starting empty`);
+        if (error.code === 'ENOENT') return null;
+        if (error.code) throw new Error(`${path} cannot be read (${error.code})`, { cause: error });
+        if (must) throw new Error(`${path} is damaged: put back a copy of it, or remove it to start without`, { cause: error });
+        log.warn(`store: ${path} is damaged, starting empty`);
         return null;
       }
     },
     write(value) {
       mkdirSync(dirname(path), { recursive: true });
       const tmp = `${path}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 });
+      writeFileSync(tmp, JSON.stringify(value), { mode: 0o600, flush: true }); // on the disk before it takes the old one's place
       renameSync(tmp, path);
     },
   };

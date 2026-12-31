@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFakeHa, TOKEN } from './fake-ha.js';
 
@@ -64,5 +67,25 @@ test('a running demo serves no Home Assistant data', async () => {
     }
   } finally {
     child.kill();
+  }
+});
+
+test('the settings, or the locks and rights, that cannot be read stop the start and stay as they are', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hhd-data-'));
+  const sign = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://id.invalid/', OIDC_CLIENT_ID: 'x', OIDC_CLIENT_SECRET: 'not-real', PUBLIC_URL: 'https://dash.invalid', DATA_DIR: dir };
+  try {
+    for (const name of ['config.json', 'commands.json']) {
+      const path = join(dir, name);
+      writeFileSync(path, '{"revision":4,"conf');
+      const { child, exited, output } = run({ ...sign, PORT: String(await freePort()), HOST: '127.0.0.1' });
+      const code = await within(exited, 5000);
+      if (code === 'timeout') child.kill();
+      assert.equal(code, 1, `${name}: ${output()}`);
+      assert.match(output(), new RegExp(`Not started: .*${name.replace('.', '\\.')} is damaged`));
+      assert.equal(readFileSync(path, 'utf8'), '{"revision":4,"conf', 'kept, to repair');
+      rmSync(path);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -12,6 +12,7 @@ const PATH = /^\/(local|api\/image\/serve)\/[A-Za-z0-9._~\-/]{1,200}$/;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 export const AVATAR_MAX_BYTES = 1_000_000;
 const CACHE_MS = 10 * 60_000;
+const MISS_MS = 30_000; // no picture: often Home Assistant that is starting
 const FETCH_MS = 10_000;
 
 /** The path of a person's picture, or null when it is not one Home Assistant serves pictures from. */
@@ -57,7 +58,7 @@ export function createAvatars({ base, token, fetchImpl = globalThis.fetch, now =
     async get(path) {
       if (avatarPath(path) !== path) return null;
       const hit = cache.get(path);
-      if (hit && now() - hit.at < CACHE_MS) return hit.image;
+      if (hit && now() - hit.at < (hit.image ? CACHE_MS : MISS_MS)) return hit.image;
       const image = await load(path);
       cache.set(path, { at: now(), image });
       return image;

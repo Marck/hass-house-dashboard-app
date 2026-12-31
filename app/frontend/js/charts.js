@@ -129,7 +129,7 @@ export function sunArc(progress) {
 export function thermoScale(c, f, nowLabel, uid) {
   const w = 400;
   const x = (v) => 24 + ((v - c.min) / (c.max - c.min)) * 352;
-  const xt = x(c.target);
+  const xt = x(clamp(c.target, c.min, c.max));
   const base = 84;
   const bump = (px) => base - 26 * Math.exp(-(((px - xt) / 30) ** 2));
   let ticks = '';
@@ -142,7 +142,8 @@ export function thermoScale(c, f, nowLabel, uid) {
   for (let px = 12; px <= w - 12; px += 4) curve += `${px === 12 ? 'M' : 'L'}${px},${bump(px).toFixed(1)}`;
   let labels = '';
   for (let v = c.min; v <= c.max; v += 2) {
-    if (Math.abs(v - c.target) > 1.5) labels += `<text class="chart-text" x="${x(v).toFixed(1)}" y="14" text-anchor="middle">${f.num(v)}</text>`;
+    // The target stands in this row too, larger: a number it would touch goes.
+    if (Math.abs(x(v) - xt) > 40) labels += `<text class="chart-text" x="${x(v).toFixed(1)}" y="14" text-anchor="middle">${f.num(v)}</text>`;
   }
   const xc = x(clamp(c.current, c.min, c.max));
   const anchor = xc < 60 ? 'start' : xc > w - 60 ? 'end' : 'middle';

@@ -6,7 +6,9 @@
 // Read-only: nothing here sends anything. Parts that are not live yet
 // (watering) are left out by the views.
 
+import { attempt } from './attempt.js';
 import { emptyNetwork } from './network-live.js';
+import { nameText } from './util.js';
 
 /** A name that is shown as is, not looked up as a translation key. */
 export const lit = (text) => ({ text: String(text) });
@@ -67,7 +69,7 @@ export function kindOf(id, attrs) {
 
 // The name Home Assistant shows (friendly_name: device and entity name together); the registry's own
 // name is often only the part after the device's name ("Indicator 1").
-export const nameOf = (entity, state) => (state && state.a && state.a.friendly_name) || entity.name || entity.id;
+export const nameOf = (entity, state) => nameText(state && state.a && state.a.friendly_name) || nameText(entity.name) || entity.id;
 
 /** The name without its device's name in front, for a tile under that device's heading; null when it has none. */
 export function shortName(full, device) {
@@ -108,7 +110,8 @@ export function buildLive(d, registry, states) {
   const floors = [...registry.floors].sort((a, b) => (a.level ?? 99) - (b.level ?? 99));
   d.floorDefs = {};
   floors.forEach((fl) => {
-    d.floorDefs[fl.id] = { nameKey: lit(fl.name), tabKey: lit(fl.name), rooms: [], level: Number.isFinite(fl.level) ? fl.level : null };
+    const name = lit(nameText(fl.name) || fl.id);
+    d.floorDefs[fl.id] = { nameKey: name, tabKey: name, rooms: [], level: Number.isFinite(fl.level) ? fl.level : null };
   });
   d.roomDefs = {};
   d.ha = { areas: {}, devices: {}, entities: {}, people: {} };
@@ -123,10 +126,11 @@ export function buildLive(d, registry, states) {
     d.ha.devices[id] = { name: String(name), nameKey: lit(name) };
   });
   registry.areas.forEach((a) => {
-    d.ha.areas[a.id] = { nameKey: lit(a.name) };
+    const name = nameText(a.name) || a.id;
+    d.ha.areas[a.id] = { nameKey: lit(name) };
     const floor = a.floor && d.floorDefs[a.floor] ? a.floor : 'floor_other';
     const floorName = d.floorDefs[floor] && d.floorDefs[floor].nameKey;
-    d.roomDefs[a.id] = { nameKey: lit(a.name), icon: roomIcon(a.name), outdoor: isOutside(a.name, floorName && floorName.text), size: [3, 3], areas: [a.id] };
+    d.roomDefs[a.id] = { nameKey: lit(name), icon: roomIcon(name), outdoor: isOutside(name, floorName && floorName.text), size: [3, 3], areas: [a.id] };
     if (!d.floorDefs[floor]) d.floorDefs[floor] = { nameKey: 'floor.other', tabKey: 'floor.other', rooms: [] };
     d.floorDefs[floor].rooms.push(a.id);
   });
@@ -135,7 +139,7 @@ export function buildLive(d, registry, states) {
   });
   // Home Assistant without a single area: one empty floor, or there would be nothing to draw.
   if (!Object.keys(d.floorDefs).length) d.floorDefs.floor_other = { nameKey: 'floor.other', tabKey: 'floor.other', rooms: [] };
-  registry.entities.forEach((e) => {
+  registry.entities.forEach((e) => attempt(`entity/${e.id}`, () => {
     const st = states[e.id];
     // A hidden person's state stays in the backend; the settings still list them by their registry name.
     if (e.domain === 'person') d.ha.people[e.id] = e.name || null;
@@ -148,7 +152,7 @@ export function buildLive(d, registry, states) {
     const short = device ? shortName(name, d.ha.devices[device].name) : null;
     const named = e.area ? null : areaByName(kind, name, registry.areas);
     d.ha.entities[e.id] = { kind, area: named ? named.id : e.area, ...(named ? { byName: true } : {}), name, ...(device ? { device } : {}), ...(short ? { short } : {}), ...(e.group === true ? { group: true } : {}), ...(held ? { held: true } : {}) };
-  });
+  }));
   // Not live yet: no camera event in a real house. The network
   // starts empty, not as the demo's, until the backend's map arrives.
   d.live = true;
@@ -158,6 +162,8 @@ export function buildLive(d, registry, states) {
   d.camera = { roomId: null };
   d.weather = null;
   d.weathers = {};
+  // Home Assistant can know a device before it has a state, or without ever giving one: it is there, and unavailable.
+  removeStates(d, Object.keys(d.ha.entities).filter((id) => !states[id]));
   applyStates(d, states);
 }
 
@@ -168,7 +174,7 @@ export function buildLive(d, registry, states) {
  */
 export function personOf(id, st) {
   const s = st && st.s;
-  const name = (st && st.a && st.a.friendly_name) || id.split('.')[1];
+  const name = nameText(st && st.a && st.a.friendly_name) || id.split('.')[1];
   // The picture itself comes from the backend (/api/ha/avatar); the state only says there is one.
   const base = { id, nameKey: lit(name), picture: Boolean(st && st.a && st.a.picture === true) };
   if (s === 'home') return { ...base, state: 'home' };
@@ -182,8 +188,16 @@ function setPerson(d, id, st) {
   const at = d.people.findIndex((x) => x.id === id);
   if (at < 0) d.people.push(p);
   // A state without a name (a removed person) keeps the name shown so far.
-  else d.people[at] = st && st.a && st.a.friendly_name ? p : { ...p, nameKey: d.people[at].nameKey };
+  else d.people[at] = nameText(st && st.a && st.a.friendly_name) ? p : { ...p, nameKey: d.people[at].nameKey };
   d.people.sort((a, b) => a.nameKey.text.localeCompare(b.nameKey.text));
+}
+
+const GONE = Object.freeze({ s: 'unavailable', a: Object.freeze({}) });
+
+/** The lowest and highest target temperature. A range no heater has (the wrong way round, thousands of degrees) is not used. */
+function targetRange(a) {
+  const [min, max] = [num(a.min_temp) ?? 7, num(a.max_temp) ?? 35];
+  return max > min && max - min <= 200 ? { min, max } : { min: 7, max: 35 };
 }
 
 /** Update every live entity from the states (all of them, or the ones that changed). */
@@ -213,12 +227,11 @@ function setWeather(d, id, st) {
 }
 
 export function applyStates(d, states, now = Date.now() / 1000) {
-  Object.keys(states).forEach((id) => {
-    if (id.startsWith('person.')) return setPerson(d, id, states[id]);
-    if (id.startsWith('weather.')) return setWeather(d, id, states[id]);
+  const apply = (id, st) => {
+    if (id.startsWith('person.')) return setPerson(d, id, st);
+    if (id.startsWith('weather.')) return setWeather(d, id, st);
     const e = d.ha.entities[id];
-    if (!e) return;
-    const st = states[id];
+    if (!e) return undefined;
     const a = (st && st.a) || {};
     const nameKey = lit(e.name);
     const ok = usable(st);
@@ -238,9 +251,9 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       d.climate[id] = {
         kind: modes.includes('cool') ? 'ac' : 'heating', nameKey, on: ok && st.s !== 'off', unavailable: !ok,
         mode: st && st.s !== 'off' ? modeName(st.s) : (modes.find((m) => m !== 'off') || 'heat'),
-        current: num(a.current_temperature), target: ok && d.picked && d.picked[id] ? d.picked[id].target : num(a.temperature), min: num(a.min_temp) ?? 7, max: num(a.max_temp) ?? 35,
-        step: num(a.target_temp_step) || 0.5, settable: num(a.temperature) !== undefined, fan: a.fan_mode, presets: {},
-        modes: modes.filter((m) => m !== 'off'), fans: Array.isArray(a.fan_modes) ? a.fan_modes : [], // only what this device can do
+        current: num(a.current_temperature), target: ok && d.picked && d.picked[id] ? d.picked[id].target : num(a.temperature), ...targetRange(a),
+        step: num(a.target_temp_step) > 0 ? a.target_temp_step : 0.5, settable: num(a.temperature) !== undefined, fan: a.fan_mode, presets: {},
+        modes: modes.filter((m) => m !== 'off'), fans: Array.isArray(a.fan_modes) ? a.fan_modes.filter(nameText) : [], // only what this device can do
         // What the device does right now, and a low/high range for devices that keep one (heat_cool).
         action: ok && typeof a.hvac_action === 'string' ? a.hvac_action : null,
         range: num(a.target_temp_low) !== undefined && num(a.target_temp_high) !== undefined ? [a.target_temp_low, a.target_temp_high] : null,
@@ -251,7 +264,7 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       const suggested = (e.group === true || a.device_class === 'speaker') && a.restored !== true;
       d.speakers[id] = {
         kind: e.group === true ? 'group' : 'speaker', suggested, nameKey, state: ok ? (PLAYER[st.s] || 'unavailable') : 'unavailable',
-        titleKey: a.media_title ? lit(a.media_title) : null, artistKey: a.media_artist ? lit(a.media_artist) : null, art: null,
+        titleKey: nameText(a.media_title) ? lit(a.media_title) : null, artistKey: nameText(a.media_artist) ? lit(a.media_artist) : null, art: null,
         volume: ok && d.picked && d.picked[id] ? d.picked[id].target : Math.round((num(a.volume_level) || 0) * 100),
         features: Object.keys(FEATURE).filter((f) => bits & FEATURE[f]),
       };
@@ -263,13 +276,16 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       const area = d.ha.areas[e.area];
       const short = area && shortName(e.name, area.nameKey.text);
       d.scenes[id] = { nameKey, shortKey: short ? lit(short) : null, reachable: ok, running: ok && st.s === 'running' };
-    } else if (e.kind === 'door') e.door = { nameKey, open: on };
+    } else if (e.kind === 'door') e.door = { nameKey, open: on, unknown: !on && !(st && st.s === 'off') }; // a sensor that does not answer never says "closed"
     else if (e.kind === 'motion') {
       e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion
       e.motion = on ? 'now' : (e.since && now - e.since < RECENT_S ? 'recent' : null);
     }
     else if (e.kind === 'temp') e.temp = ok ? numeric(st.s) : undefined;
-  });
+    return undefined;
+  };
+  // One entity that cannot be read is shown as unavailable; the others go on.
+  Object.keys(states).forEach((id) => attempt(`entity/${id}`, () => apply(id, states[id]), () => apply(id, GONE)));
 }
 
 /** "Motion recently" ends RECENT_S after the movement stopped, also when nothing else changes. */
@@ -282,7 +298,7 @@ export function ageMotion(d, now = Date.now() / 1000) {
 /** Entities the stream says are gone: shown as unavailable, never silently kept as they were. */
 export function removeStates(d, ids) {
   const gone = {};
-  ids.forEach((id) => { gone[id] = { s: 'unavailable', a: {} }; });
+  ids.forEach((id) => { gone[id] = GONE; });
   applyStates(d, gone);
 }
 

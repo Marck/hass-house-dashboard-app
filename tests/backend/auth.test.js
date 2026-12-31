@@ -41,8 +41,19 @@ function idpHandler(req, res) {
     return json(200, {
       issuer: issuer.href, authorization_endpoint: `${issuer.origin}/o/authorize`, token_endpoint: `${issuer.origin}/o/token`,
       jwks_uri: `${issuer.origin}/o/jwks`, response_types_supported: ['code'], id_token_signing_alg_values_supported: ['RS256'],
-      userinfo_endpoint: `${issuer.origin}/o/userinfo`,
+      userinfo_endpoint: `${issuer.origin}/o/userinfo`, revocation_endpoint: `${issuer.origin}/o/revoke`,
     });
+  }
+  if (url.pathname === '/o/revoke' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      if (idp.down || !String(req.headers.authorization || '').startsWith('Basic ')) return json(503, {});
+      idp.refresh.delete(new URLSearchParams(body).get('token'));
+      res.writeHead(200);
+      return res.end();
+    });
+    return undefined;
   }
   if (url.pathname === '/o/token' && req.method === 'POST') {
     let body = '';
@@ -98,6 +109,7 @@ function idpHandler(req, res) {
 
 const site = mkdtempSync(join(tmpdir(), 'hhd-auth-'));
 const warnings = [];
+const infos = [];
 let devices;
 let clock = Date.now();
 let server;
@@ -110,12 +122,13 @@ before(async () => {
   writeFileSync(join(site, 'index.html'), '<!doctype html><title>t</title>');
   writeFileSync(join(site, 'welcome.html'), '<!doctype html><title>w</title>');
   writeFileSync(join(site, 'pair.html'), '<!doctype html><title>p</title>');
+  writeFileSync(join(site, 'icon.png'), 'icon');
   devices = createDevices({ store: jsonFile(join(site, 'data', 'devices.json')), now: () => clock });
   const auth = createAuth({
     devices,
     issuer, publicUrl: new URL('http://dashboard.test'), clientId: 'dashboard', clientSecret: SECRET,
     sessions: createSessions({ store: jsonFile(join(site, 'data', 'sessions.json')), now: () => clock }),
-    insecure: true, now: () => clock, log: { warn: (m) => warnings.push(m) },
+    insecure: true, now: () => clock, log: { warn: (m) => warnings.push(m), info: (m) => infos.push(m) },
   });
   server = createServer(createHandler({ mode: 'demo', root: site, auth }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
@@ -167,6 +180,7 @@ test('without a session: pages go to sign-in, the API answers 401, health stays 
   assert.equal((await call('/')).headers.location, '/welcome.html');
   assert.equal((await call('/welcome.html')).status, 200, 'the sign-in choice is open');
   assert.equal((await call('/pair.html')).status, 200, 'the pairing page is open');
+  assert.equal((await call('/icon.png')).status, 200, 'a phone fetches the icon for its Home Screen without the session');
   assert.equal((await call('/api/devices')).status, 401);
   assert.equal((await call('/index.html')).status, 302);
   assert.equal((await call('/api/me')).status, 401);
@@ -374,6 +388,18 @@ test('only a signed-in person approves; a device cannot pair or remove devices',
   assert.equal((await call('/api/devices', { cookie: device })).status, 403);
   const id = JSON.parse((await call('/api/devices', { cookie: person })).body).devices[0].id;
   assert.equal((await call(`/api/devices/${id}`, { method: 'DELETE', cookie: device, headers: ORIGIN })).status, 403);
+});
+
+test('letting a device in asks for a sign-in in the last 10 minutes', async () => {
+  clock -= 10 * 60 * 1000 + 1;
+  const person = await signIn();
+  clock = Date.now();
+  const { code, pairCookie } = await startPairing();
+  const late = await approve(person, code);
+  assert.deepEqual([late.status, JSON.parse(late.body).error], [403, 'needs a recent sign-in (within 10 minutes)']);
+  assert.deepEqual(JSON.parse((await call('/auth/pair/poll', { cookie: pairCookie })).body), { status: 'pending' }, 'the device waits');
+  assert.equal((await approve(await signIn(), code)).status, 200, 'after signing in again');
+  assert.deepEqual(JSON.parse((await call('/auth/pair/poll', { cookie: pairCookie })).body), { status: 'approved' });
 });
 
 test('a wrong code is refused, and guessing stops after five misses', async () => {
@@ -652,19 +678,51 @@ test('with an access group, sign-in itself needs the group', async () => {
     return get(`/auth/callback?code=${code}&state=${q.get('state')}`, { cookie: valueOf(cookieOf(res, 'hhd_login')) });
   };
   try {
+    idp.refresh.clear();
     idp.groups = ['someone-else'];
     const refused = await signIn5();
     assert.equal(refused.statusCode, 403, 'not in the group: no session');
     assert.equal(cookieOf(refused, 'hhd_session'), undefined);
     assert.equal(auth5.sessionCount(), 0);
+    assert.equal(idp.refresh.size, 0, 'and the refresh token was given back');
     idp.groups = ['dashboard-users'];
-    assert.equal((await signIn5()).statusCode, 303);
+    const back = await signIn5();
+    assert.equal(back.statusCode, 303);
     assert.equal(auth5.sessionCount(), 1);
+    // Signing out gives the refresh token back at the provider; one that is down does not keep anyone signed in.
+    const leave = (cookie) => new Promise((done) => request({ host: '127.0.0.1', port: srv.address().port, path: '/auth/logout', method: 'POST', headers: { cookie } }, (res) => { res.resume(); done(res.statusCode); }).end());
+    assert.equal(idp.refresh.size, 1);
+    assert.equal(await leave(valueOf(cookieOf(back, 'hhd_session'))), 204);
+    for (let i = 0; i < 100 && idp.refresh.size; i += 1) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(idp.refresh.size, 0, 'no token stays valid after signing out');
+    const again = await signIn5();
+    idp.down = true;
+    assert.equal(await leave(valueOf(cookieOf(again, 'hhd_session'))), 204);
+    assert.equal(auth5.sessionCount(), 0);
   } finally {
     idp.groups = ['dashboard-users'];
+    idp.down = false;
     srv.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the log says that someone signed in or out and what they did to a device, never who, which name or which code', async () => {
+  infos.length = 0;
+  const person = await signIn();
+  const { code } = await pairDevice(person, 'Attic screen');
+  const { id } = JSON.parse((await call('/api/devices', { cookie: person })).body).devices.find((d) => d.name === 'Attic screen');
+  await call(`/api/devices/${id}`, { method: 'PATCH', cookie: person, headers: ORIGIN, body: { name: 'Cellar screen' } });
+  await call(`/api/devices/${id}`, { method: 'DELETE', cookie: person, headers: ORIGIN });
+  await call('/auth/logout', { method: 'POST', cookie: await signIn(), headers: ORIGIN });
+  await call('/auth/logout-everywhere', { method: 'POST', cookie: person, headers: ORIGIN });
+  const who = /person ([0-9a-f]{8})/.exec(infos[0])[1];
+  assert.deepEqual(infos, [
+    `sign-in: person ${who} signed in`, `devices: a device approved by person ${who}`, `devices: tablet ${id} paired`,
+    `devices: tablet ${id} renamed by person ${who}`, `devices: tablet ${id} removed by person ${who}`,
+    `sign-in: person ${who} signed in`, `sign-out: person ${who}`, `sign-out: person ${who}, everywhere`,
+  ]);
+  for (const secret of ['user-1', 'Test Person', 'Attic', 'Cellar', code, valueOf(person)]) assert.ok(!infos.join('\n').includes(secret));
 });
 
 test('sign out everywhere ends every session of that person, only from this site', async () => {
@@ -687,6 +745,9 @@ test('a sealed refresh token opens only with the same key and unchanged', () => 
   raw[raw.length - 1] ^= 1;
   assert.equal(one.open(raw.toString('base64url')), null);
   assert.notEqual(one.seal('token-value'), sealed, 'a new nonce each time');
+  const empty = Buffer.from(one.seal(''), 'base64url');
+  assert.equal(one.open(empty.toString('base64url')), '');
+  assert.equal(one.open(empty.subarray(0, 16).toString('base64url')), null, 'only the first 4 bytes of the seal');
 });
 
 test('OIDC_ACCESS_GROUP is optional and must be a name', () => {

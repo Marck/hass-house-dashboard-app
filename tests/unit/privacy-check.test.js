@@ -3,7 +3,8 @@
 // file does not trip the check itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readable, scanText } from '../../scripts/privacy-check.mjs';
+import { readFileSync } from 'node:fs';
+import { lookedAt, readable, scanText } from '../../scripts/privacy-check.mjs';
 
 const j = (sep, ...parts) => parts.join(sep);
 const found = (text, file = 'docs/x.md') => scanText(file, text).map((p) => p.split(': ').pop());
@@ -42,6 +43,13 @@ test('a report names the file, line and check, never the matched text', () => {
   const report = scanText('docs/x.md', `one\nat ${secret}`);
   assert.deepEqual(report, ['docs/x.md:2: IPv4 address']);
   assert.ok(!report.join().includes(secret));
+});
+
+test('a picture passes only as the exact file someone looked at', () => {
+  const icon = readFileSync(new URL('../../app/frontend/icon.png', import.meta.url));
+  assert.ok(lookedAt('app/frontend/icon.png', icon));
+  assert.ok(!lookedAt('app/frontend/icon.png', Buffer.concat([icon, Buffer.from('x')])), 'changed');
+  assert.ok(!lookedAt('docs/plan.png', icon), 'another place');
 });
 
 test('a file it cannot read is reported instead of skipped: a photo holds a place, an archive anything', () => {

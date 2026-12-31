@@ -52,6 +52,10 @@ test('createAvatars: fetched from Home Assistant with the token, raster images u
     answer = a;
     assert.equal(await avatars.get(`/local/b${i}.png`), null, JSON.stringify({ ...a, body: undefined }));
   }
+  answer = {};
+  assert.equal(await avatars.get('/local/b2.png'), null, 'not asked again at once');
+  now += 31_000;
+  assert.ok(await avatars.get('/local/b2.png'), 'a picture that did not come is asked for again after half a minute');
   assert.equal(await avatars.get('/api/states'), null);
   assert.equal(calls.filter((c) => c.url.endsWith('/api/states')).length, 0, 'a path that is not a picture is never fetched');
 });
@@ -70,13 +74,14 @@ test('/api/ha/avatar: the picture from Home Assistant, 404 without one, 401 sign
     'person.one': { s: 'home', a: { friendly_name: 'One', entity_picture: 'https://elsewhere.invalid/local/images/one.png' }, lc: 1 },
     'person.two': { s: 'home', a: { friendly_name: 'Two' }, lc: 1 },
     'person.three': { s: 'home', a: { friendly_name: 'Three', entity_picture: '/api/config' }, lc: 1 },
+    'person.hidden': { s: 'home', a: { friendly_name: 'Hidden', entity_picture: '/local/images/hidden.png' }, lc: 1 },
   };
   const own = await startFakeHa({ data: DATA, states, http: (req, res) => {
     seen.push({ url: req.url, host: req.headers.host, auth: req.headers.authorization });
     res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PNG.length });
     res.end(PNG);
   } });
-  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet });
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet, withhold: () => new Set(['person.hidden']) });
   const avatars = createAvatars({ base: own.url.replace(/^ws/, 'http').replace(/api\/websocket$/, ''), token: () => TOKEN });
   let signedIn = true;
   // A person: a tablet needs its household window for pictures (authorization.test.js).
@@ -99,7 +104,7 @@ test('/api/ha/avatar: the picture from Home Assistant, 404 without one, 401 sign
     assert.equal((await get('/api/ha/avatar/person.one', { 'If-None-Match': '"other"' })).status, 200);
     assert.ok(one.body.equals(PNG));
     assert.deepEqual(seen, [{ url: '/local/images/one.png', host: new URL(own.url).host, auth: `Bearer ${TOKEN}` }], 'fetched from Home Assistant itself, with the token');
-    for (const id of ['person.two', 'person.three', 'person.nobody', 'light.lamp_one', '..%2Fapi%2Fstates']) assert.equal((await get(`/api/ha/avatar/${id}`)).status, 404, id);
+    for (const id of ['person.hidden', 'person.two', 'person.three', 'person.nobody', 'light.lamp_one', '..%2Fapi%2Fstates']) assert.equal((await get(`/api/ha/avatar/${id}`)).status, 404, id);
     assert.equal(seen.length, 1, 'nothing else was fetched');
     signedIn = false;
     assert.equal((await get('/api/ha/avatar/person.one')).status, 401);

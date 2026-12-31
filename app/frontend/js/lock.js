@@ -48,7 +48,7 @@ export function isBlocked(lock, locked, name) {
  * itself stays on the backend; `pin` only says that there is one.
  */
 export const tabletLock = (lock, tablet) => ({
-  ...lock, enabled: true, scope: 'all', method: tablet.method, idle: tablet.idle, pin: tablet.pins && tablet.pins.unlock ? 'backend' : '',
+  ...lock, paired: true, enabled: true, scope: 'all', method: tablet.method, idle: tablet.idle, pin: tablet.pins && tablet.pins.unlock ? 'backend' : '',
 });
 
 export const defaultLock = () => ({ enabled: false, scope: 'all', method: 'hold', pin: '', idle: 2 });
@@ -85,5 +85,12 @@ export function hashPin(pin) {
 
 export const checkPin = (lock, pin) => Boolean(lock.pin) && isPin(pin) && hashPin(pin) === lock.pin;
 
-/** A PIN method without a PIN falls back to hold, so the device can always be unlocked. */
-export const unlockMethod = (lock) => (lock.method === 'pin' && lock.pin ? 'pin' : 'hold');
+/**
+ * How the lock opens. Without its PIN a device's own lock falls back to hold, so it can always be unlocked.
+ * A paired device then stays locked ('none'): its PINs went off after too many tries, and a person sets a new one.
+ */
+export function unlockMethod(lock) {
+  if (lock.method !== 'pin') return 'hold';
+  if (lock.pin) return 'pin';
+  return lock.paired ? 'none' : 'hold';
+}

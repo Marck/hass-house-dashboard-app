@@ -184,7 +184,7 @@ Additional requirements:
   - It locks again after a set time without touch (1, 2, 5 or 10 minutes, default 2) and then returns to the home screen with sheets and edit modes closed. A "lock now" button exists.
   - A blocked touch says that the dashboard is locked and how to unlock it. Nothing else happens.
   - Actions the lock does not know are blocked while locked (fail closed).
-  - It is an accident guard, not a security boundary: it runs in the browser. The documentation recommends the tablet's own app pinning (Guided Access) to keep a child inside the dashboard. A read-only device mode enforced by the backend is a possible later hardening.
+  - It is an accident guard, not a security boundary: it runs in the browser. The documentation recommends the tablet's own app pinning (Guided Access) to keep a child inside the dashboard. A device that can only look is possible since step 10: a person switches off every right of the paired device, and the backend then refuses each of its commands, whatever its browser does.
 - Diagnostics: browser, screen size, layout in use, and a pass or fail for each browser feature the application relies on. Since v0.32.0 also what the device measures of itself: opening, the answer to a tap, switching, coming back after a break, and reloads. Script errors are shown on screen, because a tablet has no console.
 - About: version, the commit it was built from (with a note when the build had uncommitted changes), whether that commit is a tagged release, and the build date. The version is written in one place. The values are recorded when the image is built; a copy served from a checkout reads them from git.
 
@@ -487,7 +487,7 @@ Implementation status lives in one place: the milestone tracker in section 11. T
 
 - [x] Registry discovery with update subscriptions; an entity's area through its device.
 - [x] Room-to-area links, inclusions and exclusions in the backend; missing areas are reported.
-- [ ] EV: live statistics. Parked (2026-12-03): no charger in Home Assistant yet. Off by default; in live mode the card is not shown until an EV statistic is mapped (it stays reachable while editing the layout).
+- [ ] EV: live statistics. Parked (2026-12-03): no charger in Home Assistant yet. Demo only: since v0.34.5 a live house gets no card, no settings and no offer of one, because the sensors to choose from were the demo's.
 - [x] Network from UniFi and ZHA through Home Assistant, checked against what each integration really exposes (step 8).
 
 ### 6.8 Music with several speakers (step 9)
@@ -686,7 +686,7 @@ Result
 
 - [x] No secrets, personal information or household-identifying information in tracked files or Git history. Audit 2026-11-23; the privacy check in every verify.
 - [x] No sensitive values in logs, screenshots, recordings, CI artifacts, container layers or error responses. Audit 2026-11-23, images rescanned 2026-11-29.
-- [x] Secret scanning and dependency scanning pass. Privacy check in every verify; `npm audit` 0 vulnerabilities on 2026-11-30.
+- [x] Secret scanning and dependency scanning pass. Privacy check in every verify; `npm audit` 0 vulnerabilities on 2026-12-31.
 - [x] Public fixtures/screenshots are synthetic and sanitized.
 - [x] Browser never receives HA credentials. Tested.
 - [x] Access boundaries match approved architecture. Checked in production, 2026-12-25: without a session every API route answers 401 and every page leads to the sign-in; a paired tablet gets 403 for managing devices, changing settings and what waits for the household PIN; from the running pod only the Home Assistant API port opens, while the internet, the Kubernetes API and another application are refused, so the cluster does enforce the NetworkPolicy.
@@ -798,13 +798,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.34.4, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.34.5, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.34.4 (2027-01-01). Work merged after that is not in production yet.
+Production runs release v0.34.5 (2027-01-01). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1108,6 +1108,16 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.34.5 (2027-01-01, owner's go), after a look at every screen on an iPhone and an iPad, a security review and a search for everything that missing data stops:
+  - Every screen fits a width of 320 px (a small phone, or a larger one with its display zoomed in). Dropdowns look the same in every browser. In the floors and rooms editor a room has its floor and place under its name on a phone, a button inside an editor says Close and only the one on top says Done, and moving something keeps it in view. The page starts in the right theme at once. On a home screen the dashboard has a name and an icon of its own.
+  - A device that unlocks with its PIN stays locked after 20 wrong tries, until a person sets a new PIN or chooses to unlock it with a hold.
+  - Letting a new device in asks for a sign-in in the last 10 minutes, as PINs and rights already did.
+  - The log says that someone signed in or out, that a device was let in, renamed or removed, and that the settings were saved: with opaque ids, without a name or a value.
+  - Signing out gives the refresh token back at the identity provider. Two more response headers; live data without sign-in answers only on the machine it runs on; installing a package never runs its scripts; an update of the sign-in library always waits for a person.
+  - Missing or odd data stops nothing but itself. A card, or a part of the settings, that cannot be drawn says so in its own place, and the diagnostics list what it was; until now one value nobody foresaw froze the whole dashboard. A person's picture that does not come leaves the icon instead of a red bar over the top buttons, and that bar can be closed. On the server something odd from Home Assistant is left out.
+  - What is not known is said, not guessed. A door sensor that does not answer is no longer "closed", lamps and heating that do not answer are no longer "off", and a room with several doors shows the open one. Cards with nothing to say are left out, and so is car charging in a live house, where the settings offered the sensors of the demo.
+  - What fails for a moment, during a release or on a bad network, is asked again within seconds. Who is signed in, the settings, the lock, the devices and the calendars were asked once.
+  - A settings or lock file that is damaged, or on a volume that does not answer, stops the start. It counted as empty, and the next save would have wiped it.
 - Released v0.34.4 (2027-01-01): no text assumes a tablet or a wall any more. A paired device is called a device, whatever it is, in both languages and in the docs. Only the words changed.
 - Released v0.34.3 (2026-12-31): the costs keep the date of the totals they are made of. In the first minutes after midnight the card showed yesterday's amounts under the new day, month or year, and then none at all until Home Assistant had counted something.
 - Released v0.34.2 (2026-12-30, owner's go): on a screen narrower than about 335 px the tiles with the power of now on the Energy screen stand under each other; the second one stuck out of its card. Wider screens stay the same.
@@ -1181,9 +1191,9 @@ Resolve these at the appropriate gate; do not block the planning document on det
 - [x] Follow-up, approved 2026-11-27: picture responses `private, no-cache` (revalidated, so a removed device stops showing a picture at once), with a test that a removed device's next picture request is refused. Built 2026-11-29.
 - [x] Follow-up, approved 2026-11-27: choose which people the dashboard shows. Built 2026-11-29 (Settings, People).
 - [x] Owner: create a long-lived token for the dashboard's own Home Assistant user, so it no longer shares another application's token (decision A3, review item 10). Done 2026-11-27: sealed from the owner's file without being shown, deployed; checked in the cluster that the mounted token is the new one and differs from the other application's, and that the dashboard connects. The plaintext file is deleted; the revocation check is optional (`docs/deployment.md`, step 6).
-- [x] Phase 2: confirm which Zigbee integration is in use and which fields the UniFi and Zigbee integrations expose through Home Assistant. Answered 2026-11-25 on the real instance (step 8): ZHA; what each integration gives a non-admin user, and what it does not, is in `docs/phase-2-architecture.md`, step 8.
-- [x] Phase 2: which of the owner's speakers report the grouping capability, and how group membership is learned (section 2.12). Answered 2026-11-29 (step 9): none reports grouping; members are chosen by the household.
-- [x] Phase 3: NetworkPolicy is enforced (verified 2026-11-01 in the helm-charts repo) and Home Assistant does not use host networking (checked 2026-11-17, read-only). (Answered 2026-11-16: the identity provider's normal login page does not work in Safari 15; its simplified page does, and the cluster now redirects old Safari there.)
+- [x] Phase 2: which Zigbee integration the dashboard reads, and which fields the UniFi and Zigbee integrations expose through Home Assistant. Answered 2026-11-25 (step 8): ZHA; what each integration gives a non-admin user, and what it does not, is in `docs/phase-2-architecture.md`, step 8.
+- [x] Phase 2: whether speakers report the grouping capability, and how group membership is learned (section 2.12). Answered 2026-11-29 (step 9): many do not; members are chosen by the household.
+- [x] Phase 3: NetworkPolicy is enforced and can hold for Home Assistant too (checked before the rollout). (Answered 2026-11-16: an identity provider's normal login page may not work in Safari 15 while its simplified page does.)
 
 ## 13. Definition of done
 

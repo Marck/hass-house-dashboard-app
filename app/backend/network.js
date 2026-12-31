@@ -23,7 +23,8 @@ const NO_VALUE = ['unavailable', 'unknown'];
 
 const mac = (v) => (typeof v === 'string' && MAC.test(v.trim()) ? v.trim().toLowerCase().replaceAll('-', ':') : null);
 const nameOf = (d) => String(d.name_by_user || d.name || '').trim();
-const domains = (d) => (d.identifiers || []).map((i) => i && i[0]);
+const list = (v) => (Array.isArray(v) ? v : []);
+const domains = (d) => list(d.identifiers).map((i) => i && i[0]);
 /** A number, or undefined for Home Assistant's "no value" states and anything that is not one. */
 const num = (v) => {
   if (typeof v !== 'string' && typeof v !== 'number') return undefined;
@@ -46,7 +47,7 @@ export function keepNetworkRegistry({ devices = [], entities = [] }) {
     .map((d) => ({
       id: d.id, name: nameOf(d), model: d.model ? String(d.model) : null, via: d.via_device_id || null,
       zha: domains(d).includes('zha'), service: d.entry_type === 'service',
-      macs: (d.connections || []).filter((c) => c && c[0] === 'mac').map((c) => mac(String(c[1]))).filter(Boolean),
+      macs: list(d.connections).filter((c) => c && c[0] === 'mac').map((c) => mac(String(c[1]))).filter(Boolean),
     }));
   return { devices: devs, entities: ents };
 }

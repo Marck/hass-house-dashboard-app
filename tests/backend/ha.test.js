@@ -116,7 +116,8 @@ test('connects, loads the registries and sends nothing but reads', async () => {
   assert.equal(status.state, 'connected');
   assert.equal(status.version, '2026.11.1');
   assert.deepEqual(status.counts, { floors: 1, areas: 2, devices: 1, entities: 3 });
-  assert.deepEqual(ha.calendars(), [{ id: 'calendar.family_one', name: 'Family' }], 'calendars: enabled ones, id and name only');
+  assert.deepEqual(ha.calendars(), [{ id: 'calendar.family_one', name: 'Family' }], 'calendars: enabled ones that are not hidden, id and name only');
+  assert.deepEqual(ha.calendars(['calendar.hidden_one']).map((c) => c.name), ['Family', 'Hidden'], 'a hidden one the household has chosen stays');
   await assert.rejects(ha.command('call_service'), /refused/);
   await assert.rejects(ha.command('config/area_registry/create'), /refused/);
   ha.stop();
@@ -515,4 +516,70 @@ test('call_service: never a read command, and its sender is handed out once', as
   const ha = createHa({ url: 'ws://127.0.0.1:1/api/websocket', token: () => 't', WebSocketImpl: class { close() {} }, log: { info() {}, warn() {}, error() {} } });
   assert.equal(typeof ha.serviceCaller(), 'function');
   assert.throws(() => ha.serviceCaller(), /handed out already/);
+});
+
+test('something odd from Home Assistant is left out, once in the log; the server, the connection and every other state go on', async () => {
+  const own = await startFakeHa({ data: JSON.parse(JSON.stringify(DATA)) });
+  const { lines, log } = quiet();
+  const ha = createHa({ url: own.url, token: () => TOKEN, log, timers: fast });
+  const changes = [];
+  ha.onChange((c) => changes.push(c));
+  ha.start();
+  try {
+    await until(() => ha.registry() && ha.states() && changes.some((c) => c.reset));
+    own.pushRaw(null);
+    own.pushRaw([1]);
+    own.pushRaw({ type: 'event' });
+    for (const event of [null, 5, { a: null }, { a: 5 }, { a: { 'light.lamp_one': null } }, { c: { 'light.lamp_one': null } }, { c: { 'light.lamp_one': { '+': 5, '-': 7 } } },
+      { c: { 'light.lamp_one': { '-': { a: 5 } } } }, { c: { 'light.lamp_one': { '+': { a: 'text' } } } }, { r: 5 }, { r: [null] }]) own.pushStates(event);
+    own.pushStates({ a: { 'light.lamp_new': { s: 'on', a: {}, c: 'x', lc: 1 } } });
+    await until(() => changes.some((c) => c.set['light.lamp_new']));
+    assert.equal(ha.states()['light.lamp_new'].s, 'on');
+    assert.equal(own.received.filter((type) => type === 'auth').length, 1, 'still the first connection');
+    assert.ok(lines.filter((line) => /could not be used/.test(line)).length <= 1, lines.join(' | '));
+    assert.ok(lines.every((line) => !line.includes('lamp_one')), 'no entity in the log');
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
+
+test('odd rows in the registries are left out; the rest of the house is there', async () => {
+  const data = JSON.parse(JSON.stringify(DATA));
+  const lists = Object.keys(data).filter((key) => /_registry\/list$/.test(key));
+  assert.equal(lists.length, 4);
+  const clean = createHa({ url: fake.url, token: () => TOKEN, log: quiet().log, timers: fast });
+  lists.forEach((key) => data[key].unshift(null, 5, 'text', {}, { name: 'no id' }));
+  data['config/device_registry/list'].push({ id: 'dev-odd', name: 5, identifiers: 'text', connections: {} });
+  const own = await startFakeHa({ data });
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast });
+  clean.start();
+  ha.start();
+  try {
+    await until(() => ha.registry() && clean.registry());
+    assert.deepEqual(ha.registry(), { ...clean.registry(), devices: clean.registry().devices + 1 }, 'the odd device counts, the rows that name nothing do not');
+  } finally {
+    ha.stop();
+    clean.stop();
+    await own.close();
+  }
+});
+
+test('a first registry load that fails is tried again soon, not after 15 minutes', async () => {
+  const data = JSON.parse(JSON.stringify(DATA));
+  const areas = data['config/area_registry/list'];
+  const answers = [new Error('unknown_error'), { not: 'a list' }, areas];
+  data['config/area_registry/list'] = () => (answers.length > 1 ? answers.shift() : answers[0]);
+  const own = await startFakeHa({ data });
+  const { lines, log } = quiet();
+  const ha = createHa({ url: own.url, token: () => TOKEN, log, timers: fast });
+  ha.start();
+  try {
+    await until(() => ha.registry()); // 15 minutes would be 9 seconds here, 30 seconds are 0.3
+    assert.equal(ha.registry().areas.length, areas.length);
+    assert.equal(lines.filter((line) => /registry not loaded/.test(line)).length, 2);
+  } finally {
+    ha.stop();
+    await own.close();
+  }
 });

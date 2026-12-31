@@ -100,7 +100,7 @@ test('a browser that stops reading is let go instead of filling the memory; one 
   const { port } = server.address();
   const asleep = connect(port, '127.0.0.1');
   asleep.on('error', () => {});
-  asleep.write('GET /api/ha/stream HTTP/1.1\r\nHost: x\r\n\r\n');
+  asleep.write('GET /api/ha/stream HTTP/1.1\r\nHost: localhost\r\n\r\n');
   asleep.pause();
   let read = 0;
   const awake = request({ host: '127.0.0.1', port, path: '/api/ha/stream' }, (res) => res.on('data', (c) => { read += c.length; }));

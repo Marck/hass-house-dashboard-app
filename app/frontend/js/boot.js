@@ -6,18 +6,18 @@
   function show(text) {
     var el = document.getElementById('fatal');
     if (!el) return;
-    el.textContent = text;
+    document.getElementById('fatal-text').textContent = text;
     el.className = 'fatal is-visible';
-    // The child lock floats below this bar, never under it.
-    document.documentElement.style.setProperty('--fatal-h', el.offsetHeight + 'px');
+    // It lies over the top bar, and a page on a home screen has no button to load it again.
+    document.getElementById('fatal-close').onclick = function () { el.className = 'fatal'; };
   }
   function name(url) {
     return String(url || '').split('?')[0].split('/').pop();
   }
   window.addEventListener('error', function (event) {
     var target = event.target;
-    // A camera snapshot that fails is a camera that is off; the tile says so itself.
-    if (target && target.hasAttribute && target.hasAttribute('data-cam')) return;
+    // A picture that does not come is not a broken page: a camera's tile says it is off, a person keeps the icon.
+    if (target && target.nodeName === 'IMG') return;
     if (target && target !== window && (target.src || target.href)) {
       show('Could not load ' + name(target.src || target.href));
       return;
@@ -35,11 +35,14 @@
     show('Unhandled: ' + (reason && reason.message ? reason.message : reason));
   });
 
-  // A stored manual dark preference must not flash light.
+  // Dark must not flash light first: not when it was chosen, and not when the automatic theme was dark the last time.
   try {
     var prefs = JSON.parse(window.localStorage.getItem('hhd.prefs') || '{}') || {};
     var root = document.documentElement;
-    if (prefs.mode === 'manual' && prefs.manual === 'dark') root.setAttribute('data-theme', 'dark');
+    if (prefs.mode === 'manual' ? prefs.manual === 'dark' : prefs.drawn === 'dark') {
+      root.setAttribute('data-theme', 'dark');
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0e1413');
+    }
     if (prefs.lang === 'nl' || prefs.lang === 'en') root.setAttribute('lang', prefs.lang);
   } catch (err) {
     // Storage is unavailable or corrupt; the defaults in the markup apply.

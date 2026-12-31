@@ -108,6 +108,8 @@ test('a person with a picture gets it from the backend; without one, or with an 
   assert.match(html, /<img src="\/api\/ha\/avatar\/person\.one" alt=""/);
   assert.equal((html.match(/\/api\/ha\/avatar\//g) || []).length, 1, 'only for a valid id with a picture');
   assert.ok(!html.includes('<script>'));
+  const gone = render({ tweak: (cfg, d) => { d.people = people; }, state: { facesGone: ['person.one'] } });
+  assert.ok(!gone.includes('/api/ha/avatar/'), 'a picture that did not come leaves the icon');
 });
 
 test('people: the household chooses who the home screen shows; kept through export and import', async () => {

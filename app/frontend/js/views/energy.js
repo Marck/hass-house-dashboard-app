@@ -6,7 +6,7 @@ import { costsIn, givenCost, spanDays, spanStart, usedIn } from '../costs.js';
 import { COST_PERIODS } from '../config.js';
 import { esc } from '../util.js';
 import { NIGHT } from '../energy-live.js';
-import { act, canEditConfig, cardGrid, pageTitle, seg, weatherText } from './parts.js';
+import { act, canEditConfig, cardGrid, pageTitle, seg, weatherText, piece } from './parts.js';
 import { evCard } from './ev.js';
 import { houseButton, houseEditor, plotRoom } from './house.js';
 
@@ -111,7 +111,7 @@ function liveStatus({ d, t, f }) {
         <header><span class="ic-box">${icon('star')}</span><h2>${t('energy.status')}</h2><time>${f.time(d.now.h, d.now.m)}</time></header>
         <h3>${t('energy.today.title')}</h3>
         ${tiles ? '' : `<p class="muted">${t('energy.today.none')}</p>`}
-        ${d.energy.house === null && d.energy.solar === null ? `<p class="muted">${t('energy.noPower')}</p>` : ''}
+        ${d.energy.house === null && d.energy.solar === null ? `<p class="muted">${t(d.energy.silent ? 'energy.powerSilent' : 'energy.noPower')}</p>` : ''}
       </div>
       ${tiles ? `<div class="status-side"><div class="pair">${tiles}</div></div>` : ''}
     </aside>`;
@@ -288,7 +288,7 @@ const ENERGY_CARDS = { battery: batteryCard, balance: balanceCard, costs: costsC
 
 export function energyView(c) {
   const { t } = c;
-  return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${t(c.d.energy.live ? 'energy.leadLive' : 'energy.lead')}</p></div></div>
-    ${hero(c)}
+  return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${t(c.d.live ? 'energy.leadLive' : 'energy.lead')}</p></div></div>
+    ${piece(c, 'energy/house', () => hero(c), 'card is-lead')}
     ${cardGrid(c, 'energy', ENERGY_CARDS, 'grid-energy')}`;
 }

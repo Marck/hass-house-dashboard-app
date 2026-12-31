@@ -11,7 +11,8 @@ test('only a name of one word may be hyphenated on the network map', () => {
   const names = [...render({ state: { view: 'network' } }).matchAll(/<span class="dev-text"><b( class="is-word")?>([^<]+)<\/b>/g)];
   assert.ok(names.some(([, word]) => word) && names.some(([, word]) => !word));
   for (const [, word, name] of names) assert.equal(Boolean(word), !/\s/.test(name), name);
-  assert.equal((css.match(/(?<!-webkit-)hyphens: auto/g) || []).length, 1);
+  const hyphenated = [...css.matchAll(/^\s*([^{}\n]+) \{[^}]*[^-]hyphens: auto/gm)].flatMap((m) => m[1].split(', '));
+  assert.deepEqual(hyphenated.filter((selector) => /dev/.test(selector)), ['.dev-text > .is-word']);
 });
 
 test('the drawing fills its card, the icons in its labels keep their own size', () => {
@@ -33,6 +34,13 @@ test('no number of the temperature scale touches the target', () => {
     assert.ok(xs.length > 4);
     const step = xs[1] - xs[0]; // two degrees
     for (const x of xs) assert.ok(Math.abs(x - at) > step * 0.76, `${target}: a number at ${x} beside ${at}`);
+  }
+  // A radiator's scale is longer, so its numbers stand closer together; the target stays as wide.
+  for (const target of [18.5, 19, 19.5, 20]) {
+    const svg = thermoScale({ min: 5, max: 30, target, current: 18 }, c.f, '', 'x');
+    const at = Number(svg.match(/class="thermo-target" x="([\d.]+)"/)[1]);
+    const near = Math.min(...[...svg.matchAll(/class="chart-text" x="([\d.]+)" y="14"/g)].map((m) => Math.abs(Number(m[1]) - at)));
+    assert.ok(near > 36, `${target}: ${near} units between the target and the number beside it`);
   }
 });
 

@@ -13,5 +13,5 @@ export function startWith(status, info, files = false) {
   return ['live', 'demo'].includes(info.mode) ? info.mode : 'again';
 }
 
-/** Where a page whose session is gone goes: the sign-in page, or nowhere (null) when somebody is signed in after all. */
-export const signInPage = (me) => (me && me.signedIn ? null : '/welcome.html');
+/** Where a page whose session is gone goes: the sign-in page, or nowhere (null) when somebody is signed in after all, or when that is not known (undefined). */
+export const signInPage = (me) => (me === undefined || (me && me.signedIn) ? null : '/welcome.html');

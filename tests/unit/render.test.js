@@ -176,6 +176,32 @@ test('hostile names from Home Assistant, devices and people are escaped in every
   }
 });
 
+test('ids are escaped too, also where Home Assistant makes them itself', () => {
+  const evil = '"><img src=x onerror=1>';
+  const states = [{}, { edit: true, planEdit: true }, { planEdit: true, planItem: evil }, { view: 'energy' }, { view: 'network' }, { room: evil }, { room: evil, roomCfg: true }, { settings: true }, { layout: 'phone' }, { grouping: true }];
+  for (const state of states) {
+    const { d, cfg, s } = setup({ state });
+    const ids = new Set(['room_01', ...Object.keys(d.climate), ...Object.keys(d.lights).slice(0, 2), ...Object.keys(d.speakers).slice(0, 1)]);
+    // Each of these ids becomes hostile, as a key and wherever something points at it.
+    const as = (id) => (ids.has(id) ? (id === 'room_01' ? evil : `${id}${evil}`) : id);
+    const seen = new Set();
+    const walk = (o) => {
+      if (!o || typeof o !== 'object' || seen.has(o)) return;
+      seen.add(o);
+      for (const k of Object.keys(o)) {
+        if (typeof o[k] === 'string') o[k] = as(o[k]);
+        else walk(o[k]);
+        if (!Array.isArray(o) && as(k) !== k) { o[as(k)] = o[k]; delete o[k]; }
+      }
+    };
+    walk(d);
+    walk(cfg);
+    const html = viewAll(context(s, d, createI18n('en'), cfg));
+    assert.ok(!html.includes('<img src=x'), `unescaped id in ${JSON.stringify(state)}: ${html.slice(html.indexOf('<img src=x') - 160, html.indexOf('<img src=x') + 20)}`);
+    if (!state.view && !state.settings) assert.ok(html.includes('&lt;img src=x'), `the hostile ids were used in ${JSON.stringify(state)}`);
+  }
+});
+
 test('an empty room only asks for an area when it has none', () => {
   const { d, cfg, c } = setup({ state: { room: 'room_01' } });
   Object.assign(d.rooms.room_01, { lights: [], switches: [], climate: [], cameras: [], scenes: [], speakers: [], motion: null, history: null, missingAreas: [], missingEntities: [] });

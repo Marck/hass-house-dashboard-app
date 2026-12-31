@@ -257,12 +257,19 @@ test('people show their zone only: home, away, another zone or unknown, no batte
   assert.equal(personOf('person.x', null).nameKey.text, 'x');
 });
 
-test('live: no EV card while nothing is mapped (no charger); it stays reachable while editing the layout', () => {
+test('live: no car and no watering card, no settings for them and no offer of one: nothing is read from Home Assistant for them yet', () => {
   const { d, cfg } = live();
   cfg.cards.energy = [...new Set([...cfg.cards.energy, 'ev'])];
-  const s = { ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'energy', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() };
-  assert.ok(!viewAll(context(s, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'hidden in live without a mapping');
-  assert.ok(viewAll(context({ ...s, edit: true }, d, createI18n('en'), cfg)).includes('id="card-ev"'), 'visible while editing');
+  cfg.ev.map.power = 'sensor-02'; // a choice from the demo
+  const state = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_1', lock: { enabled: false }, access: defaultAccess(), night: {} };
+  const draw = (more) => viewAll(context({ ...state, ...more }, d, createI18n('en'), cfg));
+  for (const edit of [false, true]) {
+    assert.ok(!draw({ view: 'energy', edit }).includes('id="card-ev"'));
+    assert.ok(!/slot-irrigation/.test(draw({ view: 'home', edit })));
+  }
+  cfg.cards.energy = cfg.cards.energy.filter((id) => id !== 'ev');
+  assert.ok(!draw({ view: 'energy', edit: true }).includes('data-arg="ev"'), 'not offered as a hidden card');
+  assert.ok(!draw({ view: 'home', settings: true, settingsTab: 'household' }).includes('id="set-ev"'));
 });
 
 test('occupancy that holds on after the movement is not "motion now" while a motion sensor says it stopped (owner, 2026-12-17)', () => {

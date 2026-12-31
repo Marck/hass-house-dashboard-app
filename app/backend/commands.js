@@ -33,10 +33,10 @@
 // privateData(caller) says whether calendar events, people and network data may
 // be sent; filterStates(caller, states) leaves out what may not; onWindow(fn)
 // calls fn(deviceId, level) when a tablet's window opens, changes or closes.
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { PRIVATE_DOMAINS } from './ha.js';
+import { opaqueSub, signedInRecently } from './sessions.js';
 
-export const RECENT_SIGN_IN_MS = 10 * 60_000;
 export const HOUSEHOLD_IDLE_MS = 5 * 60_000;
 export const BODY_MAX = 2048;
 export const MANY_MAX = 30; // devices in one tap
@@ -176,7 +176,6 @@ const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.lengt
 const isPin = (pin) => typeof pin === 'string' && /^[0-9]{6}$/.test(pin);
 const plain = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 /** An opaque id for the log: matching it to a person needs the sessions file. */
-const opaqueSub = (sub) => createHash('sha256').update(String(sub)).digest('hex').slice(0, 8);
 
 export function createCommands({
   ha = null, household = () => ({}), call = null, store = null, enabled, only = null, devices = null, devicesKnown = () => true, watering = false,
@@ -215,7 +214,7 @@ export function createCommands({
   const save = () => store && store.write(data);
   const person = (caller) => Boolean(caller) && caller.kind === 'person';
   const tablet = (caller) => Boolean(caller) && caller.kind === 'device' && typeof caller.id === 'string';
-  const recent = (caller) => person(caller) && Number.isFinite(caller.signedIn) && now() - caller.signedIn <= RECENT_SIGN_IN_MS;
+  const recent = (caller) => signedInRecently(caller, now());
   const paired = (id) => typeof id === 'string' && id.length > 0 && id.length <= 64
     && (!devices || devices().some((d) => d.id === id));
   const commandsState = () => {
@@ -318,7 +317,8 @@ export function createCommands({
     const failed = fresh.failed + 1;
     const failedHousehold = fresh.failedHousehold + (which === 'household' ? 1 : 0);
     if (failed >= PIN_STOP_AFTER) {
-      keep(id, { failed: 0, failedHousehold: 0, waitUntil: 0, unlock: null, household: null, pinsOff: true, method: 'hold' });
+      // How it unlocks stays as a person chose it: a tablet with an unlock PIN now stays locked until it gets a new one.
+      keep(id, { failed: 0, failedHousehold: 0, waitUntil: 0, unlock: null, household: null, pinsOff: true });
       end(id);
       log.warn(`lock: tablet ${id} PINs off after too many wrong tries`);
       return PINS_OFF;

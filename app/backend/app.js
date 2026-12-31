@@ -32,6 +32,9 @@ const HEADERS = {
   'Content-Security-Policy': "frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
+  // No other site may show a picture or a script from here, not even one on the same domain; and the page needs no sensor.
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
   'Cache-Control': 'no-cache',
 };
 
@@ -156,7 +159,7 @@ export function resolvePath(root, urlPath) {
 
 // Open without a session: the page that offers sign-in or pairing, the pairing
 // page and what they load. None of them holds dashboard data.
-export const PUBLIC_PATHS = new Set(['/welcome.html', '/pair.html', '/js/pair.js', '/css/tokens.css', '/css/pair.css']);
+export const PUBLIC_PATHS = new Set(['/welcome.html', '/pair.html', '/js/pair.js', '/css/tokens.css', '/css/pair.css', '/icon.png']);
 
 /**
  * `auth` is null (no sign-in: the local demo) or the object from createAuth().
@@ -175,6 +178,9 @@ const COMMAND_ROUTES = {
 };
 const BODY_READ_MAX = 8192; // the command module itself refuses more than 2 KB, with its own answer
 
+// Without sign-in, live data is for this machine only (settings()). A website that points its own name here is refused by that name.
+const THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
+
 // Browsers keep to https for a year once they saw this over https (sign-in needs https, see auth.js).
 const HSTS = 'max-age=31536000';
 
@@ -184,6 +190,8 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
   // The frontend names its own build (Settings, About); this says what the server runs.
   const info = JSON.stringify({ mode, auth: auth ? auth.mode : 'none' });
   async function serve(req, res) {
+    if (!URL.canParse(req.url, 'http://localhost')) return send(res, 400, 'text/plain; charset=utf-8', 'bad request\n');
+    if (mode === 'live' && !auth && !THIS_MACHINE.test(req.headers.host || '')) return send(res, 403, 'text/plain; charset=utf-8', 'only as localhost\n');
     const url = new URL(req.url, 'http://localhost');
     const { pathname } = url;
     const read = req.method === 'GET' || req.method === 'HEAD';
@@ -244,27 +252,32 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
     // Calendar names can be people's names: with the events, private data.
     if (ha && !full && ['/api/ha/calendars', '/api/ha/calendar', '/api/ha/network'].includes(pathname)) return noPrivate();
     if (ha && !full && pathname.startsWith('/api/ha/avatar/')) return noPrivate();
+    // The household's choice when the backend keeps the configuration; a local backend without sign-in takes the browser's.
+    const chosenCalendars = () => {
+      const ids = configStore ? ((configStore.get().config || {}).calendar || {}).ids : url.searchParams.getAll('id');
+      return Array.isArray(ids) ? ids : [];
+    };
     if (ha && pathname === '/api/ha/calendars') {
-      const list = ha.calendars();
+      const list = ha.calendars(chosenCalendars());
       if (!list) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       return send(res, 200, TYPES['.json'], JSON.stringify({ calendars: list }), { 'Cache-Control': 'no-store' });
     }
     if (ha && calendars && pathname === '/api/ha/calendar') {
-      const list = ha.calendars();
+      const chosen = chosenCalendars();
+      const list = ha.calendars(chosen);
       const monday = parseWeek(url.searchParams.get('week'));
       if (!list) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       if (!monday) return send(res, 400, TYPES['.json'], '{"error":"week"}', { 'Cache-Control': 'no-store' });
-      // The household's choice when the backend keeps the configuration; a local backend without sign-in takes the browser's.
-      const chosen = configStore ? (((configStore.get().config || {}).calendar || {}).ids || []) : url.searchParams.getAll('id');
-      const body = await calendars.week(Array.isArray(chosen) ? chosen : [], monday, new Set(list.map((c) => c.id)));
+      const body = await calendars.week(chosen, monday, new Set(list.map((c) => c.id)));
       return send(res, 200, TYPES['.json'], JSON.stringify(body), { 'Cache-Control': 'no-store' });
     }
     // A camera image: private unless a person made this camera visible to guests.
     if (ha && pathname.startsWith('/api/ha/camera/')) {
       const id = pathname.slice('/api/ha/camera/'.length);
+      // A guest's guess gets the same answer whether the camera exists or not.
+      if (!full && commands.isPrivate(id)) return noPrivate();
       const known = CAMERA_ID.test(id) && (ha.registry() || { entities: [] }).entities.some((e) => e.id === id && !e.hidden);
       if (!known) return send(res, 404, TYPES['.json'], '{"error":"no camera"}', { 'Cache-Control': 'no-store' });
-      if (!full && commands.isPrivate(id)) return noPrivate();
       const image = cameras ? await cameras.get(id, cameraWidth(url.searchParams.get('w'))) : null;
       if (image && image.off) return send(res, 503, TYPES['.json'], '{"error":"camera off"}', { 'Cache-Control': 'no-store' });
       if (!image) return send(res, 502, TYPES['.json'], '{"error":"no image"}', { 'Cache-Control': 'no-store' });
