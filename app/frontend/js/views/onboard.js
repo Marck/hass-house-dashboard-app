@@ -9,7 +9,7 @@ import { THEMES, themeChoice } from '../theme.js';
 import { SIGNIN_MODES, PAIR_DEMO_CODE, isLastStep, stepsOf, deviceOnly } from '../onboard.js';
 import { act, toggle, seg, eyebrow, roomNameRaw, floorName } from './parts.js';
 import { netViews } from '../config.js';
-import { START_VIEWS, goesBack } from '../start.js';
+import { START_VIEWS, TYPE_SIZES, goesBack } from '../start.js';
 import { DARK_HOURS, NIGHT_CHOICES, nightChoice } from '../night.js';
 
 const row = (ic, title, help, control, cls = '') => `<div class="tile ed-row${cls}"><span class="ic-box">${icon(ic)}</span>
@@ -25,7 +25,9 @@ export function deviceChoices({ s, t }) {
     ${seg(t('lang.button'), LANGS.map((lang) => ({ label: t(`lang.name.${lang}`), on: s.lang === lang, attrs: act('lang', lang) })), 'seg-full')}
     <p class="field-label">${t('theme.title')}</p>
     ${seg(t('theme.title'), THEMES.map((id) => ({ label: t(`theme.${id}`), on: choice === id, attrs: act('theme', id) })), 'seg-full')}
-    <p class="menu-note${noSun ? ' is-warn' : ''}">${t(noSun ? 'theme.sun.fallback' : `theme.desc.${choice}`)}</p>`;
+    <p class="menu-note${noSun ? ' is-warn' : ''}">${t(noSun ? 'theme.sun.fallback' : `theme.desc.${choice}`)}</p>
+    <p class="field-label">${t('settings.type')}</p>
+    ${seg(t('settings.type'), TYPE_SIZES.map((size) => ({ label: t(`settings.type.${size}`), on: s.type === size, attrs: act('type-size', size) })), 'seg-full')}`;
 }
 
 /** Where this device starts, and whether it goes back there by itself (BACK_MS, main.js). */

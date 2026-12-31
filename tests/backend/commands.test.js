@@ -72,6 +72,7 @@ function world(opts = {}) {
       const e = REGISTRY.entities.find((x) => x.id === id);
       return e ? { hidden: e.hidden, category: e.category, disabled: false } : null;
     },
+    areaOf: (id) => (opts.areas || {})[id] || null,
     rawState: (id) => w.states[id] || STATES[id] || null,
     onContext: (fn) => { contexts.add(fn); return () => contexts.delete(fn); },
   };
@@ -81,7 +82,7 @@ function world(opts = {}) {
     return w.answer ? w.answer(calls.length) : { context: `ctx${calls.length}` };
   };
   const cmd = createCommands({
-    ha, call, household: () => HOUSEHOLD, store: jsonFile(join(dir, 'commands.json')), enabled, now: () => clock, watering: opts.watering === true,
+    ha, call, household: () => ({ ...HOUSEHOLD, ...(opts.rooms ? { rooms: opts.rooms } : {}) }), store: jsonFile(join(dir, 'commands.json')), enabled, now: () => clock, watering: opts.watering === true,
     settleMs: opts.settleMs || 0, slowMs: opts.slowMs || 300, answerMs: opts.answerMs || 10_000,
     log: { info: (l) => lines.push(l), warn: (l) => lines.push(l), error: (l) => lines.push(l) },
   });
@@ -521,12 +522,50 @@ test('no hash, salt or counter in any answer or on the log', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a device with chosen rooms switches what is in them, and nothing else', async () => {
+  const [inside, outside, loose] = ['light.kitchen', 'light.lamp', 'light.onoff'];
+  const rooms = { kitchen: { areas: ['a1'], include: [], exclude: [] }, hall: { areas: ['a2'], include: [], exclude: [] } };
+  const w = world({ rooms, areas: { [inside]: 'a1', [outside]: 'a2' } });
+  const run = (request) => { w.tick(5_000); return w.cmd.run(w.tablet, request); };
+  const on = (entity) => run({ command: 'light.turn_on', entity });
+  const allow = async (chosen) => {
+    assert.equal((await w.cmd.rooms(w.fresh(), 'd1', chosen)).status, 200);
+    await w.cmd.lock(w.tablet, { action: 'unlock', pin: '111111' });
+  };
+  try {
+    await setUp(w, { rights: { lights: true, scenes: true } });
+    await allow(['kitchen']);
+    assert.deepEqual(w.cmd.view(w.tablet).body.rooms, ['kitchen'], 'the device is told');
+    assert.equal((await on(inside)).status, 200);
+    for (const id of [outside, loose]) assert.deepEqual([(await on(id)).status, (await on(id)).body.error], [403, 'not allowed on this tablet'], id);
+    const both = await run({ command: 'light.turn_on', entities: [inside, outside] });
+    assert.deepEqual([both.status, both.body.count, both.body.outcome], [200, 1, 'failed'], 'only its own, and it says so');
+    assert.ok(!w.calls.some((c) => [outside, loose].includes(c.data.entity_id)), 'nothing else was sent');
+    await w.cmd.lock(w.tablet, { action: 'household', pin: '222222' });
+    assert.equal((await run({ command: 'light.all_off' })).status, 403, 'the whole house is more than its rooms');
+    // What a person put in the room or took out of it counts too.
+    Object.assign(rooms.kitchen, { include: [loose], exclude: [inside] });
+    assert.deepEqual([(await on(loose)).status, (await on(inside)).status], [200, 403]);
+    await allow([]);
+    assert.equal((await on(loose)).status, 403, 'no room is nothing');
+    await allow(['gone', 'constructor']);
+    assert.equal((await on(loose)).status, 403);
+    await allow(null);
+    assert.equal((await on(outside)).status, 200, 'the whole house again');
+    w.tick(5_000);
+    assert.equal((await w.cmd.run(w.person, { command: 'light.turn_on', entity: outside })).status, 200);
+    for (const bad of ['kitchen', ['a b'], [7], Array.from({ length: 101 }, (_, i) => `r${i}`), undefined, {}]) assert.equal((await w.cmd.rooms(w.fresh(), 'd1', bad)).status, 400, JSON.stringify(bad));
+    assert.equal((await w.cmd.rooms(w.tablet, 'd1', null)).status, 403, 'a device gives itself nothing');
+  } finally { w.done(); }
+});
+
 test('only a paired tablet can be changed; rights are known categories with true or false', async () => {
   const w = world();
   const cmd = createCommands({ store: jsonFile(join(w.dir, 'p.json')), enabled: true, devices: () => [{ id: 'd1' }], now: () => T0 });
   try {
     const p = { kind: 'person', sub: 'p', signedIn: T0, key: 'k' };
     assert.equal((await cmd.rights(p, 'd9', { lights: true })).status, 404);
+    assert.equal((await cmd.rooms(p, 'd9', null)).status, 404);
     assert.equal((await cmd.lock(p, { action: 'lock', device: 'd9' })).status, 404);
     assert.equal((await cmd.rights(p, 'd1', { doors: true })).status, 400);
     assert.equal((await cmd.rights(p, 'd1', { lights: 'yes' })).status, 400);

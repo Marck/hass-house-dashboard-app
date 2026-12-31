@@ -11,6 +11,7 @@ import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { homeHelpers, homeScenes } from './scenes.js';
 import { leaveChip } from './leave.js';
+import { timerChips } from './timer.js';
 import { machinesCard } from './machines.js';
 import { weatherCard } from './weather.js';
 import { householdOpen, needsHousehold } from './tablet.js';
@@ -206,12 +207,12 @@ function homeHead(c) {
   const [climate, guarded] = [chip(weather) + chip(battery), chip(guard, '<i class="dot is-warn"></i>')];
   // Solar power that goes back to the grid now; the machines card says what to do with it.
   const sunChip = d.sunLeft && d.sunLeft.on ? `<a class="chip chip-btn is-amber" href="#/energy">${icon('sun')}<span>${t('sun.left')} <b>${f.unit(d.sunLeft.watts / 1000, 'kW', 1)}</b></span></a>` : '';
-  let chips = `${household}${climate}${sunChip}${doorChip}${camChip}${guarded}${leaveChip(c)}`;
+  let chips = `${household}${climate}${sunChip}${doorChip}${camChip}${guarded}${leaveChip(c)}${timerChips(c)}`;
   let facts = '';
   if (phone || landscape) {
     // Only what can be tapped looks like a button here; the rest is one line of text (closed doors are in the lead).
     // Both wrap, so nothing is ever cut off at the edge.
-    chips = `${household}${sunChip}${openId ? doorChip : ''}${camChip}${leaveChip(c)}`;
+    chips = `${household}${sunChip}${openId ? doorChip : ''}${camChip}${leaveChip(c)}${timerChips(c)}`;
     const known = [weather, battery, guard].filter(Boolean).join(' · ');
     facts = known ? `<p class="home-facts">${known}</p>` : '';
   }

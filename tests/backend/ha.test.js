@@ -364,6 +364,24 @@ test('/api/ha/stream ends as soon as its session is gone', async () => {
   assert.ok(!text.includes('switch.two'));
 });
 
+test('where something is: its own area, its device\'s, or the one a speaker or a scene is named after', async () => {
+  const data = JSON.parse(JSON.stringify(DATA));
+  const row = (entity_id, more = {}) => ({ entity_id, area_id: null, device_id: null, name: null, original_name: null, disabled_by: null, hidden_by: null, ...more });
+  data['config/entity_registry/list'].push(row('light.by_device', { device_id: 'dev1' }), row('light.moved', { device_id: 'dev1', area_id: 'living' }), row('light.kitchen_ceiling', { name: 'Kitchen' }),
+    row('media_player.k', { original_name: 'Kitchen' }), row('scene.k', { name: 'Kitchen - Cooking' }), row('script.k', { name: 'All off' }));
+  const own = await startFakeHa({ data });
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast });
+  ha.start();
+  try {
+    await until(() => ha.registry());
+    const at = Object.fromEntries(['light.lamp_one', 'light.by_device', 'light.moved', 'light.kitchen_ceiling', 'media_player.k', 'scene.k', 'script.k', 'light.unknown'].map((id) => [id, ha.areaOf(id)]));
+    assert.deepEqual(at, { 'light.lamp_one': 'living', 'light.by_device': 'kitchen', 'light.moved': 'living', 'light.kitchen_ceiling': null, 'media_player.k': 'kitchen', 'scene.k': 'kitchen', 'script.k': null, 'light.unknown': null });
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
+
 test('a registry change reloads the registry and sends every state again', async () => {
   const data = JSON.parse(JSON.stringify(DATA));
   const own = await startFakeHa({ data });

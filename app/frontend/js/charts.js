@@ -22,6 +22,18 @@ export function sparkline(values, { w = 300, h = 80, lo, hi, cls = '', label = '
   </svg>`;
 }
 
+/** A day as a line, with a gap where nothing was measured (null). `least`: the smallest range that fills the height. */
+export function dayLine(values, { label = '', least = 1 } = {}) {
+  const [w, h, pad] = [480, 64, 5];
+  const known = values.filter((v) => v !== null);
+  const [lo, hi] = [Math.min(...known), Math.max(...known)];
+  const span = Math.max(hi - lo, least);
+  const base = (lo + hi) / 2 - span / 2;
+  const at = (v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - pad - ((v - base) / span) * (h - pad * 2)).toFixed(1)}`;
+  const d = values.map((v, i) => (v === null ? '' : `${i && values[i - 1] !== null ? 'L' : 'M'}${at(v, i)}`)).join('');
+  return `<svg class="chart chart-day" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${label}"><path class="chart-line" d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
 /** Ping history with a dashed reference line. */
 export function pingChart(values, limit, { label = '', limitLabel = '' } = {}) {
   const w = 900;

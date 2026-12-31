@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { buildNetwork, keepNetworkRegistry } from './network.js';
 import { avatarPath } from './avatar.js';
 import { createForecast } from './forecast.js';
+import { areaByName } from '../frontend/js/place.js';
 import { clearText, isAddress, isSensitive } from './sensitive.js';
 
 export { isAddress, isSensitive };
@@ -312,7 +313,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let statesSeen = false; // the first full list of states is in
   let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
   const sentHelpers = new Set(); // the helpers and events browsers know
-  let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
+  let commandEntities = new Map(); // entity id -> { hidden, category, disabled, area, name }, for commands.js only
   const contextListeners = new Set();
   let serviceCallerTaken = false;
   let calendarList = null; // calendar entities: id and name only, for the settings and for checking requests
@@ -403,9 +404,11 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       entries = entities;
       facts = null;
       hiddenIds = new Set(entities.filter((e) => e.hidden_by && !String(e.entity_id).startsWith('person.')).map((e) => e.entity_id));
+      const deviceArea = new Map(devices.map((x) => [x.id, x.area_id || null]));
       commandEntities = new Map(entities.filter((e) => COMMAND_DOMAINS.includes(String(e.entity_id).split('.')[0])).map((e) => [e.entity_id, {
         hidden: Boolean(e.hidden_by), disabled: Boolean(e.disabled_by),
         category: e.entity_category === 'config' || e.entity_category === 'diagnostic' ? e.entity_category : null,
+        area: e.area_id || deviceArea.get(e.device_id) || null, name: e.name || e.original_name || '',
       }]));
       calendarList = entities.filter((e) => e.entity_id.startsWith('calendar.') && !e.disabled_by)
         .map((e) => ({ id: e.entity_id, name: String(e.name || e.original_name || e.entity_id.slice('calendar.'.length)).slice(0, 80) }));
@@ -714,6 +717,15 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     privateParts: () => privacy().parts,
     /** Registry facts about an entity a command may target, or null (commands.js). Never sent to a browser. */
     entity: (id) => commandEntities.get(id) || null,
+    /** The area it is in: its own, its device's, or the one that a speaker or a scene without one is named after, as on the page. */
+    areaOf(id) {
+      const info = commandEntities.get(id);
+      if (!info || info.area) return info ? info.area : null;
+      const kind = { media_player: 'speaker', scene: 'scene', script: 'scene' }[id.split('.')[0]];
+      const st = states.get(id);
+      const named = kind && registry && areaByName(kind, String((st && st.a && st.a.friendly_name) || info.name), registry.areas);
+      return named ? named.id : null;
+    },
     /** The state as Home Assistant sent it (commands.js checks capabilities and ranges). Never sent to a browser. */
     rawState: (id) => (state === 'connected' && !fresh ? states.get(id) || null : null),
     connected: () => state === 'connected' && !fresh,

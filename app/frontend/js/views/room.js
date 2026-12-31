@@ -2,7 +2,7 @@
 import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from '../model.js';
-import { thermoScale } from '../charts.js';
+import { dayLine, thermoScale } from '../charts.js';
 import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar, dataState, pieces } from './parts.js';
 import { roomMusic } from './music.js';
 import { roomScenes } from './scenes.js';
@@ -177,6 +177,28 @@ function lightsSection(c, id, sum, missing) {
   return `<section>${eyebrow(t('room.lights'), master)}${banner}<ul class="light-grid">${feedersOf(d, room).map((sw) => switchTile(c, sw)).join('')}${cards}${missing.map((eid) => `<li>${missingTile(c, eid, 'light')}</li>`).join('')}</ul></section>`;
 }
 
+/** The air in this room now, with its last 24 hours where Home Assistant keeps them. Only the temperature, without a line, is in the sheet's head already. */
+function airSection({ d, t, f }, id) {
+  const lines = d.airLines || {};
+  const air = d.rooms[id].air || [];
+  if (!air.some(({ id: sensor, kind }) => lines[sensor] || kind !== 'temp')) return '';
+  const say = { temp: (v) => f.unit(v, '°C', 1), humidity: (v) => f.pct(v), co2: (v) => f.unit(v, 'ppm') };
+  const least = { temp: 2, humidity: 10, co2: 200 }; // a smaller change than this is not drawn as a mountain
+  const at = (line, i) => {
+    const time = new Date(line.from + i * line.step);
+    return f.time(time.getHours(), time.getMinutes());
+  };
+  return `<section>${eyebrow(t('air.title'), air.some(({ id: sensor }) => lines[sensor]) ? t('air.day') : '')}<div class="air">${air.map(({ id: sensor, kind, value }) => {
+    const line = lines[sensor];
+    const known = line ? line.values.filter((v) => v !== null) : [];
+    const [lo, hi] = [Math.min(...known), Math.max(...known)];
+    const range = known.length ? t('air.range', { lo: say[kind](lo), loAt: at(line, line.values.indexOf(lo)), hi: say[kind](hi), hiAt: at(line, line.values.indexOf(hi)) }) : '';
+    return `<div class="tile air-row"><header><b>${t(`air.${kind}`)}</b><span>${say[kind](value)}</span></header>
+      ${known.length ? dayLine(line.values, { label: `${t(`air.${kind}`)}: ${range}`, least: least[kind] }) : ''}
+      ${range ? `<small>${range}</small>` : ''}${kind === 'co2' && value > 1200 ? `<small class="is-warn">${t('air.stale')}</small>` : ''}</div>`;
+  }).join('')}</div></section>`;
+}
+
 function motionSection({ d, t }, id) {
   const room = d.rooms[id];
   if (!room.history) return '';
@@ -249,6 +271,7 @@ export function roomSheet(c, id) {
     ['lights', () => lightsSection(c, id, sum, missing('light'))],
     ['scenes', () => roomScenes(c, id)],
     ['music', () => roomMusic(c, id)],
+    ['air', () => airSection(c, id)],
     ['motion', () => motionSection(c, id)],
     ['switches', () => powerSection(c, id, missing('switch'))],
   ]);

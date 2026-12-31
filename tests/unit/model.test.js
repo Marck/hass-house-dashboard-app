@@ -6,6 +6,7 @@ import {
   applyConfig, roomEntities, entityArea, roomSummary, homeSummary, lightState, netModel, netStats, evStats, acPhase, commands,
 } from '../../app/frontend/js/model.js';
 import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from '../../app/frontend/js/theme.js';
+import { inRoom } from '../../app/frontend/js/place.js';
 import { setup, evConfigured } from './helpers.js';
 
 test('theme: dark only by choice or when the sun is known to be down', () => {
@@ -39,7 +40,7 @@ test('a room shows the entities of its linked areas, directly and through device
   assert.equal(by.door_01.via, 'area');
   assert.equal(by.media_01.via, 'device', 'a speaker belongs to a room like any other entity');
   assert.equal(by.scene_01.via, 'area');
-  assert.equal(living.list.length, 11);
+  assert.equal(living.list.length, 13);
   assert.equal(living.filtered, 3, 'one diagnostic entity per light is left out');
   assert.ok(!living.list.some((e) => e.kind === 'signal'));
   assert.deepEqual(living.missingAreas, []);
@@ -186,4 +187,17 @@ test('applyConfig keeps data consistent after every kind of change', () => {
     assert.equal(d.rooms[id].floor, fl.id);
     assert.equal(d.rooms[id].geom.length, 4);
   }));
+});
+
+test('the page and the backend agree on what is in a room (place.js)', () => {
+  const { d, cfg } = setup({ tweak: (c) => { c.rooms.room_02.exclude = ['light_04']; c.rooms.room_03.include = ['light_04']; } });
+  let count = 0;
+  for (const room of Object.values(cfg.rooms)) {
+    const shown = roomEntities(d, room).list.filter((e) => !e.excluded).map((e) => e.id).sort();
+    const ruled = Object.keys(d.ha.entities).filter((id) => inRoom(room, id, entityArea(d.ha, d.ha.entities[id])) && !d.ha.entities[id].hidden && !d.ha.entities[id].category && !d.ha.entities[id].disabled).sort();
+    assert.deepEqual(ruled, shown, room.label || 'room');
+    count += shown.length;
+  }
+  assert.ok(count > 30);
+  assert.ok(!inRoom({ areas: [null] }, 'light.x', null), 'no area is no place');
 });

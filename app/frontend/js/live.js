@@ -8,6 +8,7 @@
 
 import { attempt } from './attempt.js';
 import { emptyNetwork } from './network-live.js';
+import { areaByName, shortName } from './place.js';
 import { nameText } from './util.js';
 
 /** A name that is shown as is, not looked up as a translation key. */
@@ -55,6 +56,9 @@ export function roomIcon(name) {
 /** Home Assistant's name for a climate mode as the screen has it. */
 const modeName = (mode) => (mode === 'fan_only' ? 'fan' : mode);
 
+/** What a room's sheet tells of the air: Home Assistant's class, and the name it has here. */
+const AIR = { temperature: 'temp', humidity: 'humidity', carbon_dioxide: 'co2' };
+
 /** What the dashboard does with an entity, or null when it shows nothing for it. */
 export function kindOf(id, attrs) {
   const attributes = attrs || {}; // Home Assistant may send no attributes at all
@@ -66,7 +70,7 @@ export function kindOf(id, attrs) {
   if (domain === 'scene' || domain === 'script') return 'scene'; // a script is a button like a scene
   if (domain === 'binary_sensor' && DOOR.includes(cls)) return 'door';
   if (domain === 'binary_sensor' && MOTION.includes(cls)) return 'motion';
-  if (domain === 'sensor' && cls === 'temperature') return 'temp';
+  if (domain === 'sensor' && AIR[cls]) return AIR[cls];
   return null;
 }
 
@@ -74,24 +78,6 @@ export function kindOf(id, attrs) {
 // name is often only the part after the device's name ("Indicator 1").
 export const nameOf = (entity, state) => nameText(state && state.a && state.a.friendly_name) || nameText(entity.name) || entity.id;
 
-/** The name without its device's name in front, for a tile under that device's heading; null when it has none. */
-export function shortName(full, device) {
-  if (!device || !full.toLowerCase().startsWith(device.toLowerCase())) return null;
-  if (!/[\s\-–:·|/]/.test(full.charAt(device.length))) return null; // the whole word: "Desk clocks" is another name
-  const rest = full.slice(device.length).replace(/^[\s\-–:·|/]+/, '');
-  return rest && rest !== full ? rest : null;
-}
-/**
- * The area a speaker, scene or script is named after, for one that has none in Home Assistant: a speaker group or a
- * scene has no device, and a speaker is often only called "Kitchen". A speaker's name is the area's name as a
- * whole; a scene's name starts with it ("Kitchen - Cooking").
- */
-export function areaByName(kind, name, areas) {
-  const same = (a) => String(a.name || '').trim().toLowerCase() === name.trim().toLowerCase();
-  if (kind === 'speaker') return areas.find(same) || null;
-  if (kind !== 'scene') return null;
-  return areas.filter((a) => shortName(name, String(a.name || ''))).sort((a, b) => b.name.length - a.name.length)[0] || null;
-}
 const usable = (st) => Boolean(st) && !OFF.includes(st.s);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
@@ -297,7 +283,7 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       e.since = ok && !on && st.lc ? st.lc : null; // when the movement stopped, for ageMotion
       e.motion = on ? 'now' : (e.since && now - e.since < RECENT_S ? 'recent' : null);
     }
-    else if (e.kind === 'temp') e.temp = ok ? numeric(st.s) : undefined;
+    else if (Object.values(AIR).includes(e.kind)) e[e.kind] = ok ? numeric(st.s) : undefined;
     return undefined;
   };
   // One entity that cannot be read is shown as unavailable; the others go on.

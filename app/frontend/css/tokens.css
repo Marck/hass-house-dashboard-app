@@ -2,6 +2,7 @@
 :root {
   color-scheme: light;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --type: 1; /* the size of the text on this device, a setting; headings from 26 px keep theirs */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --r-card: 28px;
   --r-tile: 18px;
@@ -171,3 +172,6 @@
   --art-bloom: #b2695a;
   --art-car: #44697b;
 }
+
+:root[data-type="large"] { --type: 1.15; }
+:root[data-type="largest"] { --type: 1.3; }

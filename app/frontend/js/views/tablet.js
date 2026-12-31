@@ -3,7 +3,7 @@
 // backend decides (commands.js); this only shows its answers (GET /api/tablet).
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { act, toggle, seg, eyebrow, sheetBar, cardHead } from './parts.js';
+import { act, toggle, seg, eyebrow, sheetBar, cardHead, roomName } from './parts.js';
 
 export const PIN6 = 6;
 export const TABLET_RIGHTS = ['lights', 'music', 'climate', 'switches', 'scenes', 'watering'];
@@ -89,6 +89,11 @@ export function tabletPanel(c, id) {
   const off = !recent;
   const rights = TABLET_RIGHTS.map((key) => row(key === 'lights' ? 'bulb' : 'home', t(`rights.${key}`), t(`rights.${key}Help`),
     toggle({ on: Boolean(tab.rights[key]), label: t(`rights.${key}`), action: 'tablet-right', arg: id, val: key, disabled: off }))).join('');
+  // Where: the whole house, or the rooms that are ticked.
+  const some = Array.isArray(tab.rooms);
+  const where = `${eyebrow(t('tablet.where'))}${seg(t('tablet.where'), [false, true].map((only) => ({ label: t(only ? 'tablet.where.some' : 'tablet.where.all'), on: some === only, attrs: `${act('tablet-rooms', id, only ? 'some' : 'all')}${off ? ' disabled' : ''}` })), 'seg-full')}
+    ${some ? `<div class="chips tablet-rooms">${Object.keys(c.d.rooms).map((room) => `<button type="button" class="chip chip-btn${tab.rooms.includes(room) ? ' is-teal' : ''}" aria-pressed="${tab.rooms.includes(room)}" ${act('tablet-room', id, room)}${off ? ' disabled' : ''}>${tab.rooms.includes(room) ? icon('check') : ''}<span>${roomName(c, room)}</span></button>`).join('')}</div>
+      <p class="muted">${t(tab.rooms.length ? 'tablet.where.hint' : 'tablet.where.none')}</p>` : ''}`;
   const method = seg(t('tablet.method'), ['hold', 'pin'].map((m) => ({
     label: t(`tablet.method.${m}`), on: tab.method === m, attrs: `${act('tablet-method', id, m)}${off || (m === 'pin' && !tab.pins.unlock) ? ' disabled' : ''}`,
   })));
@@ -101,6 +106,7 @@ export function tabletPanel(c, id) {
   return `<div class="tablet-panel">${signInAgain(c, 'tablet.recent')}
     <p class="muted">${t(`tablet.level.${tab.level}`)}${tab.pinsOff ? ` ${t('tablet.pinsOff')}` : ''}${shut ? ` ${t('tablet.shut')}` : ''}</p>
     ${eyebrow(t('tablet.rights'))}${rights}
+    ${where}
     ${eyebrow(t('tablet.unlock'))}<div class="tile ed-row ed-wrap">${method}${idle}</div>
     ${pinRow('unlock')}${pinRow('household')}
     <div class="btn-row"><button type="button" class="btn" ${act('tablet-lock', id)}>${icon('lock')}<span>${t('tablet.lockNow')}</span></button></div></div>`;

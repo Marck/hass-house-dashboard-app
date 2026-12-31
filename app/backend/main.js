@@ -21,6 +21,7 @@ import { createDevices, jsonFile } from './devices.js';
 import { createSessions } from './sessions.js';
 import { createHa, haSettings } from './ha.js';
 import { createEnergy } from './energy.js';
+import { createHistory } from './history.js';
 import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
@@ -83,7 +84,7 @@ try {
   process.exit(1);
 }
 
-const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, avatars, cameras, calendars, configStore, commands }));
+const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, history: ha ? createHistory({ ha }) : null, avatars, cameras, calendars, configStore, commands }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {
