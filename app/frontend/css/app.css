@@ -329,6 +329,15 @@ h2 { font-size: 19px; font-weight: 600; }
 .mini { display: flex; flex-direction: column; }
 .mini .btn-row:last-child { margin-top: 12px; }
 .mini > .muted { margin-top: 4px; }
+.attn-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 4px 20px; margin: 0; padding: 6px 0 0; list-style: none; }
+.slot-attention { grid-column: 1 / -1; }
+.attn-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 4px 0; text-align: left; }
+.attn-row .ic-box { flex: none; color: var(--orange); }
+.attn-row.is-alarm .ic-box { background: var(--red); color: var(--bg); }
+.attn-row.is-quiet .attn-main, .attn-row.is-quiet .ic-box { opacity: 0.55; }
+.attn-row > .ic { flex: none; color: var(--text-3); }
+.attn-main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.attn-main b, .attn-main small { display: block; }
 .state-list { display: grid; gap: 4px; margin: 0; padding: 10px 0 0; list-style: none; }
 .state-list li { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--text-2); }
 .state-list li > span { flex: 1 1 auto; min-width: 0; }
@@ -814,6 +823,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .editor { scroll-margin-top: 110px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ed-floor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ed-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ed-list + .tile { margin-top: 10px; }
 .muted + .ed-list, .seg + .ed-row { margin-top: 10px; }
 .ed-list + .eyebrow, .tile + .eyebrow { margin-top: 22px; }
 .ed-list + .select { margin-top: 10px; width: 100%; }

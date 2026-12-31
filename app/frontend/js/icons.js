@@ -8,6 +8,7 @@ const ICONS = {
   network: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/>' + p('M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8'),
   walk: '<circle cx="13" cy="4.5" r="1.8"/>' + p('M9 21l2.5-6.5-2-2.5 1-4.5 3 1 2 3 3 1M11.5 14.5L15 17v4M10.5 7.5L7 9.5v3'),
   alert: p('M12 6v7M12 17v.5'),
+  warning: p('M12 4.5L21 20H3zM12 10.5v4.5M12 17.4v.1'),
   door: '<rect x="6" y="3" width="12" height="18" rx="1.5"/>' + p('M14.5 12v.5'),
   battery: '<rect x="2.5" y="8" width="17" height="8" rx="2"/>' + p('M22 11v2M6 11v2'),
   radiator: p('M6 6v12M10 6v12M14 6v12M18 6v12M3 9h18M3 15h18'),

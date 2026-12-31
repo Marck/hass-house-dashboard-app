@@ -30,6 +30,17 @@ export function isPrivate(title) {
   return typeof title === 'string' && /^\s*\u{1F512}/u.test(title);
 }
 
+const WASTE = /afval|waste|garbage|trash|rubbish|recycl/;
+/**
+ * The calendar that says when waste is collected: the one the household chose, none (null), or without
+ * a choice the first whose id says so. The page finds the same one (wasteCalendar in config.js).
+ */
+export function wasteCalendar(choice, list) {
+  if (choice === null) return null;
+  const hit = list.find((cal) => (choice && choice !== 'auto' ? cal.id === choice : WASTE.test(cal.id)));
+  return hit ? hit.id : null;
+}
+
 /** The Monday of the week containing `day` (local time), as a date at 00:00. */
 export function mondayOf(day) {
   const d = new Date(day.getFullYear(), day.getMonth(), day.getDate());

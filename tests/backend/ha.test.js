@@ -137,6 +137,13 @@ test('a refused token is reported, not retried at once, and not logged', async (
   assert.ok(lines.every((l) => !l.includes('wrong-token')));
 });
 
+test('a phone\'s sensors are marked, so its battery is not reported to the household', () => {
+  const r = shapeRegistry({ entities: [
+    { entity_id: 'sensor.phone_battery', original_name: 'Battery', platform: 'mobile_app' }, { entity_id: 'sensor.door_battery', original_name: 'Battery', platform: 'mqtt' },
+  ] });
+  assert.deepEqual(r.entities.map((e) => [e.id, e.phone]), [['sensor.phone_battery', true], ['sensor.door_battery', undefined]]);
+});
+
 test('reconnects after Home Assistant drops the connection, and loads again', async () => {
   const { log } = quiet();
   const ha = createHa({ url: fake.url, token: () => TOKEN, log, timers: fast });
@@ -173,11 +180,16 @@ test('/api/ha serves status and registry without the token or address', async ()
     res.on('end', () => done({ status: res.statusCode, body }));
   }).end());
   assert.equal((await get('/api/ha/registry')).status, 503, 'not loaded yet');
+  assert.deepEqual(await get('/healthz/data'), { status: 503, body: 'no data\n' }, 'for monitoring');
+  assert.equal((await get('/healthz')).status, 200, 'and never for a restart: the server itself is fine');
   ha.start();
   await until(() => ha.registry());
   const status = await get('/api/ha');
   const registry = await get('/api/ha/registry');
+  await until(() => ha.states());
+  assert.deepEqual(await get('/healthz/data'), { status: 200, body: 'ok\n' });
   ha.stop();
+  assert.equal((await get('/healthz/data')).status, 503, 'the connection is gone');
   server.close();
   assert.equal(JSON.parse(status.body).state, 'connected');
   assert.deepEqual(JSON.parse(registry.body).entities.map((e) => e.id), ['light.lamp_one', 'switch.setting_one'], 'the hidden one is not named');

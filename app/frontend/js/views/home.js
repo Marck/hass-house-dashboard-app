@@ -1,8 +1,9 @@
 // Screen D: whole-home overview.
-import { weekCard } from './calendar.js';
-import { HOME_PLACES, personHidden, homePlace, planBeside } from '../config.js';
+import { weekCard, ymd } from './calendar.js';
+import { esc } from '../util.js';
+import { HOME_PLACES, personHidden, homePlace, planBeside, roomOfArea } from '../config.js';
 import { icon } from '../icons.js';
-import { homeSummary, lightState, roomSummary, outsideLights, shownFloor } from '../model.js';
+import { attention, homeSummary, lightState, roomSummary, outsideLights, shownFloor } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
 import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText, piece } from './parts.js';
@@ -78,7 +79,9 @@ function irrigationCard({ d, t, tx, f }) {
   </section>`;
 }
 
-function tonightCard({ d, t, tx, rich, f }) {
+function tonightCard(c) {
+  const { d, t, tx, rich, f } = c;
+  const waste = wasteLines(c);
   const night = d.tonight;
   const hours = (at) => at.h + at.m / 60;
   const rise = night.sunrise ? hours(night.sunrise) : 7;
@@ -89,12 +92,13 @@ function tonightCard({ d, t, tx, rich, f }) {
   const sun = night.sunset ? rich('tonight.sun', { time: f.time(night.sunset.h, night.sunset.m) }) : '';
   const lit = lamps.length ? rich('tonight.outside', { state: tx(STATE_TEXT[outside]) }) : '';
   const battery = d.energy && d.energy.battery && d.energy.battery.soc !== null ? d.energy.battery : null;
-  if (d.live && !sun && !lit && !battery) return ''; // nothing to say about tonight
+  if (d.live && !sun && !lit && !battery && !waste) return ''; // nothing to say about tonight
   return `<section class="card mini">
     ${cardHead('sun', t('tonight.title'))}
     ${night.sunset ? sunArc((hours(d.now) - rise) / (hours(night.sunset) - rise)) : ''}
     ${sun || lit ? `<p class="note-line">${icon('sunset')}<span>${sun} ${lit}</span></p>` : ''}
     ${battery ? `<p class="note-line">${icon('battery')}<span>${rich('tonight.battery', { pct: f.pct(battery.soc) })}</span></p>` : ''}
+    ${waste}
     ${lamps.length ? `<div class="btn-row">
       <button type="button" class="btn" ${act('scene', 'outside-on')}><span>${t('tonight.btn.on')}</span></button>
       <button type="button" class="btn" ${act('scene', 'outside-off')}><span>${t('tonight.btn.off')}</span></button>
@@ -103,7 +107,56 @@ function tonightCard({ d, t, tx, rich, f }) {
   </section>`;
 }
 
-const HOME_CARDS = { week: weekCard, lights: lightsCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
+const ATTN_ICON = { alarm: 'warning', problem: 'warning', open: 'door', battery: 'battery', gone: 'plug' };
+const ATTN_SHOWN = 5; // more than these only after a tap
+
+/** What needs a look now. The card is there only when something does; while editing it also lists what is not reported. */
+function attentionCard(c) {
+  const { s, d, cfg, t, tn, f } = c;
+  const editing = s.edit && canEditConfig(s);
+  const roomOf = (area) => { const found = roomOfArea(cfg, d, area); return found && d.rooms[found.id] ? found.id : null; };
+  const all = attention(d, roomOf).filter((item) => editing || !item.quiet);
+  if (!all.length) return editing ? `<section class="card mini">${cardHead('warning', t('attn.title'))}<p class="muted">${t('attn.none')}</p></section>` : '';
+  // Several devices that do not answer are one line, until somebody asks which.
+  const silent = all.filter((item) => item.kind === 'gone');
+  const open = editing || s.attnAll;
+  const some = open ? all : [...all.filter((item) => item.kind !== 'gone').slice(0, ATTN_SHOWN), ...(silent.length === 1 ? silent : [])];
+  const called = (item) => (item.nameKey ? c.tx(item.nameKey) : item.name);
+  const text = (item) => {
+    if (item.kind === 'alarm') return t(`attn.alarm.${item.cls}`);
+    if (item.kind === 'problem') return item.part ? esc(item.part) : t('attn.problem');
+    if (item.kind === 'battery') return Number.isFinite(item.level) ? t('attn.battery', { pct: f.pct(item.level) }) : t('attn.batteryLow');
+    return t(`attn.${item.kind}`, { at: sinceText(f, item.since) });
+  };
+  const row = (item) => {
+    const body = `<span class="ic-box">${icon(ATTN_ICON[item.kind])}</span><span class="attn-main"><b>${esc(called(item))}</b><small>${text(item)}</small></span>`;
+    if (editing) return `<li class="attn-row${item.quiet ? ' is-quiet' : ''}">${body}${toggle({ on: !item.quiet, label: t('attn.report', { name: called(item) }), action: 'attn-quiet', arg: item.id })}</li>`;
+    const cls = `attn-row${item.kind === 'alarm' ? ' is-alarm' : ''}`;
+    return `<li>${item.room ? `<button type="button" class="${cls}" ${act('room', item.room)}>${body}${icon('chevron')}</button>` : `<div class="${cls}">${body}</div>`}</li>`;
+  };
+  const group = !open && silent.length > 1 ? `<li><button type="button" class="attn-row" ${act('attn-all')}><span class="ic-box">${icon('plug')}</span><span class="attn-main"><b>${tn('attn.goneMany', silent.length)}</b><small>${esc(silent.slice(0, 3).map((item) => item.name).join(', '))}${silent.length > 3 ? ' ...' : ''}</small></span>${icon('chevron')}</button></li>` : '';
+  const hidden = all.length - some.length - (group ? silent.length : 0);
+  const more = !editing && (hidden > 0 || s.attnAll) ? `<div class="btn-row"><button type="button" class="btn is-small" ${act('attn-all')}><span>${s.attnAll ? t('attn.less') : t('attn.all', { n: f.num(all.length) })}</span></button></div>` : '';
+  return `<section class="card mini" id="card-attention">${cardHead('warning', t('attn.title'))}<ul class="attn-list">${some.map(row).join('')}${group}</ul>${more}</section>`;
+}
+
+/** Since when, short: the time today, else the day. */
+function sinceText(f, seconds) {
+  const at = new Date(seconds * 1000);
+  return at.toDateString() === new Date().toDateString() ? f.time(at.getHours(), at.getMinutes()) : f.date(at, 'short');
+}
+
+/** What is collected today and tomorrow. */
+function wasteLines({ d, cfg, t, tx }) {
+  if (cfg.calendar && cfg.calendar.waste === null) return '';
+  const now = new Date();
+  const on = (days) => ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+  const what = (date) => (d.waste || []).filter((w) => w.date === date).map((w) => (w.titleKey ? tx(w.titleKey) : w.title)).join(', ');
+  return [['tonight.waste.today', what(on(0))], ['tonight.waste.tomorrow', what(on(1))]].filter(([, titles]) => titles)
+    .map(([key, titles]) => `<p class="note-line">${icon('trash')}<span>${t(key, { what: titles })}</span></p>`).join('');
+}
+
+const HOME_CARDS = { attention: attentionCard, week: weekCard, lights: lightsCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
 
 /** The title, how the house is, who is home and what needs a look. */
 function homeHead(c) {

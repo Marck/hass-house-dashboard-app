@@ -16,5 +16,7 @@ test('only a PIN typed twice the same is sent, and a lock drops a half-typed one
   const submit = main.slice(main.indexOf('function submitPin6()'), main.indexOf("api('POST', '/api/lock', { action: p.mode"));
   assert.match(submit, /const chosen = newPin\(p\);[^]*if \(!chosen\) return;[^]*pin: chosen \}/);
   const lock = main.slice(main.indexOf('function lockNow()'), main.indexOf('/** Restart the countdown to the automatic lock.'));
-  assert.match(lock, /if \(s\.pin6 && s\.pin6\.mode === 'set'\) s\.pin6 = null;/);
+  assert.match(lock, /closeAll\(\);/);
+  const closing = main.slice(main.indexOf('function closeAll()'), main.indexOf('function goBack()'));
+  assert.match(closing, /if \(s\.pin6 && s\.pin6\.mode === 'set'\) s\.pin6 = null;/);
 });

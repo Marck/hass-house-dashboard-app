@@ -86,6 +86,18 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Attention, start screen and waste, 2026-12-31
+
+For v0.35.0, in Chrome with a made-up live house: a valve alarm, a door open for an hour and a half, an empty battery, a phone's empty battery, smoke, and 14 devices that do not answer.
+
+| Check | Result |
+|---|---|
+| The card on a phone (320 and 390 px), a tablet upright and on its side, a computer; light and dark, Dutch and English | One line per thing, the most urgent first; the phone's battery is not there; 14 silent devices are one line until tapped. Nothing sticks out, on any of 115 screens and sheets at 320 px |
+| A clock that runs fast: 9.5 minutes and more than 10 without a touch | A paired device with a room open stays, then goes back to its start screen and closes the room. Switched off it stays, and so does a phone |
+| Waste | Tomorrow's two collections on the evening card, on a paired device too. Found on the way: the demo's entry was cleared after the real answer had come; fixed and tested |
+
+Not checked: a real Home Assistant with these situations, and Safari.
+
 ## Narrow phones, iPhone and iPad, 2026-12-31
 
 For v0.34.5. A script opened every screen, sheet, menu and editor in Chrome and measured what sticks out or is cut off; then every screen was looked at in Safari of iOS 26.3 on a simulated iPhone and iPad.

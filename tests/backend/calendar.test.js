@@ -192,6 +192,46 @@ test('the endpoint: the household choice only, a bounded week, and no private ti
   }
 });
 
+test('what is collected: from the waste calendar alone, for every device, only the day and the name', async () => {
+  const today = ymd(new Date());
+  const rest = await startRest((req, res) => {
+    if (req.url.includes('calendar.waste_town')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify([
+        { start: { date: today }, end: { date: today }, summary: 'Paper', description: 'secret-note' },
+        { start: { date: today }, end: { date: today }, summary: '\u{1F512} Hidden plan' },
+        { start: { dateTime: `${today}T10:00:00+01:00` }, end: { dateTime: `${today}T11:00:00+01:00` }, summary: 'With a time' },
+      ]));
+    }
+    res.writeHead(500);
+    return res.end();
+  });
+  const dir = mkdtempSync(join(tmpdir(), 'waste-'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+  const ha = { status: () => ({ state: 'connected' }), calendars: () => [{ id: 'calendar.family', name: 'F' }, { id: 'calendar.waste_town', name: 'W' }] };
+  let saved = { calendar: { ids: ['calendar.family'] } };
+  const configStore = { get: () => ({ revision: 1, config: saved }), handle: async () => false };
+  const calendars = createCalendars({ base: rest.base, token: () => TOKEN });
+  const server = createServer(createHandler({ mode: 'live', root: dir, ha, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const get = async (path) => { const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`); return { status: res.status, body: await res.json() }; };
+  try {
+    assert.deepEqual(await get('/api/ha/waste'), { status: 200, body: { days: [{ date: today, title: 'Paper' }] } });
+    assert.deepEqual((await get('/api/ha/waste?id=calendar.family')).body.days.length, 1, 'the household decides, not the address');
+    assert.ok(rest.seen.every((r) => r.url.startsWith('/api/calendars/calendar.waste_town')));
+    const asked = rest.seen.length;
+    saved = { calendar: { ids: [], waste: null } };
+    assert.deepEqual(await get('/api/ha/waste'), { status: 200, body: { days: [] } }, 'switched off');
+    assert.equal(rest.seen.length, asked, 'nothing is asked for it');
+    saved = { calendar: { ids: [], waste: 'calendar.family' } };
+    assert.equal((await get('/api/ha/waste')).status, 502, 'a calendar that does not answer is asked again, not shown as empty');
+  } finally {
+    server.close();
+    await rest.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('devices asking at once share one query', async () => {
   let release;
   const gate = new Promise((r) => { release = r; });

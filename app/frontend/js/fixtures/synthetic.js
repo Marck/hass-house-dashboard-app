@@ -85,11 +85,20 @@ export function demoWeek(monday) {
   return { week: ymd(monday), events, unavailable: [], demo: true };
 }
 
+/** What the demo's bins are collected for: paper, tomorrow. */
+function demoWaste() {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return [{ date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, titleKey: 'waste.demo.paper' }];
+}
+
 export function createFixture() {
   const hours = Array.from({ length: 60 }, (_, i) => (i / 59) * 14.93);
   return {
     now: { h: 14, m: 56 },
     weather: { temp: 21, conditionKey: 'weather.sunny' },
+    watch: { 'sensor.demo_battery': { cls: 'battery', nameKey: 'attn.demo.garden', part: null, area: null, on: false, level: 11 } },
+    waste: demoWaste(),
     guardKey: 'guard.nobody',
     calendars: [{ id: 'calendar.demo_family', nameKey: 'cal.demo.familyName' }, { id: 'calendar.demo_work', nameKey: 'cal.demo.workName' }],
     week: null,

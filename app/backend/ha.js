@@ -291,6 +291,8 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
         category: e.entity_category === 'config' || e.entity_category === 'diagnostic' ? e.entity_category : null,
         ...(e.entity_id.startsWith('media_player.') && groups.has(e.device_id) ? { group: true } : {}),
         ...(named.has(e.device_id) ? { device: e.device_id } : {}),
+        // Somebody's phone or tablet: it is charged every day, so its battery is nobody else's business.
+        ...(e.platform === 'mobile_app' ? { phone: true } : {}),
       })),
   };
 }
@@ -481,6 +483,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   }
 
   const snapshot = () => remember(cleanAll(states, withheldNow(), odd));
+  const arriving = () => state === 'connected' && !fresh && Boolean(loadedAt);
 
   /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
   function shownRegistry() {
@@ -690,7 +693,9 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       }, { dropOnTimeout: false });
     },
     /** Every state, without credentials or context. */
-    states: () => (state === 'connected' && !fresh && loadedAt ? snapshot() : null),
+    states: () => (arriving() ? snapshot() : null),
+    /** Whether Home Assistant's data arrives now (/healthz/data). */
+    arriving,
     /**
      * The calendars Home Assistant has: id and name only, or null before the registry loaded.
      * One that is hidden there is left out, unless the household has `chosen` it.

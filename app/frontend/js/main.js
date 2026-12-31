@@ -25,7 +25,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
-import { startWith, signInPage } from './start.js';
+import { startWith, signInPage, goesBack, timeToGoBack, START_VIEWS } from './start.js';
 import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
 import { createMeasure } from './measure.js';
 import { periodIn } from './costs.js';
@@ -120,6 +120,9 @@ const s = {
   site: 'site_01',
   device: null,
   evPeriod: 'day',
+  start: START_VIEWS.includes(prefs.start) ? prefs.start : 'home', // this device's start screen
+  back: typeof prefs.back === 'boolean' ? prefs.back : null, // back to it after a while; null follows the kind of device (goesBack)
+  attnAll: false, // the attention card with everything in it
   costSpan: COST_PERIODS.includes(prefs.costSpan) ? prefs.costSpan : 'day', // what the costs card counts, remembered on this device
   calWeek: 0, // the Week card's week, counted from the current one (-1 to 4)
   menu: null,
@@ -173,6 +176,7 @@ let sheetScroll = 0; // how far the sheet was scrolled, also while a PIN pad is 
 let toastTimer = 0;
 let idleTimer = 0;
 let usedAt = Date.now(); // the last touch or key press
+let backAt = 0; // when it last went back to the start screen by itself
 let holdTimer = 0;
 let pinFails = 0;
 let pinBlockedUntil = 0;
@@ -189,7 +193,7 @@ let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
 let drawn = prefs.drawn; // the theme last shown: the next visit starts with it (boot.js), before the sun is known
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, drawn }));
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), drawn }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -402,7 +406,7 @@ function measure() {
 function route({ background = false } = {}) {
   // Room ids are the demo's room_NN or, live, Home Assistant area ids.
   const match = /^#\/(home|energy|network)(?:\/(settings|speakers|[a-z0-9_]{1,60}))?(?:\/(config))?$/.exec(window.location.hash);
-  s.view = match ? match[1] : 'home';
+  s.view = match ? match[1] : s.start;
   if (s.view === 'network' && !netViews(cfg).length) s.view = 'home'; // no source, no network screen
   const sub = match ? match[2] : null;
   // A locked device shows no settings, whatever the address says.
@@ -477,18 +481,43 @@ const go = (hash) => {
 const ROOM_VIEWS = ['home', 'energy'];
 const roomHash = (id, more = '') => `#/${ROOM_VIEWS.includes(s.view) ? s.view : 'home'}/${id}${more}`;
 
-/** Lock the device and go back to the home screen, with sheets and edit modes closed. */
+/** Everything that was opened or being edited, closed. Edits are kept: each was stored as it was made. */
+function closeAll() {
+  s.edit = false;
+  s.planEdit = false;
+  s.houseEdit = false;
+  s.attnAll = false;
+  s.pinPad = false;
+  s.pinEntry = '';
+  if (s.pin6 && s.pin6.mode === 'set') s.pin6 = null; // a new PIN that was half typed
+}
+
+/** Nobody touched this device for ten minutes: it goes back to its start screen, as the next one expects to find it. */
+function goBack() {
+  if (!timeToGoBack(s, { usedAt, backAt })) return;
+  backAt = Date.now();
+  closeAll();
+  s.floor = null;
+  if (s.calWeek) {
+    s.calWeek = 0;
+    loadWeek();
+  }
+  if (go(`#/${s.start}`)) {
+    route();
+    render();
+  }
+  window.scrollTo(0, 0);
+}
+window.setInterval(goBack, 30_000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') goBack(); });
+
+/** Lock the device and go back to its start screen, with sheets and edit modes closed. */
 function lockNow() {
   window.clearTimeout(idleTimer);
   if (paired()) api('POST', '/api/lock', { action: 'lock' }).then(loadTablet);
   s.locked = true;
-  s.edit = false;
-  s.planEdit = false;
-  s.houseEdit = false;
-  s.pinPad = false;
-  s.pinEntry = '';
-  if (s.pin6 && s.pin6.mode === 'set') s.pin6 = null; // a new PIN that was half typed
-  if (go('#/home')) {
+  closeAll();
+  if (go(`#/${s.start}`)) {
     route();
     render();
   }
@@ -1010,6 +1039,21 @@ const actions = {
     // The backend reads the household's saved choice, so the week loads once it is saved.
     if (edit.toggleCalendar(cfg, id)) Promise.resolve(commit()).then(loadWeek);
   },
+  'start-view'(view) {
+    if (!START_VIEWS.includes(view)) return;
+    s.start = view;
+    savePrefs();
+  },
+  'start-back'() {
+    s.back = !goesBack(s);
+    savePrefs();
+  },
+  'attn-all'() {
+    s.attnAll = !s.attnAll;
+  },
+  'attn-quiet'(id) {
+    if (edit.setEntityOption(cfg, id, 'quiet', !entityOption(cfg, id, 'quiet'))) commit();
+  },
   'cal-color'(id, color) {
     if (edit.setCalendarColor(cfg, id, color)) commit();
   },
@@ -1368,6 +1412,10 @@ const inputs = {
     if (!entityId || !edit.includeEntity(cfg, roomId, entityId)) return;
     commit();
     focusNext = `entity-drop:${roomId}:${entityId}`;
+  },
+  'waste-calendar'(_, value) {
+    // The backend reads the household's saved choice, so the days load once it is saved.
+    if (edit.setWaste(cfg, value || null)) Promise.resolve(commit()).then(loadWaste);
   },
   'energy-map'(slot, value) {
     if (edit.setEnergyEntity(cfg, slot, value)) commit();
@@ -1914,6 +1962,18 @@ function loadWeek() {
   }, 'week');
 }
 
+/** What is collected this week, for the evening card: every device may see it. */
+function loadWaste() {
+  if (!liveState.on) return;
+  const own = cfg.calendar && 'waste' in cfg.calendar ? `?id=${encodeURIComponent(cfg.calendar.waste || '')}` : '';
+  ask(`/api/ha/waste${own}`, (body) => {
+    if (!body || !Array.isArray(body.days)) return false;
+    d.waste = body.days.filter((day) => day && typeof day.date === 'string' && typeof day.title === 'string');
+    renderSoon();
+    return true;
+  }, 'waste');
+}
+
 /** The network map (network-live.js), every minute: devices come and go slowly. */
 function loadNetwork() {
   if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
@@ -2113,8 +2173,11 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
     loadNetwork();
     setInterval(loadNetwork, 60_000);
     d.calendars = []; // the demo's calendars never show in a live house
+    d.waste = []; // nor what it says is collected; before the first answer, which may come before the house itself
     loadCalendars();
     setInterval(loadWeek, 60_000);
+    loadWaste();
+    setInterval(loadWaste, 15 * 60_000);
     // The clock and "motion recently" move on in a quiet house too.
     setInterval(() => { if (liveState.ready) liveSchedule(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadWeek(); });

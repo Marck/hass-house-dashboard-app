@@ -66,5 +66,5 @@ test('a dashboard that was dark the last time starts dark, before the sun is kno
   assert.deepEqual(boot({ mode: 'manual', manual: 'light', drawn: 'dark' }).set, {}, 'light was chosen');
   assert.deepEqual(boot({ mode: 'auto', drawn: 'light' }).set, {});
   assert.deepEqual(boot().set, {}, 'the first visit');
-  assert.match(main, /JSON\.stringify\(\{ lang: s\.lang[^}]*\bdrawn \}\)/, 'the dashboard stores what it showed');
+  assert.match(main, /const savePrefs = .*JSON\.stringify\(\{ lang: s\.lang.*\bdrawn \}\)/, 'the dashboard stores what it showed');
 });

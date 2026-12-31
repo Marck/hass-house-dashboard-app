@@ -6,7 +6,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { NOTICE_CSP, notice } from './notice.js';
-import { parseWeek } from './calendar.js';
+import { mondayOf, parseWeek, wasteCalendar } from './calendar.js';
 import { readJson } from './auth.js';
 import { createCommands } from './commands.js';
 import { CAMERA_ID, cameraWidth } from './camera.js';
@@ -197,6 +197,11 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
     const read = req.method === 'GET' || req.method === 'HEAD';
     if (hsts) res.setHeader('Strict-Transport-Security', HSTS); // kept by every writeHead below, sign-in pages included
     if (pathname === '/healthz' && read) return send(res, 200, 'text/plain; charset=utf-8', 'ok\n');
+    // For monitoring: whether Home Assistant's data arrives. Never for a probe, which would restart a server that has nothing wrong.
+    if (pathname === '/healthz/data' && read) {
+      const [code, text] = !ha || ha.arriving() ? [200, 'ok\n'] : [503, 'no data\n'];
+      return send(res, code, 'text/plain; charset=utf-8', text);
+    }
     if (auth && await auth.handle(req, res, url)) return;
     const who = auth ? auth.session(req, res) : null;
     if (auth && !who && !(read && PUBLIC_PATHS.has(pathname))) {
@@ -270,6 +275,17 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
       if (!monday) return send(res, 400, TYPES['.json'], '{"error":"week"}', { 'Cache-Control': 'no-store' });
       const body = await calendars.week(chosen, monday, new Set(list.map((c) => c.id)));
       return send(res, 200, TYPES['.json'], JSON.stringify(body), { 'Cache-Control': 'no-store' });
+    }
+    // What is collected this week: of the calendars the only one that is not private, for the evening card of every device.
+    if (ha && calendars && pathname === '/api/ha/waste') {
+      const list = ha.calendars();
+      if (!list) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      const own = url.searchParams.get('id'); // a local backend without sign-in takes the browser's choice, as above
+      const id = wasteCalendar(configStore ? ((configStore.get().config || {}).calendar || {}).waste : own === null ? undefined : own || null, list);
+      const found = id ? await calendars.week([id], mondayOf(new Date()), new Set([id])) : { events: [], unavailable: [] };
+      if (found.unavailable.length) return send(res, 502, TYPES['.json'], '{"error":"no answer"}', { 'Cache-Control': 'no-store' });
+      const days = found.events.filter((ev) => ev.allDay && !ev.private && ev.title).map((ev) => ({ date: ev.start, title: ev.title }));
+      return send(res, 200, TYPES['.json'], JSON.stringify({ days }), { 'Cache-Control': 'no-store' });
     }
     // A camera image: private unless a person made this camera visible to guests.
     if (ha && pathname.startsWith('/api/ha/camera/')) {

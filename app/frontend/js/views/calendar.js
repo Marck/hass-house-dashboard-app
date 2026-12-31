@@ -4,8 +4,8 @@
 // Read-only: nothing here changes a calendar.
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { act, cardHead, eyebrow, toggle, seg } from './parts.js';
-import { CALENDAR_COLORS, calendarColor } from '../config.js';
+import { act, cardHead, eyebrow, select, toggle, seg } from './parts.js';
+import { CALENDAR_COLORS, calendarColor, wasteCalendar } from '../config.js';
 import { householdGate, needsHousehold } from './tablet.js';
 
 const DAY = 24 * 3600 * 1000;
@@ -96,5 +96,12 @@ export function calendarSettings(c) {
       ${toggle({ on, label: t('cal.showOf', { name }), action: 'cal-toggle', arg: cal.id })}${colours}</li>`;
   }).join('');
   const none = list.length ? '' : `<p class="muted">${t('cal.noneInHa')}</p>`;
-  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}</section>`;
+  // Which one says when waste is collected, for the evening card of every device.
+  const waste = cfg.calendar && 'waste' in cfg.calendar ? cfg.calendar.waste : 'auto';
+  const named = (id) => { const cal = list.find((x) => x.id === id); return cal ? esc(cal.nameKey ? c.tx(cal.nameKey) : cal.name) : ''; };
+  const found = named(wasteCalendar('auto', list));
+  const options = [{ value: 'auto', label: found ? t('settings.waste.auto', { name: found }) : t('settings.waste.autoNone'), selected: waste === 'auto' }, { value: '', label: t('settings.waste.none'), selected: waste === null },
+    ...list.map((cal) => ({ value: cal.id, label: named(cal.id), selected: waste === cal.id }))];
+  const bins = list.length ? `<div class="tile ed-row ed-wrap"><span class="ic-box">${icon('trash')}</span><span class="ed-name"><b>${t('settings.waste')}</b><small>${t('settings.waste.hint')}</small></span>${select({ label: t('settings.waste'), input: 'waste-calendar', options })}</div>` : '';
+  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}${bins}</section>`;
 }

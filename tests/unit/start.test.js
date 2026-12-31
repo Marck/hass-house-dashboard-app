@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { signInPage, startWith } from '../../app/frontend/js/start.js';
+import { BACK_MS, signInPage, startWith, START_VIEWS, timeToGoBack } from '../../app/frontend/js/start.js';
 import { buildLive, applyStates, removeStates, CONDITIONS } from '../../app/frontend/js/live.js';
 import en from '../../app/frontend/js/i18n/en.js';
 import nl from '../../app/frontend/js/i18n/nl.js';
@@ -19,6 +19,24 @@ test('a page without a session goes to the sign-in page instead of waiting for o
   assert.equal(signInPage(undefined), null, 'no answer is not "nobody": a removed device must still hear it, and wipe itself');
   const signin = main.slice(main.indexOf("how === 'signin'"), main.indexOf("liveMessage('live.server')"));
   assert.match(signin, /checkMe\(\)\.then\(\(me\) => \{\s*const to = signInPage\(me\);\s*return to \? window\.location\.replace\(to\)/);
+});
+
+test('back to the start screen: ten minutes after the last touch, once, on a paired device unless it was told not to', () => {
+  assert.equal(BACK_MS, 600_000);
+  const device = { me: { kind: 'device' }, back: null };
+  const at = (ms, s = device, more = {}) => timeToGoBack(s, { usedAt: 1000, now: 1000 + ms, ...more });
+  assert.deepEqual([at(BACK_MS - 1), at(BACK_MS), at(BACK_MS * 9)], [false, true, true]);
+  assert.equal(at(BACK_MS, device, { backAt: 1000 + BACK_MS }), false, 'it is there already: nothing until the next touch');
+  assert.equal(at(BACK_MS, { ...device, back: false }), false);
+  assert.equal(at(BACK_MS, { me: { kind: 'person' }, back: null }), false, 'somebody\'s own phone stays where it was');
+  assert.equal(at(BACK_MS, { me: null, back: true }), true);
+  assert.equal(at(BACK_MS, { ...device, onboard: { step: 0 } }), false, 'halfway the first-run setup');
+  // Settings, This device: the screens there are, and the switch; a house without a network screen does not offer it.
+  const html = render({ state: { settings: true, start: 'energy', back: null } });
+  for (const view of START_VIEWS) assert.match(html, new RegExp(`aria-pressed="${view === 'energy'}" data-action="start-view" data-arg="${view}"`), view);
+  assert.match(html, /aria-checked="false" aria-label="Go back after 10 minutes" data-action="start-back"/);
+  assert.ok(!render({ state: { settings: true }, tweak: (cfg) => { cfg.net = { unifi: false, zigbee: false }; } }).includes('data-arg="network" data-fid="start-view'));
+  assert.match(main, /s\.view = match \? match\[1\] : s\.start;/, 'no address yet: the start screen');
 });
 
 test('only a demo server, or no server at all, gives the demo', () => {

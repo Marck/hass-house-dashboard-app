@@ -8,6 +8,8 @@ import { LANGS } from '../i18n/index.js';
 import { THEMES, themeChoice } from '../theme.js';
 import { SIGNIN_MODES, PAIR_DEMO_CODE, isLastStep, stepsOf, deviceOnly } from '../onboard.js';
 import { act, toggle, seg, eyebrow, roomNameRaw, floorName } from './parts.js';
+import { netViews } from '../config.js';
+import { START_VIEWS, goesBack } from '../start.js';
 
 const row = (ic, title, help, control, cls = '') => `<div class="tile ed-row${cls}"><span class="ic-box">${icon(ic)}</span>
   <span class="ed-name"><b>${title}</b><small>${help}</small></span>${control}</div>`;
@@ -23,6 +25,16 @@ export function deviceChoices({ s, t }) {
     <p class="field-label">${t('theme.title')}</p>
     ${seg(t('theme.title'), THEMES.map((id) => ({ label: t(`theme.${id}`), on: choice === id, attrs: act('theme', id) })), 'seg-full')}
     <p class="menu-note${noSun ? ' is-warn' : ''}">${t(noSun ? 'theme.sun.fallback' : `theme.desc.${choice}`)}</p>`;
+}
+
+/** Where this device starts, and whether it goes back there by itself (BACK_MS, main.js). */
+export function startChoices(c) {
+  const { s, cfg, t } = c;
+  const views = START_VIEWS.filter((view) => view !== 'network' || netViews(cfg).length);
+  return `<section>${eyebrow(t('settings.start'))}
+    ${seg(t('settings.start'), views.map((view) => ({ label: t(`nav.${view}`), on: s.start === view, attrs: act('start-view', view) })), 'seg-full')}
+    <div class="tile ed-row"><span class="ed-name"><b>${t('settings.back')}</b><small>${t('settings.back.hint')}</small></span>
+      ${toggle({ on: goesBack(s), label: t('settings.back'), action: 'start-back' })}</div></section>`;
 }
 
 /** The real connection of a live backend. It is set up on the server, so there is nothing to press. */

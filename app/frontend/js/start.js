@@ -15,3 +15,11 @@ export function startWith(status, info, files = false) {
 
 /** Where a page whose session is gone goes: the sign-in page, or nowhere (null) when somebody is signed in after all, or when that is not known (undefined). */
 export const signInPage = (me) => (me === undefined || (me && me.signedIn) ? null : '/welcome.html');
+
+/** The screens a device can start with, and after how long without a touch it goes back there. */
+export const START_VIEWS = ['home', 'energy', 'network'];
+export const BACK_MS = 10 * 60_000;
+/** A paired device goes back unless it was told not to; somebody's own phone only when it was told to. */
+export const goesBack = (s) => (typeof s.back === 'boolean' ? s.back : Boolean(s.me && s.me.kind === 'device'));
+/** Whether it is time: once per touch, and never in the first-run setup, where somebody is halfway. */
+export const timeToGoBack = (s, { usedAt, backAt = 0, now = Date.now() }) => goesBack(s) && !s.onboard && backAt < usedAt && now - usedAt >= BACK_MS;
