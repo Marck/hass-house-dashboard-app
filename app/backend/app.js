@@ -287,6 +287,19 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
       const days = found.events.filter((ev) => ev.allDay && !ev.private && ev.title).map((ev) => ({ date: ev.start, title: ev.title }));
       return send(res, 200, TYPES['.json'], JSON.stringify({ days }), { 'Cache-Control': 'no-store' });
     }
+    // The hours and days ahead: no more private than the temperature outside.
+    if (ha && pathname === '/api/ha/forecast') {
+      const forecast = ha.forecast();
+      if (!forecast) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      return send(res, 200, TYPES['.json'], JSON.stringify(forecast), { 'Cache-Control': 'no-store' });
+    }
+    // The helpers to choose from in the household's settings, which only a person can change.
+    if (ha && pathname === '/api/ha/helpers') {
+      if (who && who.kind !== 'person') return noPrivate();
+      const helpers = ha.helpers();
+      if (!helpers) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      return send(res, 200, TYPES['.json'], JSON.stringify({ helpers }), { 'Cache-Control': 'no-store' });
+    }
     // A camera image: private unless a person made this camera visible to guests.
     if (ha && pathname.startsWith('/api/ha/camera/')) {
       const id = pathname.slice('/api/ha/camera/'.length);

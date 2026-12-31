@@ -6,10 +6,12 @@ import { icon } from '../icons.js';
 import { attention, homeSummary, lightState, roomSummary, outsideLights, shownFloor } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText, piece } from './parts.js';
+import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, sinceText, weatherText, piece } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { homeScenes } from './scenes.js';
+import { machinesCard } from './machines.js';
+import { weatherCard } from './weather.js';
 import { householdOpen, needsHousehold } from './tablet.js';
 
 function roomList(c, floor) {
@@ -81,7 +83,7 @@ function irrigationCard({ d, t, tx, f }) {
 
 function tonightCard(c) {
   const { d, t, tx, rich, f } = c;
-  const waste = wasteLines(c);
+  const waste = wasteLines(c) + parcelLine(c);
   const night = d.tonight;
   const hours = (at) => at.h + at.m / 60;
   const rise = night.sunrise ? hours(night.sunrise) : 7;
@@ -140,12 +142,6 @@ function attentionCard(c) {
   return `<section class="card mini" id="card-attention">${cardHead('warning', t('attn.title'))}<ul class="attn-list">${some.map(row).join('')}${group}</ul>${more}</section>`;
 }
 
-/** Since when, short: the time today, else the day. */
-function sinceText(f, seconds) {
-  const at = new Date(seconds * 1000);
-  return at.toDateString() === new Date().toDateString() ? f.time(at.getHours(), at.getMinutes()) : f.date(at, 'short');
-}
-
 /** What is collected today and tomorrow. */
 function wasteLines({ d, cfg, t, tx }) {
   if (cfg.calendar && cfg.calendar.waste === null) return '';
@@ -156,7 +152,17 @@ function wasteLines({ d, cfg, t, tx }) {
     .map(([key, titles]) => `<p class="note-line">${icon('trash')}<span>${t(key, { what: titles })}</span></p>`).join('');
 }
 
-const HOME_CARDS = { attention: attentionCard, week: weekCard, lights: lightsCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
+/** The parcels: how many are on their way, when the next one comes and what waits at a shop. */
+function parcelLine({ d, cfg, t, tn, f }) {
+  const p = d.parcels;
+  if (!p || cfg.parcels === false || !(p.coming || p.collect)) return '';
+  const next = p.next && new Date(p.next);
+  const when = next ? `, ${t(next.toDateString() === new Date().toDateString() ? 'parcels.today' : 'parcels.tomorrow', { at: f.time(next.getHours(), next.getMinutes()) })}` : '';
+  const text = [p.coming ? `${tn('parcels.coming', p.coming)}${when}` : '', p.collect ? tn('parcels.collect', p.collect) : ''].filter(Boolean).join('. ');
+  return `<p class="note-line">${icon('box')}<span>${text}</span></p>`;
+}
+
+const HOME_CARDS = { attention: attentionCard, week: weekCard, weather: weatherCard, lights: lightsCard, machines: machinesCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
 
 /** The title, how the house is, who is home and what needs a look. */
 function homeHead(c) {
@@ -197,12 +203,14 @@ function homeHead(c) {
   const guard = d.live ? '' : `${t('guard.label')} <b>${t(d.guardKey)}</b>`;
   const chip = (body, dot = '') => (body ? `<span class="chip">${dot}${body}</span>` : '');
   const [climate, guarded] = [chip(weather) + chip(battery), chip(guard, '<i class="dot is-warn"></i>')];
-  let chips = `${household}${climate}${doorChip}${camChip}${guarded}`;
+  // Solar power that goes back to the grid now; the machines card says what to do with it.
+  const sunChip = d.sunLeft && d.sunLeft.on ? `<a class="chip chip-btn is-amber" href="#/energy">${icon('sun')}<span>${t('sun.left')} <b>${f.unit(d.sunLeft.watts / 1000, 'kW', 1)}</b></span></a>` : '';
+  let chips = `${household}${climate}${sunChip}${doorChip}${camChip}${guarded}`;
   let facts = '';
   if (phone || landscape) {
     // Only what can be tapped looks like a button here; the rest is one line of text (closed doors are in the lead).
     // Both wrap, so nothing is ever cut off at the edge.
-    chips = `${household}${openId ? doorChip : ''}${camChip}`;
+    chips = `${household}${sunChip}${openId ? doorChip : ''}${camChip}`;
     const known = [weather, battery, guard].filter(Boolean).join(' · ');
     facts = known ? `<p class="home-facts">${known}</p>` : '';
   }

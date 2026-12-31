@@ -144,13 +144,16 @@ test('many silent devices are one line until somebody asks which', () => {
   assert.match(all, /Show less/);
 });
 
-test('the attention card joins a column that is there and never makes one', () => {
+test('the attention card and the appliances join a column that is there and never make one', () => {
   const { cfg } = setup();
   assert.equal(homePlace(cfg, 'attention'), 'right');
   cfg.places = { lights: 'left', music: 'left' };
-  assert.equal(homePlace(cfg, 'attention'), 'left');
+  assert.deepEqual([homePlace(cfg, 'attention'), homePlace(cfg, 'machines')], ['left', 'left']);
   cfg.places = { lights: 'below', music: 'top' };
   assert.equal(homePlace(cfg, 'attention'), 'top');
+  assert.equal(homePlace(cfg, 'machines'), 'under');
+  cfg.places.machines = 'left';
+  assert.equal(homePlace(cfg, 'attention'), 'left', 'a column somebody made counts, whatever is in it');
   cfg.places.attention = 'right';
   assert.equal(homePlace(normalizeConfig(cfg, setup().d), 'attention'), 'right', 'a chosen place counts');
 });

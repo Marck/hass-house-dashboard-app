@@ -86,6 +86,20 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Weather, appliances, solar to spare, parcels and the night screen, 2026-12-31
+
+For v0.36.0, in Chrome with a made-up live house: a forecast with a shower tonight, a dryer that runs, a washing machine that is done, solar power that goes back to the grid, parcels of two carriers.
+
+| Check | Result |
+|---|---|
+| The cards at 320, 390, 820, 1180 and 1366 px, light and dark, Dutch and English | Nothing sticks out. Changed after the first look: the coming days were a long list and are now as compact as the hours; an upright tablet had holes between cards of different heights |
+| A clock that runs fast, on a paired device: 9 minutes and more than 10 without a touch at 22:30 | Light, then dark. Behind it nothing is drawn and nothing can be reached. A tap where a button is wakes the dashboard and does nothing else; so does a key |
+| The page reloads itself at night | It stays dark, also while it starts |
+| 06:51 and just after 07:00; a whole day; somebody's own phone; switched off; "always" | Dark, then light by itself; never dark by day; never dark without asking; never; also by day |
+| What a paired device gets | The forecast. Not the list of helpers (refused), nor a helper that is not an appliance, nor the sensor of a single parcel |
+
+In Home Assistant's source (2026.12.3) a forecast subscription needs no administrator; the live instance accepted one. Not checked: Safari, and the real forecast, appliances and parcels on the screen.
+
 ## Attention, start screen and waste, 2026-12-31
 
 For v0.35.0, in Chrome with a made-up live house: a valve alarm, a door open for an hour and a half, an empty battery, a phone's empty battery, smoke, and 14 devices that do not answer.

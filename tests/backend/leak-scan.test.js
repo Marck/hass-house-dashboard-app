@@ -57,7 +57,7 @@ test('no credential, context or Home Assistant address in any answer or stream e
   try {
     assert.ok(w.ha.states(), 'states loaded from the fake Home Assistant');
     const leaks = [TOKEN, 'cam-token-not-real', 'user-not-real', 'ctx1', 'ctx2', `127.0.0.1:${w.fake.port}`, 'camera_proxy', 'access_token', 'entity_picture'];
-    const routes = ['/api/info', '/api/me', '/api/ha', '/api/ha/states', '/api/ha/registry', '/api/ha/network', '/api/ha/calendars', '/api/ha/waste', '/healthz/data', '/api/config', '/api/tablet', '/api/ha/stream'];
+    const routes = ['/api/info', '/api/me', '/api/ha', '/api/ha/states', '/api/ha/registry', '/api/ha/network', '/api/ha/calendars', '/api/ha/waste', '/api/ha/forecast', '/api/ha/helpers', '/healthz/data', '/api/config', '/api/tablet', '/api/ha/stream'];
     let answered = 0;
     for (const caller of Object.keys(CALLERS)) {
       for (const path of routes) {

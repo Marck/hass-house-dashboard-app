@@ -129,6 +129,16 @@ test('the entities a configuration reads are kept from Home Assistant\'s hidden 
   [null, undefined, {}, { costs: 'x' }, { costs: { map: 3, fixed: null } }].forEach((cfg) => assert.deepEqual(mappedIds(cfg), []));
 });
 
+test('machines: the helpers a household chose, or the ones whose id says so; the page finds the same', async () => {
+  const { machineIds } = await import('../../app/backend/config-store.js');
+  const all = ['input_select.washing_machine_status', 'input_select.droger_status', 'input_select.vaatwasser_toestand', 'input_select.dishwasher_state', 'input_select.sleep_mode', 'input_select.dishwasher_program', 'input_select.car_wash'];
+  assert.deepEqual(machineIds(null, all), all.slice(0, 4));
+  assert.deepEqual(machineIds({ machines: ['input_select.sleep_mode', 7, null] }, all), ['input_select.sleep_mode']);
+  assert.deepEqual(machineIds({ machines: [] }, all), [], 'none, on purpose');
+  const { foundMachines } = await import('../../app/frontend/js/machines.js');
+  assert.deepEqual(foundMachines(all), machineIds(null, all));
+});
+
 test('a file that is there but cannot be read is never taken for an empty one', () => {
   const own = mkdtempSync(join(tmpdir(), 'hhd-store-'));
   const path = join(own, 'x.json');

@@ -9,6 +9,7 @@ import { NIGHT } from '../energy-live.js';
 import { act, canEditConfig, cardGrid, pageTitle, seg, weatherText, piece } from './parts.js';
 import { evCard } from './ev.js';
 import { houseButton, houseEditor, plotRoom } from './house.js';
+import { sunHint } from './machines.js';
 
 /**
  * Live: only what Home Assistant provides; irrigation and the generator are not live, so they are left out.
@@ -102,7 +103,10 @@ function hero(c) {
 function liveStatus({ d, t, f }) {
   const x = d.energy.today;
   const b = d.energy.balance;
-  const tiles = [
+  const { grid } = d.energy;
+  const now = grid === null || grid === undefined ? '' : `<div class="tile"><small>${t(grid < 0 ? 'energy.now.exported' : 'energy.now.imported')}</small><b>${f.unit(Math.abs(grid), 'W')}</b></div>`;
+  const hint = sunHint({ d, t, f });
+  const tiles = now + [
     ['energy.today.solar', x.solar], ['energy.today.imported', x.imported], ['energy.today.exported', x.exported],
     ['energy.today.forecast', b.forecastTotal],
   ].filter(([, v]) => v !== null).map(([key, v]) => `<div class="tile"><small>${t(key)}</small><b>${f.unit(v, 'kWh', 1)}</b></div>`).join('');
@@ -113,7 +117,7 @@ function liveStatus({ d, t, f }) {
         ${tiles ? '' : `<p class="muted">${t('energy.today.none')}</p>`}
         ${d.energy.house === null && d.energy.solar === null ? `<p class="muted">${t(d.energy.silent ? 'energy.powerSilent' : 'energy.noPower')}</p>` : ''}
       </div>
-      ${tiles ? `<div class="status-side"><div class="pair">${tiles}</div></div>` : ''}
+      ${tiles ? `<div class="status-side"><div class="pair">${tiles}</div>${hint ? `<p class="tip">${icon('sun')}<span>${hint}</span></p>` : ''}</div>` : ''}
     </aside>`;
 }
 

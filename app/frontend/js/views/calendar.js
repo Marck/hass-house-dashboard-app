@@ -102,6 +102,7 @@ export function calendarSettings(c) {
   const found = named(wasteCalendar('auto', list));
   const options = [{ value: 'auto', label: found ? t('settings.waste.auto', { name: found }) : t('settings.waste.autoNone'), selected: waste === 'auto' }, { value: '', label: t('settings.waste.none'), selected: waste === null },
     ...list.map((cal) => ({ value: cal.id, label: named(cal.id), selected: waste === cal.id }))];
+  const parcels = d.parcels && d.parcels.known ? `<div class="tile ed-row"><span class="ic-box">${icon('box')}</span><span class="ed-name"><b>${t('settings.parcels')}</b><small>${t('settings.parcels.hint')}</small></span>${toggle({ on: cfg.parcels !== false, label: t('settings.parcels'), action: 'parcels-toggle' })}</div>` : '';
   const bins = list.length ? `<div class="tile ed-row ed-wrap"><span class="ic-box">${icon('trash')}</span><span class="ed-name"><b>${t('settings.waste')}</b><small>${t('settings.waste.hint')}</small></span>${select({ label: t('settings.waste'), input: 'waste-calendar', options })}</div>` : '';
-  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}${bins}</section>`;
+  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}${bins}${parcels}</section>`;
 }

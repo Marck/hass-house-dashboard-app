@@ -8,17 +8,18 @@
 
 import { layoutFloor } from './art/planlayout.js';
 import * as plot from './house.js';
+import { MACHINES_MAX } from './machines.js';
 import { PART_SIZES, PLAN_PARTS, PARTS_MAX, ROOM_LOOKS, freeSpot, gridPos, isFree, nudged, onGrid, resized, settle } from './plan.js';
 
 export const CONFIG_VERSION = 1;
 export const LABEL_MAX = 40;
 export const CARDS = {
-  home: ['attention', 'week', 'lights', 'music', 'irrigation', 'tonight'],
+  home: ['attention', 'week', 'weather', 'lights', 'machines', 'music', 'irrigation', 'tonight'],
   energy: ['battery', 'balance', 'costs', 'consumption', 'utilities', 'ev'],
   network: ['stats', 'map', 'wan'],
 };
 /** Cards that came after v0.34. A configuration saved before one gets it once, in its usual place; hidden after that, it stays hidden (cardsSeen). */
-export const NEW_CARDS = ['attention'];
+export const NEW_CARDS = ['attention', 'weather', 'machines'];
 /** Optional cards start hidden. */
 const OFF_BY_DEFAULT = ['ev'];
 /** Cards of the demo only: nothing is read from Home Assistant for them yet, and made-up values never stand between real ones. */
@@ -309,7 +310,9 @@ export function normalizeConfig(raw, d) {
     cards[view].splice(after ? cards[view].indexOf(after) : cards[view].length, 0, id);
   }));
   const calendar = raw.calendar ? normalizeCalendar(raw.calendar) : defaultConfig(d).calendar;
-  return { version: CONFIG_VERSION, floors, rooms, cards, cardsSeen: [...NEW_CARDS], places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, costs, net, music, entities: normalizeEntities(raw.entities), people, calendar };
+  // Left out: the machines found by their id (machines.js), and the parcels shown.
+  const more = { ...(Array.isArray(raw.machines) ? { machines: ids(raw.machines).slice(0, MACHINES_MAX) } : {}), ...(raw.parcels === false ? { parcels: false } : {}) };
+  return { version: CONFIG_VERSION, floors, rooms, cards, cardsSeen: [...NEW_CARDS], places, house: plot.normalizeHouse(raw.house, cleanLabel, (id) => Object.keys(rooms).includes(id)), ev, energy, costs, net, music, entities: normalizeEntities(raw.entities), people, calendar, ...more };
 }
 
 /** Parse exported or stored text. Returns null when it is not a configuration at all. */
@@ -360,13 +363,19 @@ function shift(list, item, dir) {
 
 /** Home cards that start beside the floor plan on a wide screen, and those that start under it in the same column; the others start with the full width. */
 export const HOME_SIDE = ['lights', 'music'];
-export const HOME_UNDER = ['tonight'];
+export const HOME_UNDER = ['weather', 'tonight'];
 /** Where a home card is on a wide screen: beside the plan, above or under it, or below everything. The household chooses. */
 export const HOME_PLACES = ['left', 'right', 'top', 'under', 'below'];
-const defaultPlace = (id) => (id === 'attention' ? null : HOME_SIDE.includes(id) ? 'right' : HOME_UNDER.includes(id) ? 'under' : 'below');
-/** The attention card comes and goes: without a chosen place it joins a column that is there, so the plan never changes its width for it. */
-const besideOthers = (cfg) => ['right', 'left'].find((side) => cfg.cards.home.some((id) => id !== 'attention' && homePlace(cfg, id) === side)) || 'top';
-export const homePlace = (cfg, id) => (cfg.places && cfg.places[id]) || defaultPlace(id) || besideOthers(cfg);
+const defaultPlace = (id) => (HOME_SIDE.includes(id) ? 'right' : HOME_UNDER.includes(id) ? 'under' : 'below');
+/** Without a chosen place these join a column that is there, so the plan never changes its width for them. Without one: here. */
+const JOINS = { attention: 'top', machines: 'under' };
+export function homePlace(cfg, id) {
+  const chosen = (x) => cfg.places && cfg.places[x];
+  if (chosen(id)) return chosen(id);
+  if (!(id in JOINS)) return defaultPlace(id);
+  const on = (side) => cfg.cards.home.some((x) => (chosen(x) || (x in JOINS ? null : defaultPlace(x))) === side);
+  return ['right', 'left'].find(on) || JOINS[id];
+}
 /** Whether the screen is wide enough for them there: a landscape tablet or a computer. */
 export const planBeside = (layout) => layout === 'landscape' || layout === 'desktop';
 
@@ -544,6 +553,28 @@ export const edit = {
     if (!cfg.calendar) cfg.calendar = { ids: [], colors: {} };
     if (id === 'auto') delete cfg.calendar.waste;
     else cfg.calendar.waste = id;
+    return true;
+  },
+  /** The household's own list of machines; `list` is what shows now, which the first change starts from. */
+  addMachine(cfg, list, id) {
+    if (!isId(id) || list.includes(id) || list.length >= MACHINES_MAX) return false;
+    cfg.machines = [...list, id];
+    return true;
+  },
+  removeMachine(cfg, list, id) {
+    if (!list.includes(id)) return false;
+    cfg.machines = list.filter((x) => x !== id);
+    return true;
+  },
+  /** Back to the machines found by themselves. */
+  autoMachines(cfg) {
+    if (!cfg.machines) return false;
+    delete cfg.machines;
+    return true;
+  },
+  toggleParcels(cfg) {
+    if (cfg.parcels === false) delete cfg.parcels;
+    else cfg.parcels = false;
     return true;
   },
   /** Switch a per-entity option (ENTITY_OPTIONS) on or off. */

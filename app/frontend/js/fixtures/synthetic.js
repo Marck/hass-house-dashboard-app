@@ -2,6 +2,8 @@
 // Every label is a translation key and every id is generated. Nothing here is
 // derived from a real household, floor plan, network or location.
 import { rng } from '../util.js';
+import { machinesNow } from '../machines.js';
+import { parcelsNow } from '../parcels.js';
 
 function series(seed, count, base, spread) {
   const rand = rng(seed);
@@ -62,7 +64,6 @@ function buildRegistry(seed) {
   return { areas, devices, entities };
 }
 
-/** Returns a fresh, mutable copy of the demo state. */
 // Two synthetic calendars and a week of made-up events for the demo, relative
 // to the week shown; one private item shows how a 🔒 title arrives (no title).
 const DEMO_EVENTS = [
@@ -92,13 +93,51 @@ function demoWaste() {
   return [{ date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, titleKey: 'waste.demo.paper' }];
 }
 
+const HOUR_S = 3600;
+/** The demo's appliances and parcels, as Home Assistant has them: the dryer runs, the washing machine is done. */
+function demoStates() {
+  const now = Date.now() / 1000;
+  const later = new Date();
+  const next = new Date(later.getFullYear(), later.getMonth(), later.getDate() + 1, 10, 45);
+  const count = (s) => ({ s, a: { unit_of_measurement: 'parcels' }, lc: now });
+  return {
+    'input_select.washing_machine_status': { s: 'Finished', a: {}, lc: now - 0.6 * HOUR_S },
+    'input_select.dryer_status': { s: 'Running', a: {}, lc: now - 1.2 * HOUR_S },
+    'input_select.dishwasher_status': { s: 'Idle', a: {}, lc: now - 9 * HOUR_S },
+    'sensor.demo_incoming_parcels': count('3'),
+    'sensor.demo_awaiting_pickup': count('1'),
+    'sensor.demo_next_delivery': { s: next.toISOString(), a: { device_class: 'timestamp' }, lc: now },
+  };
+}
+
+/** A made-up forecast from this hour on: dry first, a shower later, and a mixed week. */
+function demoForecast() {
+  const now = new Date();
+  const at = (h) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + h).getTime();
+  const day = (n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).getTime();
+  const hours = [[21, 'sunny'], [21, 'sunny'], [20, 'partlycloudy'], [20, 'partlycloudy'], [19, 'cloudy'], [18, 'rainy', 0.4], [17, 'pouring', 2.6], [17, 'rainy', 0.8], [16, 'cloudy'], [15, 'cloudy'], [15, 'partlycloudy'], [14, 'partlycloudy'], [14, 'partlycloudy']];
+  const days = [[13, 21, 'partlycloudy', 3.8], [12, 19, 'rainy', 6.2], [11, 18, 'cloudy', 0], [12, 20, 'sunny', 0], [13, 22, 'sunny', 0], [14, 20, 'lightning-rainy', 9.4]];
+  return {
+    hours: hours.map(([temp, condition, rain = 0], i) => ({ at: at(i), condition, rain, chance: null, temp })),
+    days: days.map(([low, high, condition, rain], i) => ({ at: day(i), condition, rain, chance: null, low, high })),
+    unit: '°C', rainUnit: 'mm', by: null,
+  };
+}
+
+/** Returns a fresh, mutable copy of the demo state. */
 export function createFixture() {
   const hours = Array.from({ length: 60 }, (_, i) => (i / 59) * 14.93);
+  const states = demoStates();
   return {
     now: { h: 14, m: 56 },
     weather: { temp: 21, conditionKey: 'weather.sunny' },
     watch: { 'sensor.demo_battery': { cls: 'battery', nameKey: 'attn.demo.garden', part: null, area: null, on: false, level: 11 } },
     waste: demoWaste(),
+    forecast: demoForecast(),
+    demoStates: states,
+    machines: machinesNow(states),
+    parcels: parcelsNow(states),
+    sunLeft: { on: true, watts: 1280, from: null }, // as much as energy.free says
     guardKey: 'guard.nobody',
     calendars: [{ id: 'calendar.demo_family', nameKey: 'cal.demo.familyName' }, { id: 'calendar.demo_work', nameKey: 'cal.demo.workName' }],
     week: null,

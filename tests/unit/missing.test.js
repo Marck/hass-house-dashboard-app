@@ -31,7 +31,7 @@ function house(change = {}, registry = REGISTRY) {
   const d = createFixture();
   buildLive(d, registry, JSON.parse(JSON.stringify({ ...STATES, ...change })));
   d.week = null;
-  d.waste = [];
+  Object.assign(d, { waste: [], forecast: null, sunLeft: null, machines: [], parcels: null });
   const cfg = defaultConfig(d);
   d.energy = buildEnergy(null, {}, cfg.energy.map).energy; // as main.js does: never the demo's
   applyConfig(d, cfg);

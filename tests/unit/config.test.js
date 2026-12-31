@@ -50,7 +50,7 @@ test('normalizeConfig turns anything into a valid configuration', () => {
   assert.deepEqual(twice.floors.map((fl) => fl.rooms), [['room_01'], ['room_02']]);
   assert.deepEqual(Object.keys(twice.rooms), ['room_01', 'room_02'], 'a room on no floor is dropped');
   assert.deepEqual(twice.rooms.room_01.areas, ['area_01']);
-  assert.deepEqual(twice.cards.home, ['attention', 'week', 'music'], 'a configuration from before these cards gets them once');
+  assert.deepEqual(twice.cards.home, ['attention', 'week', 'weather', 'machines', 'music'], 'a configuration from before these cards gets them once');
   assert.deepEqual(normalizeConfig({ ...twice, cards: { ...twice.cards, home: ['music'] } }, d).cards.home, ['music'], 'hidden after that, they stay hidden');
 });
 
@@ -141,7 +141,7 @@ test('entities: include, exclude and drop', () => {
 test('cards: reorder, remove, restore, reset', () => {
   const { d, cfg } = fresh();
   assert.ok(edit.moveCard(cfg, 'home', 'music', 'up'));
-  assert.deepEqual(cfg.cards.home, ['attention', 'week', 'music', 'lights', 'irrigation', 'tonight']);
+  assert.deepEqual(cfg.cards.home, ['attention', 'week', 'weather', 'lights', 'music', 'machines', 'irrigation', 'tonight']);
   assert.ok(edit.hideCard(cfg, 'home', 'music'));
   assert.deepEqual(hiddenCards(cfg, 'home'), ['music']);
   assert.ok(!edit.hideCard(cfg, 'home', 'music'));

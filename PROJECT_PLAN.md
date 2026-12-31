@@ -798,13 +798,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.35.0, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.36.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.35.0 (2027-01-01). Work merged after that is not in production yet.
+Production runs release v0.36.0 (2027-01-01). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1108,6 +1108,13 @@ Append an entry whenever meaningful work is completed:
   - Choosing a scene or script is one tap instead of two: only a signed-in person gets there, and starting one asks anyway. Enabling a switch still takes two, because a switch is then one tap.
 - Released v0.26.0 (2026-12-25, owner's go): an open screen follows a new release by itself. Every minute an unused screen compares the build it runs with the one the backend serves, and reloads when they differ (`app/frontend/js/update.js`). Until now it kept the old version until someone reloaded it.
 - Released v0.26.1 (2026-12-25, owner's go): an edit could be lost when the live connection was made again while its save was still on its way or had failed, as on a slow phone connection; it is now kept. The settings no longer say that the dashboard only reads from Home Assistant, but whether commands are on or off; a switch is drawn as before and can be touched 44 px high instead of 36. Found while going through every live screen. The open items of this plan checked again: what a computer and the iOS simulator can prove is done and ticked, the tablet and the phone stay open.
+- Released v0.36.0 (2027-01-01, owner's go), the second part of the improvements the owner chose:
+  - Weather: when it starts or stops raining, twelve hours and six days, from Home Assistant's own forecast.
+  - Appliances: the washing machine, dryer and dishwasher, found by their id or chosen in the settings, also by what a smart plug uses.
+  - Solar power that goes back to the grid shows on the home screen after a minute, with a hint when an appliance could use it. The energy screen says what comes from or goes to the grid now.
+  - Parcels on their way, when the next one comes, and what waits to be collected, on the evening card.
+  - A night screen, per device: dark with the clock, the temperatures, tomorrow's waste and first appointment (only where the calendar may be seen). On by default at night on a paired device; smoke, gas, carbon monoxide and water keep the dashboard on.
+  - A list helper reaches a browser only when the dashboard uses it, and the sensor of a single parcel never does.
 - Released v0.35.0 (2027-01-01, owner's go), the first of the improvements the owner chose from a list:
   - A card that is only there when something needs a look: smoke, gas or a leak, a device that reports a problem, a door or window open for half an hour, a battery under 20% (never a phone's), a device in a room that has not answered for 15 minutes. The most urgent first; several silent devices are one line. While editing the layout every line can be switched off, and on again.
   - Each device has a start screen: home, energy or network. A paired device goes back to it after 10 minutes without a touch and closes what was open; this can be switched off, and on for a phone.

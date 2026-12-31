@@ -10,6 +10,7 @@ import { SIGNIN_MODES, PAIR_DEMO_CODE, isLastStep, stepsOf, deviceOnly } from '.
 import { act, toggle, seg, eyebrow, roomNameRaw, floorName } from './parts.js';
 import { netViews } from '../config.js';
 import { START_VIEWS, goesBack } from '../start.js';
+import { DARK_HOURS, NIGHT_CHOICES, nightChoice } from '../night.js';
 
 const row = (ic, title, help, control, cls = '') => `<div class="tile ed-row${cls}"><span class="ic-box">${icon(ic)}</span>
   <span class="ed-name"><b>${title}</b><small>${help}</small></span>${control}</div>`;
@@ -29,12 +30,15 @@ export function deviceChoices({ s, t }) {
 
 /** Where this device starts, and whether it goes back there by itself (BACK_MS, main.js). */
 export function startChoices(c) {
-  const { s, cfg, t } = c;
+  const { s, cfg, t, f } = c;
   const views = START_VIEWS.filter((view) => view !== 'network' || netViews(cfg).length);
   return `<section>${eyebrow(t('settings.start'))}
     ${seg(t('settings.start'), views.map((view) => ({ label: t(`nav.${view}`), on: s.start === view, attrs: act('start-view', view) })), 'seg-full')}
     <div class="tile ed-row"><span class="ed-name"><b>${t('settings.back')}</b><small>${t('settings.back.hint')}</small></span>
-      ${toggle({ on: goesBack(s), label: t('settings.back'), action: 'start-back' })}</div></section>`;
+      ${toggle({ on: goesBack(s), label: t('settings.back'), action: 'start-back' })}</div>
+    <p class="field-label">${t('settings.night')}</p>
+    ${seg(t('settings.night'), NIGHT_CHOICES.map((choice) => ({ label: t(`settings.night.${choice}`), on: nightChoice(s) === choice, attrs: act('night-choice', choice) })), 'seg-full')}
+    <p class="menu-note">${t('settings.night.hint', { from: f.time(DARK_HOURS.from, 0), to: f.time(DARK_HOURS.to, 0) })}</p></section>`;
 }
 
 /** The real connection of a live backend. It is set up on the server, so there is nothing to press. */
