@@ -1,5 +1,5 @@
-// Paired devices: a wall tablet signs in once by pairing and keeps a device
-// session that ends after 3 days without use (a wall tablet in use renews it all the time; a stolen one goes silent and expires). Only a hash of the device's
+// Paired devices: a shared screen signs in once by pairing and keeps a device
+// session that ends after 3 days without use (a shared screen in use renews it all the time; a stolen one goes silent and expires). Only a hash of the device's
 // token is stored. The list lives in a JSON file, replaced atomically, so a
 // restart keeps every tablet signed in.
 import { createHash, randomBytes } from 'node:crypto';

@@ -1,6 +1,6 @@
 // Sign-in. People: at an identity provider (oidc.js) or with their Home
 // Assistant account (hass-login.js), with a state bound to the browser by a
-// cookie. Devices (a wall tablet): a pairing code that a signed-in person
+// cookie. Devices (a shared screen): a pairing code that a signed-in person
 // approves. The backend keeps every session; the browser holds only a random id
 // in an HttpOnly cookie. No token is logged or sent to the browser. Where the
 // person can be checked again (an access group, or a Home Assistant account) the
@@ -298,7 +298,7 @@ export function createAuth({
       if (token) provider.revoke(token);
     }
     // A device signs out by being removed under Settings, not here: a child
-    // pressing "sign out" on the wall tablet should not undo the pairing.
+    // pressing "sign out" on the shared screen should not undo the pairing.
     send(res, 204, { 'Set-Cookie': cookie(SESSION, '', 0) });
   }
 

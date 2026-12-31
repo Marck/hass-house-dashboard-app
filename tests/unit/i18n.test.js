@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dictionaries, LANGS, missing, createI18n } from '../../app/frontend/js/i18n/index.js';
 import { NET_SOURCES } from '../../app/frontend/js/config.js';
 import { defaultLock, hashPin } from '../../app/frontend/js/lock.js';
@@ -102,7 +103,13 @@ test('every screen renders in both languages and all layouts without gaps', () =
   assert.ok(count > 300);
 });
 
-test('approving a tablet names how long it really stays signed in', () => {
+test('no text assumes that a paired device is a tablet or hangs on a wall', () => {
+  const words = /tablet|on the wall\b|wall-?mounted|aan de (muur|wand)\b/i; // a wall light keeps its name
+  LANGS.forEach((lang) => Object.entries(dictionaries[lang]).forEach(([key, value]) => assert.ok(!words.test(value), `${lang}:${key}`)));
+  ['welcome.html', 'pair.html', 'js/pair.js'].forEach((file) => assert.ok(!words.test(readFileSync(new URL(`../../app/frontend/${file}`, import.meta.url), 'utf8')), file));
+});
+
+test('approving a device names how long it really stays signed in', () => {
   assert.ok(dictionaries.en['devices.confirm'].includes(`${DEVICE_IDLE_DAYS} days`));
   assert.ok(dictionaries.nl['devices.confirm'].includes(`${DEVICE_IDLE_DAYS} dagen`));
 });

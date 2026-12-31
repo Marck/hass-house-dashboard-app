@@ -1,4 +1,4 @@
-// Child lock for a wall tablet within reach of small children. It belongs to
+// Child lock for a shared screen within reach of small children. It belongs to
 // the device, not to the shared configuration: the tablet can be locked while
 // a phone is not. It guards against accidental touches; it is not a security
 // boundary, because it runs in the browser.

@@ -1,4 +1,4 @@
-// Protection for a lost or stolen paired device (a wall tablet). A paired
+// Protection for a lost or stolen paired device (a shared screen). A paired
 // device keeps no household data at rest, and wipes what it does keep
 // (preferences, child lock, setup state) once it has not reached its backend
 // for WIPE_AFTER_MS, or the backend says its session is gone. The backend ends

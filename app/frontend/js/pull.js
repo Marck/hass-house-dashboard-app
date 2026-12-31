@@ -44,7 +44,7 @@ export function isField(el) {
  * screen is touched and until scrolling has been still for QUIET_MS. It also
  * waits while a field has the focus (`editedAt`: when it got the focus or was
  * last typed in, 0 when no field has it), for at most EDIT_MAX_MS of no typing,
- * so a field left open on a wall tablet cannot stop it showing the house.
+ * so a field left open on a shared screen cannot stop it showing the house.
  * A press (`pressing`, finger or mouse button down) counts like a touch, and
  * the click that follows its release (`releasedAt`) lands before any render,
  * so a tap never hits a control that is being redrawn.

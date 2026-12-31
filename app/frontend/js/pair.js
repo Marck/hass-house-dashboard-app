@@ -1,5 +1,5 @@
 // The pages a visitor sees before signing in: the choice between signing in
-// and pairing (welcome.html), the pairing screen of a wall tablet (pair.html)
+// and pairing (welcome.html), the pairing screen of a shared device (pair.html)
 // and the notices the server renders (backend/notice.js: signed out, sign-in
 // failed, not found, error). Standalone: it loads nothing from the dashboard, which needs a
 // session. The language is shared with the dashboard through its stored
@@ -9,7 +9,7 @@ export const TEXT = {
   en: {
     title: 'Home dashboard', choose: 'How do you want to sign in?',
     person: 'Sign in', personHelp: 'With your own account. For phones and computers.',
-    pair: 'Pair this device', pairHelp: 'For a wall tablet: someone who is signed in approves it once.',
+    pair: 'Pair this device', pairHelp: 'For a device everyone uses: someone who is signed in approves it once.',
     steps: 'On a phone or computer where you are signed in, open Settings, Devices, and enter this code:',
     waiting: 'Waiting for approval. The code is valid for {min} more minutes.',
     waitingOne: 'Waiting for approval. The code is valid for 1 more minute.',
@@ -26,7 +26,7 @@ export const TEXT = {
   nl: {
     title: 'Thuisdashboard', choose: 'Hoe wil je inloggen?',
     person: 'Inloggen', personHelp: 'Met je eigen account. Voor telefoons en computers.',
-    pair: 'Dit apparaat koppelen', pairHelp: 'Voor een tablet aan de muur: iemand die is ingelogd keurt het één keer goed.',
+    pair: 'Dit apparaat koppelen', pairHelp: 'Voor een apparaat dat iedereen gebruikt: iemand die is ingelogd keurt het één keer goed.',
     steps: 'Open op een telefoon of computer waarop je bent ingelogd Instellingen, Apparaten, en vul deze code in:',
     waiting: 'Wacht op goedkeuring. De code is nog {min} minuten geldig.',
     waitingOne: 'Wacht op goedkeuring. De code is nog 1 minuut geldig.',
@@ -56,7 +56,7 @@ export const translate = (lang, key, vars = {}) => TEXT[lang][key].replace(/\{(\
 /** The waiting line with the right singular or plural. */
 export const waitingText = (lang, min) => (min === 1 ? translate(lang, 'waitingOne') : translate(lang, 'waiting', { min }));
 
-/** "ABCDEFGH" shown as "ABCD EFGH", easier to read off a wall. */
+/** "ABCDEFGH" shown as "ABCD EFGH", easier to read from a distance. */
 export const formatCode = (code) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
 /**

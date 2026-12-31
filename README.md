@@ -2,7 +2,7 @@
 
 A custom dashboard for Home Assistant: a whole-home overview with an interactive floor plan, a room detail sheet, an energy screen and a network screen. English and Dutch, light and dark.
 
-**Status: in production (Phase 3).** A small Node backend serves the UI with sign-in (an OIDC identity provider, or Home Assistant accounts) and device pairing for a wall tablet. In demo mode it shows synthetic data; in live mode it reads Home Assistant. Device commands (allowlisted service calls, step 10) are built but off by default: only `COMMANDS_ENABLED=true` turns them on, for the entities in `COMMANDS_ENTITIES` ([deployment](docs/deployment.md)). In production they are on. Step status: [PROJECT_PLAN.md](PROJECT_PLAN.md), section 11.
+**Status: in production (Phase 3).** A small Node backend serves the UI with sign-in (an OIDC identity provider, or Home Assistant accounts) and device pairing for a screen everyone uses. In demo mode it shows synthetic data; in live mode it reads Home Assistant. Device commands (allowlisted service calls, step 10) are built but off by default: only `COMMANDS_ENABLED=true` turns them on, for the entities in `COMMANDS_ENTITIES` ([deployment](docs/deployment.md)). In production they are on. Step status: [PROJECT_PLAN.md](PROJECT_PLAN.md), section 11.
 
 ## Features
 
@@ -13,7 +13,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Energy:** property overview, battery, daily balance with the use at night, what today, this month or this year cost, consumption, and an optional EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
 - **Yours to arrange:** floors, rooms, the areas and entities behind each room, the shape of each floor with its terrace, stairs, garden and more (linked to a Home Assistant area or just drawn), the place of every card, and the house on the energy screen, all from the UI.
-- **Built for a wall tablet:** works on a tablet on Safari 15, a phone layout without the large artwork, and a desktop layout.
+- **For any screen in the house:** a tablet on the wall or the table, a computer or a phone. It works from Safari 15 on; a phone gets a layout without the large artwork.
 
 ## Roadmap
 
@@ -73,7 +73,7 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | First start on a clean device | A short setup: language, theme, rooms, optional features and child lock. Connection and sign-in are shown as designs. It runs once; everything in it is also in the settings |
 | Costs card, on the energy screen | What today, this month or this year cost, with a switch on the card: electricity, gas and water, less what was fed back, and the fixed costs. See [Costs](#costs) |
 | Music card | Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
-| Lock, shown while the child lock is on and always on a paired tablet | Press and hold for 3 seconds, or enter the PIN, to unlock |
+| Lock, shown while the child lock is on and always on a paired device | Press and hold for 3 seconds, or enter the PIN, to unlock |
 
 ### Costs
 
@@ -106,9 +106,9 @@ Rules the UI follows:
 
 In live mode (`DASHBOARD_MODE=live`) the dashboard shows Home Assistant's areas as rooms, with their lights, switches, climate, speakers, doors, motion and temperatures, updated as they change, plus people by zone, energy, gas, water, the network, music (speakers and Cast groups) and the chosen calendars (see [deployment](docs/deployment.md) for CalDAV). With commands on (`COMMANDS_ENABLED`, see [deployment](docs/deployment.md)) it switches them too. What Home Assistant does not provide is left out: no weather without a weather entity, and an EV card only once a statistic is chosen. Some parts exist in the demo alone, as designs: the watering card, the alarm chip, the camera event chip, the string lights, the batteries of phones, the inverter's explanation on Energy and the Resilience tab on Network.
 
-With sign-in on, the configuration is kept by the backend and shared by every phone and tablet; the first person to sign in brings the configuration of their browser along. Without sign-in (the plain demo) it stays in the browser (`localStorage`), per device. A paired tablet shows the household's configuration and has no edit buttons; the layout is changed on a phone. Its own settings (language, theme, child lock) stay on the tablet.
+With sign-in on, the configuration is kept by the backend and shared by every phone and tablet; the first person to sign in brings the configuration of their browser along. Without sign-in (the plain demo) it stays in the browser (`localStorage`), per device. A paired device shows the household's configuration and has no edit buttons; the layout is changed on a phone. Its own settings (language, theme, child lock) stay on the tablet.
 
-The child lock is for a wall tablet within reach of small children. It belongs to the device, blocks controls at a level you choose, and locks again by itself. It guards against accidents; it is not a security feature. A paired tablet always has the lock: the backend keeps it, and a signed-in person sets how it opens and when it closes under Settings, Devices.
+The child lock is for a screen within reach of small children. It belongs to the device, blocks controls at a level you choose, and locks again by itself. It guards against accidents; it is not a security feature. A paired device always has the lock: the backend keeps it, and a signed-in person sets how it opens and when it closes under Settings, Devices.
 
 ## Verify
 

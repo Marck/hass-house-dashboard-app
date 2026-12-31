@@ -74,7 +74,7 @@ Optional integrations: the network screen uses Home Assistant's UniFi Network an
 
 Calendars (the Week card): the backend reads one week of events with a GET to Home Assistant's calendar API (`/api/calendars/<calendar>`, no admin needed) for the calendars chosen under Settings, Calendars, never anything else. The browser gets each event's calendar, times and title; notes, location and attendees stay in the backend. An event whose title starts with 🔒 reaches the browser as "Private" with its times only. To show an iCloud calendar:
 
-1. Share the iCloud calendar (on the iPhone: Calendar, the calendar's info, Add Person) with an Apple Account used for the dashboard alone, not one signed in on the wall tablet: the tablet's own Calendar app would show private items in full.
+1. Share the iCloud calendar (on the iPhone: Calendar, the calendar's info, Add Person) with an Apple Account used for the dashboard alone, not one signed in on a device everyone uses: its own Calendar app would show private items in full.
 2. Sign in to that account at account.apple.com, Sign-In and Security, App-Specific Passwords, and create one for Home Assistant.
 3. In Home Assistant, Settings, Integrations, add CalDAV with URL `https://caldav.icloud.com`, the account's email address and the app-specific password. Its calendars appear as `calendar.` entities.
 4. In the dashboard, a signed-in person opens Settings, Calendars, switches on the calendars to show and picks a colour for each.
@@ -87,7 +87,7 @@ In the identity provider (for example authentik), create an OAuth2/OpenID provid
 
 ### Sign-in with a Home Assistant account
 
-For a house without an identity provider. **Built and tested with Home Assistant 2026.12.3; a later release may break it**, because Home Assistant makes no promise about how its sign-in behaves for other programs. Try signing in after every update of Home Assistant. If it stops working, people who are signed in stay signed in until the next check that Home Assistant really refuses, and paired tablets do not depend on it at all.
+For a house without an identity provider. **Built and tested with Home Assistant 2026.12.3; a later release may break it**, because Home Assistant makes no promise about how its sign-in behaves for other programs. Try signing in after every update of Home Assistant. If it stops working, people who are signed in stay signed in until the next check that Home Assistant really refuses, and paired devices do not depend on it at all.
 
 Set, next to `DASHBOARD_MODE=live`, `HASS_URL` and the token:
 
@@ -105,7 +105,7 @@ What to know before choosing it:
 - Home Assistant's login page names the address of the dashboard and warns that it is not a part of Home Assistant. That is its normal text for any other application.
 - Two-step verification, if the account has it, is asked by Home Assistant itself, on its own page (not tested).
 - Use https for `HASS_PUBLIC_URL`. Plain http is accepted for a house without it, but people then type their password over an open connection.
-- A new `HASS_TOKEN` signs everyone out once: the stored sign-ins are sealed with a key made from it. Changing from `oidc` to `hass` or back does the same. Paired tablets stay.
+- A new `HASS_TOKEN` signs everyone out once: the stored sign-ins are sealed with a key made from it. Changing from `oidc` to `hass` or back does the same. Paired devices stay.
 
 ### Open screens after a release
 

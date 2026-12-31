@@ -20,7 +20,7 @@ Use synthetic labels and generated ids such as `room_01`, `area_01` and `dev_01`
 - It also stores the child lock settings of that device, separately. They are never part of an export. The PIN is kept as a short fingerprint, not as digits.
 - And when the page was opened in the last 7 days, with which version, for Settings, Maintenance. What it measures there (opening, taps, switching, breaks) are times and counts in memory: never what was tapped or switched, and none of it is sent anywhere or exported.
 - `sessionStorage` holds one note: the build a tab last reloaded for, and how often.
-- The child lock is an accident guard for a wall tablet, not a security control: it runs in the browser and anyone who can open the browser's settings can remove it. Access control is the job of the login in front of the dashboard (Phase 3). From step 10 a paired tablet's lock is kept by the backend, which also holds back private data (calendar events, who is home, the network) until the household PIN is entered (design: `docs/phase-2-architecture.md`, step 10).
+- The child lock is an accident guard for a screen everyone can reach, not a security control: it runs in the browser and anyone who can open the browser's settings can remove it. Access control is the job of the login in front of the dashboard (Phase 3). From step 10 a paired device's lock is kept by the backend, which also holds back private data (calendar events, who is home, the network) until the household PIN is entered (design: `docs/phase-2-architecture.md`, step 10).
 - `scripts/serve.py` can make the demo reachable on the internal network for device testing. Never serve a live backend that way.
 - An export is a file with that same configuration, not encrypted: names of floors, rooms and speakers, and Home Assistant ids of areas, entities, speakers, calendars and people, also hidden ones. Keep it private. A test lists its fields, so a new one is a decision.
 - Names you type are escaped on output and capped in length. An imported file is validated as a whole before it replaces anything.
@@ -83,7 +83,7 @@ Checked without reproducing any value. This summary follows the rule of plan sec
 
 One column per label, so no cell mixes two statuses: Implemented, Automated-tested, Verified in preview (checked on the running preview), Verified on physical device. A cell says Yes, Not yet verified, Requires owner approval, or n/a when the check does not apply. An automated test is never deployment-level proof; the security review (plan, section 7.4) is.
 
-Checked again in production on 2026-12-25, from outside and as a paired tablet: 20 pairs of API path and method all answer 401 without a session; the sign-in redirect and its cookie are as below; what a tablet receives holds no address, coordinate, account id, picture address or token; it stores only its setup state, when it last reached the backend and the build it last reloaded for. Not tried in production, only in the tests: writes by a tablet, removing a device, the limit on live streams.
+Checked again in production on 2026-12-25, from outside and as a paired device: 20 pairs of API path and method all answer 401 without a session; the sign-in redirect and its cookie are as below; what a tablet receives holds no address, coordinate, account id, picture address or token; it stores only its setup state, when it last reached the backend and the build it last reloaded for. Not tried in production, only in the tests: writes by a tablet, removing a device, the limit on live streams.
 
 | Area | Control | Implemented | Automated-tested | Verified in preview | Verified on physical device |
 |---|---|---|---|---|---|
@@ -145,7 +145,7 @@ The system OpenSSL packages are not in the image, nor the two programs that link
 
 The dashboard shows who is home, by zone (home, away or a zone's name), and a person's picture when Home Assistant has one. That is personal data, so:
 
-- Both reach only signed-in people and paired devices. A paired device is a household tablet by design; removing it under Settings refuses its next request at once, including a picture.
+- Both reach only signed-in people and paired devices. A paired device is a screen for the household by design; removing it under Settings refuses its next request at once, including a picture.
 - The browser never gets coordinates, the picture's address or an account id: people, trackers and zones send their name only, and a picture is served by the backend from Home Assistant's own address (`/local/` and `/api/image/serve/` paths, PNG, JPEG, WebP or GIF up to 1 MB).
 - A picture response is `private, no-cache` with an ETag: no shared proxy keeps it, and the browser asks again on every use (a 304 when unchanged). Each ask passes the sign-in check, so a removed device stops showing a picture at once (tested).
 - Pictures and presence are never logged and are not part of a configuration export or the diagnostics. Screenshots of a live dashboard show the household: keep them out of the repository, issues and pull requests (use the demo).
@@ -153,11 +153,11 @@ The dashboard shows who is home, by zone (home, away or a zone's name), and a pe
 
 Only the domains the dashboard shows reach a browser, as states and in the registry (`STREAM_DOMAINS` in `app/backend/ha.js`: lights, switches, climate, media players, binary sensors, sensors, the sun, people, cameras (their state only) and scenes (their name only: a scene's state is when it last ran, so that is replaced by whether it can be started), scripts (their name and whether one runs now, not when it last ran) and the weather (its word, temperature and unit only: the name is often that of the town)); number helpers only when their unit is an amount of money or a price (since v0.33.0, for the costs card; every device that shows it reckons with them, and the registry names none); device trackers, zones, calendars, all other helpers and every other domain stay in the backend. Within those, the live-state filter is an allowlist (`ALLOWED_ATTR`): a state carries only the attributes the dashboard reads, so a new attribute in Home Assistant never reaches the browser by accident. A test fails when the frontend starts reading an attribute that is not listed. Checked on the real instance on 2026-11-29: 1097 states, no address, no picture address.
 
-### What a guest sees on a paired tablet
+### What a guest sees on a paired device
 
-A paired tablet without an open household window is made to hang where guests use it (owner, 2026-12-24). The backend decides, in the states, the stream, the registry and the configuration:
+A paired device without an open household window is made to stand where guests use it (owner, 2026-12-24). The backend decides, in the states, the stream, the registry and the configuration:
 
-- Scripts: a paired tablet learns only of the ones a person made a button of, not even the names of the others; behind the household PIN it sees all. A script can do anything in Home Assistant, also what the dashboard has no command for, so choosing one is a decision to trust everyone with the household PIN with it. The settings say so.
+- Scripts: a paired device learns only of the ones a person made a button of, not even the names of the others; behind the household PIN it sees all. A script can do anything in Home Assistant, also what the dashboard has no command for, so choosing one is a decision to trust everyone with the household PIN with it. The settings say so.
 - Behind the household PIN: calendar events, who is home, everything on the Network tab, cameras with their pictures, alarm panels and locks. What sits on the same Home Assistant device as a camera, alarm panel or lock goes with it (detections, recording and privacy switches, its indicator light, who opened it), except temperature and humidity.
 - Never on a tablet: the list of paired devices, with or without the PIN.
 - Visible: lights, climate, music, energy (with the costs, unless the household hides that card), motion of separate motion sensors, and the names of rooms and devices.
