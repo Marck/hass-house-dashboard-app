@@ -26,7 +26,7 @@ const RECENT_S = 10 * 60;
 // media_player supported_features bits (Home Assistant MediaPlayerEntityFeature).
 // Home Assistant's media player states (2026.11.1 MediaPlayerState) in the card's words; anything else is unavailable.
 const PLAYER = { playing: 'playing', buffering: 'playing', paused: 'paused', idle: 'idle', on: 'idle', off: 'off', standby: 'off' };
-const FEATURE = { play: 16384 | 1, prev: 16, next: 32, volume: 4, stop: 4096, group: 524288 };
+const FEATURE = { play: 16384 | 1, prev: 16, next: 32, volume: 4, stop: 4096, group: 524288, media: 512 };
 
 // An icon for a room from words in its area's name (English and Dutch).
 const ROOM_ICONS = [
@@ -117,7 +117,7 @@ export function buildLive(d, registry, states) {
     d.floorDefs[fl.id] = { nameKey: name, tabKey: name, rooms: [], level: Number.isFinite(fl.level) ? fl.level : null };
   });
   d.roomDefs = {};
-  d.ha = { areas: {}, devices: {}, entities: {}, people: {} };
+  d.ha = { areas: {}, devices: {}, entities: {}, people: {}, bells: {} };
   d.watch = {};
   d.lights = {};
   d.switches = {};
@@ -147,6 +147,7 @@ export function buildLive(d, registry, states) {
     const st = states[e.id];
     // A hidden person's state stays in the backend; the settings still list them by their registry name.
     if (e.domain === 'person') d.ha.people[e.id] = e.name || null;
+    if (e.domain === 'event') d.ha.bells[e.id] = e.device || null; // a doorbell, with the device its camera may be on
     const cls = st && st.a && st.a.device_class;
     if (!e.hidden && !e.phone && isWatched(e.id, cls)) {
       const full = nameOf(e, st);

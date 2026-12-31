@@ -1,7 +1,7 @@
 // The music card, the sheet for temporary speaker groups and the music settings.
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { MUSIC_SHOW } from '../config.js';
+import { FAVS_MAX, LABEL_MAX, MUSIC_SHOW } from '../config.js';
 import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, stepVolume, volumeMembers, roomPlayers } from '../music.js';
 import { act, toggle, seg, picks, select, eyebrow, cardHead, sheet, textInput, roomNameRaw, showId } from './parts.js';
 
@@ -93,7 +93,28 @@ function controls(c, tg) {
       ${volumeSlider(c, id, p, t(tg.kind === 'speaker' ? 'music.volume' : 'music.groupVolume'))}</div>` : '';
   const stop = can(p, 'stop') && isActive(p)
     ? `<button type="button" class="btn btn-two" aria-label="${t('music.stop', { name })}" ${act('music', 'stop', id)}>${icon('stop')}<span><b>${t('music.stopCast')}</b><small>${esc(name)}</small></span></button>` : '';
-  return `${playButtons(c, tg)}${volume}${members}${stop}`;
+  return `${playButtons(c, tg)}${volume}${members}${stop}${favourites(c, tg)}`;
+}
+
+/** A button for every favourite, on a player that can start one. */
+function favourites(c, tg) {
+  const { cfg, t } = c;
+  if (!cfg.music.favs.length || tg.kind === 'temp' || !can(tg.player, 'media')) return '';
+  const name = playerNameRaw(c, tg.id);
+  return `<p class="field-label">${t('music.favs')}</p><div class="btn-row fav-row">${cfg.music.favs.map((fav) => `<button type="button" class="btn" aria-label="${t('music.favOn', { fav: fav.name, name })}" ${act('fav', fav.id, tg.id)}>${icon('play')}<span>${esc(fav.name)}</span></button>`).join('')}</div>`;
+}
+
+/** Settings: the favourites and a form for one more. */
+function favSettings(c) {
+  const { s, cfg, t } = c;
+  const form = s.favForm || { name: '', url: '' };
+  const rows = cfg.music.favs.map((fav) => `<li class="tile ed-row"><span class="ic-box">${icon('music')}</span>
+      <span class="ed-name"><b>${esc(fav.name)}</b><small class="mono">${esc(fav.url || '')}</small></span>
+      <button type="button" class="icon-btn" aria-label="${t('music.favRemove', { name: fav.name })}" ${act('fav-remove', fav.id)}>${icon('trash')}</button></li>`).join('');
+  const field = (key, max, more = '') => `<label class="field"><span>${t(`music.fav.${key}`)}</span><input class="input" maxlength="${max}" value="${esc(form[key])}" data-input="fav-${key}" data-fid="fav-${key}" autocomplete="off"${more}></label>`;
+  return `<p class="field-label ed-gap" id="set-favs">${t('music.favs')}</p><p class="muted">${t('music.fav.hint')}</p>${rows ? `<ul class="ed-list">${rows}</ul>` : ''}
+    ${cfg.music.favs.length < FAVS_MAX ? `<div class="fav-form">${field('name', LABEL_MAX, ' type="text"')}${field('url', 500, ' type="url" inputmode="url" autocapitalize="off" spellcheck="false"')}
+      <button type="button" class="btn" ${act('fav-add')}>${icon('plus')}<span>${t('music.fav.add')}</span></button></div>` : ''}`;
 }
 
 /** The music in a room's sheet: what its speakers play, and the volume of those speakers only. */
@@ -255,7 +276,7 @@ export function musicSettings(c) {
     ${picks(t('music.cfg.show'), MUSIC_SHOW.map((key) => ({ label: t(`music.show.${key}`), on: m.show.includes(key), attrs: act('speakers-show', key) })))}
     <label class="field ed-gap"><span>${t('music.cfg.preferred')}</span>${preferred}</label>
     <p class="muted ed-gap">${t('music.cfg.hint')}</p>
-    <ul class="ed-list">${missingRows}${rows}</ul></section>`;
+    <ul class="ed-list">${missingRows}${rows}</ul>${favSettings(c)}</section>`;
 }
 
 /** Rooms of a player whether or not it is managed, for the settings list. */

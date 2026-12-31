@@ -90,7 +90,13 @@ What the home screen shows without any setup, as soon as Home Assistant has it (
 | Weather | A weather entity with an hourly or daily forecast; `weather.forecast_home` first, else the first one. The backend subscribes to its forecast (`weather/subscribe_forecast`). The card carries the credit line of the source |
 | Appliances | A list helper (`input_select`), a sensor or a binary sensor whose id contains wash, dryer or dishwasher (or wasmachine, droger, vaatwasser) and status, state or cycle. Another one, such as the power sensor of a smart plug, can be chosen under Settings, Household, Appliances: above 10 W the appliance runs. Words it knows: on, running, washing, drying, finished, done, idle, off and the like, in English and Dutch; another word shows as it is |
 | Solar to spare | A power sensor for the grid, and one for the panels if there is one. It shows after a minute of at least 500 W going back, until it is less than 200 W |
+| Doorbell | An event with the device class `doorbell`. A doorbell that Home Assistant does not call so is chosen under Settings, Household, Doorbell: an event, or a sensor that goes on. The camera is the one of the same device, or a chosen one. Try it with the button there, then ring once: some doorbells send an event that is not a ring |
 | Parcels | The count sensors of a parcel integration (unit `parcels`: incoming, awaiting pickup) and its time of the next delivery, as the ones for PostNL and DHL make. Switch it off under Settings, Household, Calendars |
+
+Two more, set up by a person under Settings, Household:
+
+- Switches from Home Assistant: on/off helpers (`input_boolean`) that get a switch on the lights card.
+- Music, Favourites: a name and the address of a stream (`https://`, `http://` or `media-source://`). It plays on speakers that take an address (Google Cast does, a Spotify player does not). Stations give the address for internet radios on their website.
 
 To keep an item private, start its title with 🔒 in the calendar app. Home Assistant drops the iCalendar privacy class and Apple Calendar cannot set it, so the title is the only marker.
 

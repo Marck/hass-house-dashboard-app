@@ -29,6 +29,9 @@ const STATES = {
   'switch.plain': { s: 'off', a: {}, lc: 1 },
   'climate.heat': { s: 'heat', a: { hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30 }, lc: 1 },
   'media_player.spk': { s: 'playing', a: { supported_features: 16384 | 4 | 32 | 1 }, lc: 1 },
+  'media_player.cast': { s: 'off', a: { supported_features: 16384 | 512 }, lc: 1 },
+  'input_boolean.guests': { s: 'off', a: {}, lc: 1 },
+  'input_boolean.plain': { s: 'off', a: {}, lc: 1 },
   'scene.evening': { s: 'unknown', a: {}, lc: 1 },
   'script.cinema': { s: 'off', a: {}, lc: 1 },
   'script.report': { s: 'off', a: {}, lc: 1 },
@@ -45,7 +48,9 @@ const REGISTRY = {
     hidden: id === 'light.hidden', category: id === 'light.diag' ? 'diagnostic' : null,
   })),
 };
-const HOUSEHOLD = { entities: {
+const FAVS = [{ id: 'jazz', name: 'Jazz', url: 'https://radio.example/jazz' }, { id: 'odd', name: 'Odd', url: 'file:///etc/passwd' }];
+const HOUSEHOLD = { music: { favs: FAVS }, entities: {
+  'input_boolean.guests': { commands: true },
   'light.readonly': { readOnly: true }, 'light.porch': { readOnly: true },
   'switch.enabled': { commands: true }, 'scene.evening': { commands: true }, 'script.cinema': { commands: true }, 'valve.garden': { commands: true },
 } };
@@ -195,6 +200,17 @@ const REFUSED = [
   ['a switch not enabled for commands', async (w) => w.cmd.run(w.person, { command: 'switch.turn_on', entity: 'switch.plain' }), 403, 'not enabled'],
   ['a body over 2 KB', async (w) => w.cmd.run(w.person, { ...light(), pad: 'x'.repeat(2100) }), 413, 'large'],
   ['Home Assistant not connected', async (w) => w.cmd.run(w.person, light()), 503, 'Home Assistant', { connected: false }],
+  ['a favourite the household does not have', async (w) => w.cmd.run(w.person, { command: 'media_player.play_favourite', entity: 'media_player.cast', params: { favourite: 'https://evil.example/x' } }), 400, 'out of range'],
+  ['a favourite with an address no speaker may get', async (w) => w.cmd.run(w.person, { command: 'media_player.play_favourite', entity: 'media_player.cast', params: { favourite: 'odd' } }), 400, 'out of range'],
+  ['a favourite with an address in the request', async (w) => w.cmd.run(w.person, { command: 'media_player.play_favourite', entity: 'media_player.cast', params: { favourite: 'jazz', media_content_id: 'https://evil.example/x' } }), 400, 'unknown property'],
+  ['a favourite on a player that cannot start one', async (w) => w.cmd.run(w.person, { command: 'media_player.play_favourite', entity: 'media_player.spk', params: { favourite: 'jazz' } }), 400, 'capability'],
+  ['Home Assistant\'s own play_media', async (w) => w.cmd.run(w.person, { command: 'media_player.play_media', entity: 'media_player.cast', params: {} }), 400, 'unknown command'],
+  ['a helper nobody chose', async (w) => w.cmd.run(w.person, { command: 'input_boolean.turn_on', entity: 'input_boolean.plain' }), 403, 'not enabled'],
+  ['a helper from a tablet without its household window', async (w) => {
+    await setUp(w, { rights: { switches: true } });
+    await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' });
+    return w.cmd.run(w.tablet, { command: 'input_boolean.turn_on', entity: 'input_boolean.guests' });
+  }, 403, 'household PIN'],
   ['a confirmed command without a confirmation', async (w) => w.cmd.run(w.person, { command: 'scene.turn_on', entity: 'scene.evening' }), 428, 'confirm'],
   ['a confirmation with changed parameters', async (w) => {
     const first = await w.cmd.run(w.person, { command: 'scene.turn_on', entity: 'scene.evening' });
@@ -868,4 +884,19 @@ test('one log line per command and refusal: no entity ids, names or values', asy
     assert.equal(w.lines.filter((l) => l.startsWith('command:')).length, 3);
     for (const secret of ['light.lamp', 'light.kitchen', '37', '101', 'p1']) assert.ok(!out.includes(secret), 'not on the log');
   } finally { w.done(); }
+});
+
+test('a favourite plays the household\'s own address, whatever the browser says; a chosen helper goes on and off', async () => {
+  const w = world();
+  try {
+    assert.equal((await w.cmd.run(w.person, { command: 'media_player.play_favourite', entity: 'media_player.cast', params: { favourite: 'jazz' } })).status, 200);
+    assert.equal((await w.cmd.run(w.person, { command: 'input_boolean.turn_on', entity: 'input_boolean.guests' })).status, 200);
+    assert.deepEqual(w.calls, [
+      { domain: 'media_player', service: 'play_media', data: { entity_id: 'media_player.cast', media_content_type: 'music', media_content_id: 'https://radio.example/jazz', extra: { title: 'Jazz' } } },
+      { domain: 'input_boolean', service: 'turn_on', data: { entity_id: 'input_boolean.guests' } },
+    ]);
+    assert.ok(!w.lines.join('\n').includes('radio.example'), 'the log has no address');
+  } finally {
+    w.done();
+  }
 });

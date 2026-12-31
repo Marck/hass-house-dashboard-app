@@ -188,6 +188,8 @@ h2 { font-size: 19px; font-weight: 600; }
 .menu-note.is-warn { padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); color: var(--amber); }
 .toast { position: fixed; left: 50%; bottom: 28px; z-index: 70; width: max-content; max-width: calc(100% - 32px); padding: 12px 20px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-weight: 600; box-shadow: var(--shadow-pop); transform: translate(-50%, 20px); opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.2s, visibility 0.2s; }
 .toast.is-visible { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+.toast.has-undo { display: flex; align-items: center; gap: 14px; padding: 6px 8px 6px 20px; }
+.toast-btn { min-height: 44px; padding: 8px 16px; border-radius: var(--r-pill); background: var(--bg); color: var(--text); font-weight: 700; }
 
 /* ---------- Charts ---------- */
 .chart { width: 100%; height: auto; overflow: visible; }
@@ -1203,3 +1205,35 @@ html.is-night body { overflow: hidden; }
 .night-date { margin-bottom: 14px; font-size: 20px; }
 .night-line { color: #8d9995; }
 .night-line b { color: #a3afab; }
+
+/* ---------- Somebody rings ---------- */
+/* Over everything, the night screen too: dark around the picture in either theme, so the door stands out. */
+.ring[hidden] { display: none; }
+.ring { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0b100f; color: #f2f6f4; }
+.ring-in { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 1100px; max-height: 100%; }
+.ring-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; font-size: 24px; text-align: center; }
+.ring-title .ic { width: 28px; height: 28px; }
+.ring-title span { color: #b9c4c0; font-variant-numeric: tabular-nums; }
+.ring-cam { position: relative; display: flex; flex: 0 1 auto; justify-content: center; width: 100%; min-height: 0; }
+.ring-cam img { display: block; max-width: 100%; max-height: calc(100vh - 190px); border-radius: 20px; background: #1b2422; object-fit: contain; }
+.ring-cam p { display: none; padding: 40px 20px; color: #b9c4c0; }
+.ring-cam.is-off img { display: none; }
+.ring-cam.is-off p { display: block; }
+.ring-close { min-width: 200px; min-height: 56px; }
+
+/* ---------- Leaving, and the favourites ---------- */
+.leave-row { width: 100%; min-height: 64px; text-align: left; }
+.leave-row .ed-name { flex: 1 1 auto; }
+.leave-row.is-on .pick-box { background: var(--teal); color: var(--surface); box-shadow: none; }
+.leave-row:not(.is-on) .ic-box { opacity: 0.55; }
+/* The button stays in view, however long the list is. */
+.leave-go { position: -webkit-sticky; position: sticky; bottom: max(10px, env(safe-area-inset-bottom, 0px)); margin-top: 14px; }
+.leave-go .btn { flex: 1 1 auto; min-height: 56px; box-shadow: var(--shadow-pop); }
+.leave-calm { display: flex; align-items: center; gap: 12px; color: var(--teal); font-weight: 650; }
+.leave-calm p { color: var(--text); }
+.fav-form { display: grid; gap: 10px; margin-top: 12px; }
+.fav-form .btn { justify-self: start; }
+@media (min-width: 700px) {
+  .fav-form { grid-template-columns: 1fr 2fr auto; align-items: end; }
+  .leave-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

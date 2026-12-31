@@ -9,7 +9,8 @@ import { sunArc } from '../charts.js';
 import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, sinceText, weatherText, piece } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
-import { homeScenes } from './scenes.js';
+import { homeHelpers, homeScenes } from './scenes.js';
+import { leaveChip } from './leave.js';
 import { machinesCard } from './machines.js';
 import { weatherCard } from './weather.js';
 import { householdOpen, needsHousehold } from './tablet.js';
@@ -48,7 +49,7 @@ function lightsCard(c) {
   const turnOff = (scene, key) => `<button type="button" class="btn" aria-label="${t(key)}" ${act('scene', scene)}><span>${t('home.btn.turnOff')}</span></button>`;
   // Only what the house has; "off everywhere" only when every lamp says so.
   const climate = (ic, name, state, scene, key) => (state ? stateRow(t, ic, t(name), state, state === 'on' ? turnOff(scene, key) : '') : '');
-  const rows = climate('snow', 'home.ac', sum.ac, 'ac-off', 'home.btn.acOff') + climate('radiator', 'home.heating', sum.heating, 'heating-off', 'home.btn.heatingOff');
+  const rows = climate('snow', 'home.ac', sum.ac, 'ac-off', 'home.btn.acOff') + climate('radiator', 'home.heating', sum.heating, 'heating-off', 'home.btn.heatingOff') + homeHelpers(c, stateRow);
   const scenes = homeScenes(c);
   if (!sum.lights && !rows && !scenes) return '';
   const quiet = sum.unreachable ? tn('home.unreachable', sum.unreachable) : t('home.lights.none');
@@ -205,12 +206,12 @@ function homeHead(c) {
   const [climate, guarded] = [chip(weather) + chip(battery), chip(guard, '<i class="dot is-warn"></i>')];
   // Solar power that goes back to the grid now; the machines card says what to do with it.
   const sunChip = d.sunLeft && d.sunLeft.on ? `<a class="chip chip-btn is-amber" href="#/energy">${icon('sun')}<span>${t('sun.left')} <b>${f.unit(d.sunLeft.watts / 1000, 'kW', 1)}</b></span></a>` : '';
-  let chips = `${household}${climate}${sunChip}${doorChip}${camChip}${guarded}`;
+  let chips = `${household}${climate}${sunChip}${doorChip}${camChip}${guarded}${leaveChip(c)}`;
   let facts = '';
   if (phone || landscape) {
     // Only what can be tapped looks like a button here; the rest is one line of text (closed doors are in the lead).
     // Both wrap, so nothing is ever cut off at the edge.
-    chips = `${household}${sunChip}${openId ? doorChip : ''}${camChip}`;
+    chips = `${household}${sunChip}${openId ? doorChip : ''}${camChip}${leaveChip(c)}`;
     const known = [weather, battery, guard].filter(Boolean).join(' · ');
     facts = known ? `<p class="home-facts">${known}</p>` : '';
   }

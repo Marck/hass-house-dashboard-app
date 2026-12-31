@@ -119,6 +119,22 @@ test('a tablet without its household window gets the configuration without peopl
   assert.equal(person.view, undefined);
 });
 
+test('a tablet gets the names of the favourites, never the address behind them; a person gets both', async () => {
+  const current = (await call('GET', 'person')).body.revision;
+  const music = { multi: true, favs: [{ id: 'jazz', name: 'Jazz', url: 'https://radio.example/x?token=secret' }] };
+  assert.equal((await call('PUT', 'person', { revision: current, config: { version: 1, floors: [], music } })).status, 200);
+  const guest = (await call('GET', 'device')).body;
+  assert.deepEqual([guest.view, guest.config.music], ['guest', { multi: true, favs: [{ id: 'jazz', name: 'Jazz' }] }]);
+  assert.ok(!JSON.stringify(guest).includes('radio.example'));
+  assert.deepEqual((await call('GET', 'person')).body.config.music, music);
+});
+
+test('the chosen helpers and the doorbell go out, nothing else of the household\'s options', async () => {
+  const { chosenIds } = await import('../../app/backend/config-store.js');
+  assert.deepEqual(chosenIds({ entities: { 'input_boolean.a': { commands: true }, 'input_boolean.b': { quiet: true }, 'switch.c': { commands: true } }, doorbell: { bell: 'event.front', camera: 'camera.front' } }), ['input_boolean.a', 'event.front']);
+  for (const odd of [null, {}, { entities: [], doorbell: { bell: null } }, { entities: 'x', doorbell: 5 }]) assert.deepEqual(chosenIds(odd), []);
+});
+
 test('the entities a configuration reads are kept from Home Assistant\'s hidden ones: energy, costs, charging', async () => {
   const { mappedIds } = await import('../../app/backend/config-store.js');
   assert.deepEqual(mappedIds({

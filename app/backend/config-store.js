@@ -27,15 +27,23 @@ function guestRooms(rooms, isPrivate) {
   return changed ? out : rooms;
 }
 
+/** The favourites as buttons: their name, without the address they play, which can hold somebody's password. The same object when there are none. */
+function guestMusic(music) {
+  if (!music || typeof music !== 'object' || !Array.isArray(music.favs) || !music.favs.length) return music;
+  return { ...music, favs: music.favs.filter((fav) => fav && typeof fav === 'object').map(({ id, name }) => ({ id, name })) };
+}
+
 /** The state as a caller may see it: in full, or without the private parts and entities (marked as the guest view). */
 function viewOf(state, full, isPrivate) {
   if (full || !state.config) return state;
   const rooms = guestRooms(state.config.rooms, isPrivate);
   const options = state.config.entities && typeof state.config.entities === 'object' ? state.config.entities : {};
   const named = Object.keys(options).filter((id) => isPrivate(id));
-  if (!named.length && rooms === state.config.rooms && !PRIVATE_PARTS.some((k) => Object.hasOwn(state.config, k))) return state;
+  const music = guestMusic(state.config.music);
+  if (!named.length && rooms === state.config.rooms && music === state.config.music && !PRIVATE_PARTS.some((k) => Object.hasOwn(state.config, k))) return state;
   const config = Object.fromEntries(Object.entries(state.config).filter(([k]) => !PRIVATE_PARTS.includes(k)));
   if (rooms !== undefined) config.rooms = rooms;
+  if (music !== undefined) config.music = music;
   if (named.length) config.entities = Object.fromEntries(Object.entries(options).filter(([id]) => !named.includes(id)));
   return { revision: state.revision, config, view: 'guest' };
 }
@@ -87,6 +95,13 @@ const MACHINE = /^input_select\.(?=.*(wash|dryer|wasmachine|droger|vaatwas)).*(s
 export function machineIds(config, ids) {
   const own = config && config.machines;
   return Array.isArray(own) ? own.filter((id) => typeof id === 'string') : ids.filter((id) => MACHINE.test(id));
+}
+
+/** The on/off helpers a household switches here, and what it chose to tell that somebody rings the doorbell. */
+export function chosenIds(config) {
+  const { entities, doorbell } = config || {};
+  const helpers = Object.entries(entities && typeof entities === 'object' ? entities : {}).filter(([id, o]) => id.startsWith('input_boolean.') && o && o.commands === true);
+  return [...helpers.map(([id]) => id), doorbell && doorbell.bell].filter((id) => typeof id === 'string');
 }
 
 /** The entities a household's configuration reads for energy, costs and charging, also when they are hidden in Home Assistant. */

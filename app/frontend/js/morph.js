@@ -17,7 +17,10 @@ function syncAttributes(cur, next) {
   // The style of a data-style node is applied after the patch (applyStyles).
   const styled = next.hasAttribute('data-style');
   for (const { name } of Array.from(cur.attributes)) {
-    if (!next.hasAttribute(name) && !(styled && name === 'style')) cur.removeAttribute(name);
+    if (next.hasAttribute(name) || (styled && name === 'style')) continue;
+    // Safari 15 takes removing the style attribute for an inline style, which the page does not allow: it refuses and keeps the style.
+    if (name === 'style' && cur.style) cur.style.cssText = '';
+    else cur.removeAttribute(name);
   }
 }
 

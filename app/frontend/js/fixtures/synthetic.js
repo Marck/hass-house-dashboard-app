@@ -2,6 +2,7 @@
 // Every label is a translation key and every id is generated. Nothing here is
 // derived from a real household, floor plan, network or location.
 import { rng } from '../util.js';
+import { helpersNow } from '../helpers.js';
 import { machinesNow } from '../machines.js';
 import { parcelsNow } from '../parcels.js';
 
@@ -104,6 +105,7 @@ function demoStates() {
     'input_select.washing_machine_status': { s: 'Finished', a: {}, lc: now - 0.6 * HOUR_S },
     'input_select.dryer_status': { s: 'Running', a: {}, lc: now - 1.2 * HOUR_S },
     'input_select.dishwasher_status': { s: 'Idle', a: {}, lc: now - 9 * HOUR_S },
+    'input_boolean.demo_guests': { s: 'off', a: { nameKey: 'demo.helper.guests' }, lc: now },
     'sensor.demo_incoming_parcels': count('3'),
     'sensor.demo_awaiting_pickup': count('1'),
     'sensor.demo_next_delivery': { s: next.toISOString(), a: { device_class: 'timestamp' }, lc: now },
@@ -135,6 +137,9 @@ export function createFixture() {
     waste: demoWaste(),
     forecast: demoForecast(),
     demoStates: states,
+    demoHelpers: [{ id: 'input_boolean.demo_guests', nameKey: 'demo.helper.guests' }],
+    helpers: helpersNow(states, { 'input_boolean.demo_guests': { commands: true } }),
+    demoFavs: [{ id: 'jazz', name: 'Jazz', url: 'https://radio.example/jazz' }, { id: 'pop', name: 'Pop', url: 'https://radio.example/pop' }],
     machines: machinesNow(states),
     parcels: parcelsNow(states),
     sunLeft: { on: true, watts: 1280, from: null }, // as much as energy.free says
@@ -251,16 +256,16 @@ export function createFixture() {
     // Media players as Home Assistant would report them. Capabilities differ per
     // speaker: only some can be grouped from here, and one has sound settings.
     speakers: {
-      media_01: { kind: 'speaker', nameKey: 'spk.living', state: 'paused', titleKey: 'music.track', artistKey: 'music.artist', art: 'a', volume: 13, battery: 100, features: ['play', 'prev', 'next', 'volume', 'stop'] },
+      media_01: { kind: 'speaker', nameKey: 'spk.living', state: 'paused', titleKey: 'music.track', artistKey: 'music.artist', art: 'a', volume: 13, battery: 100, features: ['play', 'prev', 'next', 'volume', 'stop', 'media'] },
       // No artist: some sources report a title only.
-      media_02: { kind: 'speaker', nameKey: 'spk.kitchen', state: 'playing', titleKey: 'music.radio', artistKey: null, art: null, volume: 30, features: ['play', 'volume', 'stop'] },
+      media_02: { kind: 'speaker', nameKey: 'spk.kitchen', state: 'playing', titleKey: 'music.radio', artistKey: null, art: null, volume: 30, features: ['play', 'volume', 'stop', 'media'] },
       // The next two mirror the group they belong to, as members do while a group plays.
       media_03: { kind: 'speaker', nameKey: 'spk.bedroom', state: 'playing', titleKey: 'music.track2', artistKey: 'music.artist2', art: 'b', volume: 22, features: ['play', 'prev', 'next', 'volume', 'stop'] },
       media_04: { kind: 'speaker', nameKey: 'spk.office', state: 'playing', titleKey: 'music.track2', artistKey: 'music.artist2', art: 'b', volume: 18, features: ['play', 'prev', 'next', 'volume', 'stop'] },
       media_05: { kind: 'speaker', nameKey: 'spk.patio', state: 'unavailable', titleKey: null, artistKey: null, art: null, volume: 0, features: ['play', 'volume', 'stop', 'group'] },
       media_06: { kind: 'group', nameKey: 'spk.groupUpper', members: ['media_03', 'media_04'], state: 'playing', titleKey: 'music.track2', artistKey: 'music.artist2', art: 'b', volume: 20, features: ['play', 'prev', 'next', 'volume', 'stop'] },
-      media_07: { kind: 'speaker', nameKey: 'spk.bath', state: 'idle', titleKey: 'music.track3', artistKey: 'music.artist3', art: 'c', volume: 25, features: ['play', 'prev', 'next', 'volume', 'stop', 'group'] },
-      media_08: { kind: 'speaker', nameKey: 'spk.dining', state: 'idle', titleKey: 'music.track3', artistKey: 'music.artist3', art: 'c', volume: 28, features: ['play', 'prev', 'next', 'volume', 'stop', 'group'] },
+      media_07: { kind: 'speaker', nameKey: 'spk.bath', state: 'idle', titleKey: 'music.track3', artistKey: 'music.artist3', art: 'c', volume: 25, features: ['play', 'prev', 'next', 'volume', 'stop', 'group', 'media'] },
+      media_08: { kind: 'speaker', nameKey: 'spk.dining', state: 'idle', titleKey: 'music.track3', artistKey: 'music.artist3', art: 'c', volume: 28, features: ['play', 'prev', 'next', 'volume', 'stop', 'group', 'media'] },
     },
     scenes: {
       scene_01: { nameKey: 'scene.movie', reachable: true },

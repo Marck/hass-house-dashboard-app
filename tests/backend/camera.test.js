@@ -69,11 +69,11 @@ test('a camera\'s state reaches the browser without its picture URL or access to
 
 test('a lock reported as a binary sensor is private, other binary sensors are not', () => {
   const ids = privateEntities([
-    { entity_id: 'binary_sensor.front_lock', device_class: null, original_device_class: 'lock' },
-    { entity_id: 'binary_sensor.back_lock', device_class: 'lock' },
-    { entity_id: 'binary_sensor.front_door', original_device_class: 'door' },
+    { entity_id: 'binary_sensor.front_lock', device_class: 'lock' },
+    { entity_id: 'binary_sensor.front_door', device_class: 'door' },
+    { entity_id: 'binary_sensor.other', device_class: null },
   ]);
-  assert.deepEqual([...ids].sort(), ['binary_sensor.back_lock', 'binary_sensor.front_lock']);
+  assert.deepEqual([...ids], ['binary_sensor.front_lock']);
 });
 
 test('cameras, alarm panels and locks are private until a person exempts one; people and phones never', () => {
