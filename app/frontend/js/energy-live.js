@@ -164,6 +164,8 @@ function houseUse(s, of, solarOf = of) {
  * `devices` entity id -> name of the device it belongs to.
  */
 export function buildEnergy(snap, states, map, names = {}, now = new Date(), devices = {}) {
+  // The totals are of the day they were counted on: shortly after midnight that is still yesterday.
+  const countedAt = snap && Number.isFinite(snap.at) ? new Date(snap.at) : now;
   const s = snap || { solar: [], grid: [], battery: [], gas: [], water: [], home: [], devices: [], today: {}, forecast: null };
   const today = (id) => (id && Number.isFinite(s.today[id]) ? s.today[id] : null);
   const solar = slot(states, map.solar, () => sum(s.solar.map((x) => settingsPower(states, x.power))));
@@ -217,7 +219,7 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
   // What the meters counted per span, for the costs: a price counts times this.
   const costMeters = { power: s.grid.flatMap((g) => g.import), feed: s.grid.flatMap((g) => g.export), gas: s.gas.map((g) => g.energy), water: s.water.map((w) => w.energy) };
   const unitOf = { power: 'kWh', feed: 'kWh', gas: gas && gas.unit, water: 'm³' };
-  const used = (span) => Object.fromEntries(COST_SLOTS.filter((x) => costMeters[x].length).map((x) => [x, { ...counted(s, costMeters[x], span, now), unit: unitOf[x] }]));
+  const used = (span) => Object.fromEntries(COST_SLOTS.filter((x) => costMeters[x].length).map((x) => [x, { ...counted(s, costMeters[x], span, countedAt), unit: unitOf[x] }]));
   const perSpan = (of) => Object.fromEntries(COST_PERIODS.map((span) => [span, of(span)]));
 
   return {
@@ -245,6 +247,7 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
     },
     utilities: gas || water ? { gas, water } : null,
     used: perSpan(used),
-    costs: perSpan((span) => buildCosts(s, states, span, now)),
+    costs: perSpan((span) => buildCosts(s, states, span, countedAt)),
+    countedAt,
   };
 }

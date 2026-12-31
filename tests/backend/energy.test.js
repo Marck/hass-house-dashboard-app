@@ -230,6 +230,45 @@ test('a statistic that began this year gives its first day, asked once a day; wi
   none.energy.stop();
 });
 
+test('just after midnight, while Home Assistant has no total of the new day, the last totals stay with their own time', async () => {
+  const MIN = 60_000;
+  let at = Date.UTC(2026, 11, 31, 22, 57);
+  let known = () => 5;
+  const waits = [];
+  let next = null;
+  const ha = { command: async (type, p) => {
+    if (type === 'energy/get_prefs') return PREFS;
+    return type === 'recorder/statistic_during_period' ? { change: known(p.statistic_id) } : {};
+  } };
+  const energy = createEnergy({ ha, timers: { setTimeout: (fn, ms) => { waits.push(ms); next = fn; return 1; }, clearTimeout() {} }, now: () => at, log: quiet });
+  const load = async (minutes) => {
+    at += minutes * MIN;
+    const run = next;
+    next = null;
+    run();
+    await until(() => next);
+    return energy.snapshot();
+  };
+  energy.start();
+  await until(() => next);
+  const last = energy.snapshot();
+  assert.deepEqual([last.at, waits.at(-1)], [at, 5 * MIN]);
+  known = () => null;
+  assert.equal(await load(5), last, 'nothing counted yet: not a house without totals');
+  assert.equal(waits.at(-1), MIN, 'and asked again soon');
+  known = () => 0.01;
+  const first = await load(4);
+  assert.deepEqual([first.at, first.today['sensor.import_t1'], first.year['sensor.import_t1'], waits.at(-1)], [at, 0.01, 0.01, 5 * MIN]);
+  // One sensor that is away is shown as away, at once; all of them after a quarter of an hour.
+  known = (id) => (id === 'sensor.gas_total' ? null : 1);
+  assert.equal((await load(5)).today['sensor.gas_total'], null);
+  known = () => null;
+  assert.equal((await load(14)).today['sensor.import_t1'], 1);
+  assert.equal((await load(1)).today['sensor.import_t1'], null);
+  assert.equal(waits.at(-1), 5 * MIN);
+  energy.stop();
+});
+
 test('a read command cannot be turned into another command by its parameters', async () => {
   const fake = await startFakeHa({ data: { ...DATA, 'energy/get_prefs': () => ({}) } });
   const ha = createHa({ url: fake.url, token: () => TOKEN, log: quiet, timers: fast });

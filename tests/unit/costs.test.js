@@ -253,6 +253,21 @@ test('the card names its span and its days, and a row what it counts', () => {
   assert.match(card('month', (c) => { Object.assign(c.cfg.costs.fixed.grid, { amount: 1, per: 'day' }); }), /Vaste kosten<\/b><small>voor \d+ dag(en)?<\/small>/);
 });
 
+test('the amounts keep the day they were counted on: after midnight, yesterday\'s totals are not of the new day, month or year', () => {
+  const began = new Date(2026, 7, 18).getTime();
+  const built = (at) => buildEnergy({ ...SNAP, since: { 'sensor.m3_gas': began }, ...(at ? { at: at.getTime() } : {}) }, STATES_ALL, AUTO, {}, new Date(2027, 0, 1, 0, 3));
+  const late = built(new Date(2026, 11, 31, 23, 58));
+  assert.equal(late.used.year.gas.since, began, 'still the old year, that began before the meter');
+  assert.equal(built(new Date(2027, 0, 1, 0, 6)).used.year.gas.since, undefined);
+  assert.equal(built(null).countedAt.getFullYear(), 2027, 'a backend that does not say when');
+  const { c } = setup({ lang: 'nl', state: { view: 'energy', costSpan: 'year' } });
+  c.d.countedAt = late.countedAt;
+  Object.assign(c.cfg.costs.fixed.grid, { amount: 1, per: 'day' });
+  const card = viewAll(c).match(/<section class="card" id="card-costs">[\s\S]*?<\/section>/)[0];
+  assert.match(card, /1 jan t\/m 31 dec 2026/);
+  assert.match(card, /voor 365 dagen/);
+});
+
 test('the card shows with an amount only; while editing it says how to get one; a paired tablet has no way to the settings', () => {
   const card = (state, change = () => {}, lang = 'nl') => {
     const { c } = setup({ lang, state: { view: 'energy', ...state } });

@@ -250,7 +250,7 @@ function costUse({ d, cfg, t, tn, f }, item, span, now) {
 /** What today, this month or this year cost. Only with an amount from Home Assistant; while the layout is edited it says how to get one. */
 function costsCard(c) {
   const { s, d, cfg, t, f } = c;
-  const now = new Date();
+  const now = d.countedAt || new Date(); // the day the amounts are of
   const span = COST_PERIODS.includes(s.costSpan) ? s.costSpan : 'day';
   const costs = costsIn(d, cfg, span, now);
   if (!costs && !s.edit) return '';
