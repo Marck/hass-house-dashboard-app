@@ -338,6 +338,22 @@ h2 { font-size: 19px; font-weight: 600; }
 .attn-row > .ic { flex: none; color: var(--text-3); }
 .attn-main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .attn-main b, .attn-main small { display: block; }
+.wx-hours { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(276px, 100%), 1fr)); gap: 14px 0; margin: 2px 0 12px; }
+.wx-hours ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.wx-hours li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wx-hours b { font-size: 16px; }
+.wx-wet { min-height: 18px; color: var(--blue); font-size: 12px; white-space: nowrap; }
+.wx-sun, .wx-partly { color: var(--amber); }
+.wx-moon { color: var(--purple); }
+.wx-rain, .wx-pour, .wx-storm, .wx-snowfall { color: var(--blue); }
+.wx-cloud, .wx-fog, .wx-wind, .wx-warning { color: var(--text-2); }
+.wx-days { margin-bottom: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.wx-low { color: var(--text-3); font-size: 14px; }
+.wx-by { margin-top: 10px; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+.machine-list { padding-top: 0; }
+.machine-list b, .machine-list small { display: block; }
+.machine-list li.is-done .ic { color: var(--teal); }
+.sun-line { margin: 10px 0 0; }
 .state-list { display: grid; gap: 4px; margin: 0; padding: 10px 0 0; list-style: none; }
 .state-list li { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--text-2); }
 .state-list li > span { flex: 1 1 auto; min-width: 0; }
@@ -446,6 +462,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .note-line { display: flex; gap: 12px; margin-bottom: 10px; color: var(--text-2); }
 .note-line .ic { margin-top: 1px; color: var(--amber); }
 .note-line b { color: var(--text); }
+.wx-line .ic { color: var(--blue); }
 
 /* ---------- Room sheet ---------- */
 .sheet-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: var(--scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity 0.2s ease-out; }
@@ -677,7 +694,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .grid-home, .grid-energy { align-items: start; }
 .grid-energy { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
 /* Set by packCards (main.js), with each card's height in these rows. */
-.grid-energy.is-packed { grid-auto-rows: 4px; row-gap: 0; }
+.is-packed { grid-auto-rows: 4px; row-gap: 0; }
 .card .chart-head + .seg { margin-bottom: 10px; }
 .batt { display: flex; gap: 24px; margin-bottom: 18px; }
 .batt-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -823,7 +840,7 @@ h2 { font-size: 19px; font-weight: 600; }
 .editor { scroll-margin-top: 110px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ed-floor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ed-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.ed-list + .tile { margin-top: 10px; }
+.ed-list + .tile, section > .ed-row + .ed-row, section > .tile + .ed-list { margin-top: 10px; }
 .muted + .ed-list, .seg + .ed-row { margin-top: 10px; }
 .ed-list + .eyebrow, .tile + .eyebrow { margin-top: 22px; }
 .ed-list + .select { margin-top: 10px; width: 100%; }
@@ -1145,6 +1162,7 @@ h2 { font-size: 19px; font-weight: 600; }
 
 /* A phone of 375px wide: beside the drawn battery is room for one tile, and the four idle times just miss it. */
 @media (max-width: 389px) {
+  .wx-wet { font-size: 11px; }
   .batt .pair { grid-template-columns: minmax(0, 1fr); }
   .ed-row .seg-item { padding: 6px 14px; }
 }
@@ -1171,3 +1189,17 @@ h2 { font-size: 19px; font-weight: 600; }
   .pinpad .pin-key { min-height: 56px; }
   .toast { top: 12px; bottom: auto; }
 }
+
+/* ---------- Night screen ---------- */
+/* Black whatever the theme is, with text that is easy on the eyes in a dark room and still 4.5 to 1. */
+html.is-night, html.is-night body { background: #000000; }
+html.is-night #app { visibility: hidden; }
+html.is-night body { overflow: hidden; }
+.night[hidden] { display: none; }
+.night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 40px 28px; background: #000000; color: #7f8b87; cursor: pointer; overflow: hidden; }
+.night-in { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 620px; text-align: center; font-size: 18px; line-height: 1.4; }
+.night-in:focus { outline: none; }
+.night-clock { font-size: 112px; font-size: clamp(72px, 22vmin, 190px); font-weight: 250; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.night-date { margin-bottom: 14px; font-size: 20px; }
+.night-line { color: #8d9995; }
+.night-line b { color: #a3afab; }

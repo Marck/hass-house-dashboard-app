@@ -7,7 +7,7 @@ import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
 import { createI18n, LANGS } from './i18n/index.js';
 import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './theme.js';
-import { commands, applyConfig, isScript, readOnlyEntity, shownFloor } from './model.js';
+import { attention, commands, applyConfig, isScript, readOnlyEntity, shownFloor } from './model.js';
 import { musicCommands, groupable, stepVolume, target, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
 import { CARDS, COST_PERIODS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
@@ -25,7 +25,13 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
-import { startWith, signInPage, goesBack, timeToGoBack, START_VIEWS } from './start.js';
+import { startWith, signInPage, goesBack, timeToGoBack, BACK_MS, START_VIEWS } from './start.js';
+import { danger, dayAhead, NIGHT_CHOICES, rests } from './night.js';
+import { machineChoices, machinesNow } from './machines.js';
+import { parcelsNow } from './parcels.js';
+import { sunLeft } from './sunleft.js';
+import { readForecast } from './weather.js';
+import { nightScreen } from './views/night.js';
 import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
 import { createMeasure } from './measure.js';
 import { periodIn } from './costs.js';
@@ -42,6 +48,7 @@ const CONFIG_KEY = 'hhd.config';
 const DEVICE_KEY = 'hhd.device'; // child lock; belongs to this device, never exported
 const PAIRED_KEY = 'hhd.paired'; // this browser is a paired device: it keeps no household data
 const CONTACT_KEY = 'hhd.contact'; // when the backend last answered for this device
+const REST_KEY = 'hhd.rest'; // this tab showed the night screen, so a page that reloads itself stays dark (boot.js)
 const UPDATE_KEY = 'hhd.update'; // the new build this tab last reloaded for, and how often
 const SYNCED_KEY = 'hhd.synced'; // the backend has the configuration, so this browser forgets its copy once signed out (pair.js)
 const STARTS_KEY = 'hhd.starts'; // when this page was opened, and with which build (measure.js)
@@ -50,6 +57,7 @@ const IMPORT_MAX_BYTES = 200000;
 const THEME_COLORS = { light: '#e9efed', dark: '#0e1413' };
 const root = document.getElementById('app');
 const toastEl = document.getElementById('toast');
+const nightEl = document.getElementById('night');
 
 function loadJson(key) {
   try {
@@ -122,6 +130,8 @@ const s = {
   evPeriod: 'day',
   start: START_VIEWS.includes(prefs.start) ? prefs.start : 'home', // this device's start screen
   back: typeof prefs.back === 'boolean' ? prefs.back : null, // back to it after a while; null follows the kind of device (goesBack)
+  night: NIGHT_CHOICES.includes(prefs.night) ? prefs.night : null, // when the night screen shows; null follows the kind of device (nightChoice)
+  paired: loadJson(PAIRED_KEY) === true, // which kind this is, until the backend says so
   attnAll: false, // the attention card with everything in it
   costSpan: COST_PERIODS.includes(prefs.costSpan) ? prefs.costSpan : 'day', // what the costs card counts, remembered on this device
   calWeek: 0, // the Week card's week, counted from the current one (-1 to 4)
@@ -175,7 +185,8 @@ let sheetTop = false; // the next render starts the open sheet at its top
 let sheetScroll = 0; // how far the sheet was scrolled, also while a PIN pad is in its place
 let toastTimer = 0;
 let idleTimer = 0;
-let usedAt = Date.now(); // the last touch or key press
+let resting = false; // the night screen is over the dashboard
+let usedAt = Date.now() - (restNote() ? BACK_MS : 0); // the last touch or key press
 let backAt = 0; // when it last went back to the start screen by itself
 let holdTimer = 0;
 let pinFails = 0;
@@ -193,7 +204,7 @@ let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
 let drawn = prefs.drawn; // the theme last shown: the next visit starts with it (boot.js), before the sun is known
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), drawn }));
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), drawn }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -272,6 +283,7 @@ function diagnostics() {
 let booted = false; // set once there is a house to draw: the demo, or the first states of the real one
 function render({ patch = false } = {}) {
   if (!booted) return; // until then the house is the demo's
+  if (resting) return; // nobody sees it; the first touch draws it as it is then
   // A render would replace the sheet under the finger; it waits for the release.
   if (pull && pull.active) {
     pull.renderLater = true;
@@ -373,7 +385,7 @@ function renderWhenQuiet() {
 /** Cards of different heights leave no gaps: each takes as many thin rows as it is high, and the next one fills the shortest column. */
 const PACK_ROW = 4; // grid-auto-rows of .is-packed
 function packCards() {
-  root.querySelectorAll('.grid-energy').forEach((grid) => {
+  root.querySelectorAll('.grid-energy, .grid-home').forEach((grid) => {
     const cards = Array.from(grid.children);
     grid.classList.remove('is-packed');
     cards.forEach((card) => { card.style.gridRowEnd = ''; });
@@ -410,7 +422,9 @@ function route({ background = false } = {}) {
   if (s.view === 'network' && !netViews(cfg).length) s.view = 'home'; // no source, no network screen
   const sub = match ? match[2] : null;
   // A locked device shows no settings, whatever the address says.
+  const had = s.settings;
   s.settings = sub === 'settings' && !s.locked;
+  if (s.settings && !had) loadMachineChoices();
   s.grouping = sub === 'speakers' && s.view === 'home';
   if (!s.grouping) s.musicPick = [];
   s.room = sub && sub !== 'settings' && ROOM_VIEWS.includes(s.view) && d.rooms[sub] ? sub : null;
@@ -438,6 +452,7 @@ function commit() {
   storeConfig();
   applyConfig(d, cfg);
   if (liveState.ready) liveEnergy(); // a changed energy sensor shows at once
+  workOutHome();
   route();
   return pushConfig();
 }
@@ -509,7 +524,64 @@ function goBack() {
   window.scrollTo(0, 0);
 }
 window.setInterval(goBack, 30_000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') goBack(); });
+
+/** Whether this tab showed the night screen before it was loaded again. Without storage: no. */
+function restNote(on) {
+  try {
+    if (on === undefined) return window.sessionStorage.getItem(REST_KEY) === '1';
+    if (on) window.sessionStorage.setItem(REST_KEY, '1');
+    else window.sessionStorage.removeItem(REST_KEY);
+  } catch (err) { /* storage blocked: a page that reloads itself is light for a moment */ }
+  return false;
+}
+
+/** The night screen comes and goes (night.js), and its clock moves on. Never while the page starts: its first picture is the house. */
+function nightCheck() {
+  if (!booted) return;
+  const on = rests(s, { usedAt, alarm: danger(attention(d)) });
+  if (!on) {
+    if (resting) wake();
+    else restNote(false);
+    if (!resting) document.documentElement.classList.remove('is-night');
+    return;
+  }
+  if (!resting) {
+    resting = true;
+    restNote(true);
+    loadNight();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    root.inert = true; // for a screen reader and the keyboard; the night screen itself lies over it
+    root.setAttribute('aria-hidden', 'true');
+    document.documentElement.classList.add('is-night');
+    nightEl.hidden = false;
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', '#000000');
+  attempt('screen/night', () => {
+    nightEl.innerHTML = nightScreen(context(s, d, i18n, cfg));
+    applyStyles(nightEl);
+  }, () => { nightEl.textContent = ''; });
+}
+
+/** The dashboard is back, as it is now. */
+function wake() {
+  resting = false;
+  restNote(false);
+  nightEl.hidden = true;
+  nightEl.textContent = '';
+  root.inert = false;
+  root.removeAttribute('aria-hidden');
+  document.documentElement.classList.remove('is-night');
+  render();
+}
+window.setInterval(nightCheck, 10_000);
+// The whole tap is the night screen's: taken away at the first touch, the rest of it would land on what is under it.
+nightEl.addEventListener('click', () => { resetIdle(); wake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  goBack();
+  nightCheck();
+});
 
 /** Lock the device and go back to its start screen, with sheets and edit modes closed. */
 function lockNow() {
@@ -1048,6 +1120,20 @@ const actions = {
     s.back = !goesBack(s);
     savePrefs();
   },
+  'night-choice'(choice) {
+    if (!NIGHT_CHOICES.includes(choice)) return;
+    s.night = choice;
+    savePrefs();
+  },
+  'machine-remove'(id) {
+    if (edit.removeMachine(cfg, (d.machines || []).map((m) => m.id), id)) commit();
+  },
+  'machine-auto'() {
+    if (edit.autoMachines(cfg)) commit();
+  },
+  'parcels-toggle'() {
+    if (edit.toggleParcels(cfg)) commit();
+  },
   'attn-all'() {
     s.attnAll = !s.attnAll;
   },
@@ -1413,6 +1499,9 @@ const inputs = {
     commit();
     focusNext = `entity-drop:${roomId}:${entityId}`;
   },
+  'machine-add'(_, id) {
+    if (edit.addMachine(cfg, (d.machines || []).map((m) => m.id), id)) commit();
+  },
   'waste-calendar'(_, value) {
     // The backend reads the household's saved choice, so the days load once it is saved.
     if (edit.setWaste(cfg, value || null)) Promise.resolve(commit()).then(loadWaste);
@@ -1633,7 +1722,11 @@ root.addEventListener('pointerdown', (event) => {
   if (holdTimer && (type !== 'pointerout' || holdButton(event))) endHold();
 }));
 root.addEventListener('keyup', endHold);
-document.addEventListener('pointerdown', resetIdle, true);
+document.addEventListener('pointerdown', () => {
+  if (resting) return;
+  resetIdle();
+  document.documentElement.classList.remove('is-night'); // a page that starts dark (boot.js) and has no house to show yet
+}, true);
 // The focus ring is for the keyboard: a touch hides it, a key brings it back (typing in a text field does not).
 document.addEventListener('pointerdown', () => document.documentElement.classList.add('by-touch'), true);
 document.addEventListener('keydown', (event) => {
@@ -1642,6 +1735,11 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('keydown', (event) => {
   resetIdle();
+  if (resting) {
+    event.preventDefault();
+    wake();
+    return;
+  }
   const open = sheetKey();
   if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && holdButton(event)) startHold(holdButton(event));
   const pad = s.pin6 ? 'pin6' : (s.pinPad ? 'pin' : null);
@@ -1911,6 +2009,14 @@ function liveEnergy() {
   }, () => Object.assign(d, NO_ENERGY));
 }
 
+/** The machines, the parcels and the solar power that is left over. The demo has states of its own for them. */
+function workOutHome() {
+  const states = liveState.on ? liveState.states : d.demoStates;
+  attempt('data/machines', () => { d.machines = machinesNow(states, cfg.machines); }, () => { d.machines = []; });
+  attempt('data/parcels', () => { d.parcels = parcelsNow(states); }, () => { d.parcels = null; });
+  if (liveState.on) attempt('data/sun', () => { d.sunLeft = sunLeft(d.sunLeft, d.energy || {}); }, () => { d.sunLeft = null; });
+}
+
 /** Everything the screen shows, worked out again from the house, its configuration and what came in. Each step on its own (attempt.js). */
 function workOut() {
   const at = new Date();
@@ -1918,6 +2024,7 @@ function workOut() {
   attempt('data/motion', () => ageMotion(d));
   attempt('data/rooms', () => applyConfig(d, cfg), () => Object.assign(d, NO_ROOMS));
   liveEnergy();
+  workOutHome();
   if (liveState.network) attempt('data/network', () => { d.network = buildNetworkLive(liveState.network); }, () => { d.network = null; });
 }
 
@@ -1973,6 +2080,51 @@ function loadWaste() {
     return true;
   }, 'waste');
 }
+
+/** The hours and days ahead; the backend follows Home Assistant's forecast (forecast.js). */
+function loadForecast() {
+  ask('/api/ha/forecast', (body) => {
+    if (!body) return false;
+    d.forecast = readForecast(body);
+    renderSoon();
+    return true;
+  });
+}
+
+/** What a person can choose from for the machines, when the settings open: the backend knows the helpers. */
+function loadMachineChoices() {
+  if (!liveState.on) {
+    d.machineChoices = machineChoices(d.demoStates);
+    return;
+  }
+  if (!s.me || s.me.kind !== 'person') return;
+  ask('/api/ha/helpers', (body) => {
+    if (!body || !Array.isArray(body.helpers)) return false;
+    d.machineChoices = machineChoices(liveState.states, body.helpers);
+    renderSoon();
+    return true;
+  });
+}
+
+/** The first appointment for the night screen, only where the calendar may be seen. Asked when it comes on, and now and then. */
+function loadNight() {
+  const ids = (cfg.calendar && cfg.calendar.ids) || [];
+  const week = ymd(weekStart(dayAhead(Date.now())));
+  if (!liveState.on) {
+    d.nightEvents = demoWeek(weekStart(dayAhead(Date.now()))).events.map((ev) => ({ ...ev, title: ev.title && i18n.tx(ev.title) }));
+    return;
+  }
+  if (privateWaits() || !ids.length) {
+    d.nightEvents = null;
+    return;
+  }
+  ask(`/api/ha/calendar?week=${week}${ids.map((id) => `&id=${encodeURIComponent(id)}`).join('')}`, (body) => {
+    if (!body || body.week !== week || !Array.isArray(body.events)) return false;
+    d.nightEvents = body.events;
+    return true;
+  }, 'night');
+}
+window.setInterval(() => { if (resting) loadNight(); }, 15 * 60_000);
 
 /** The network map (network-live.js), every minute: devices come and go slowly. */
 function loadNetwork() {
@@ -2139,8 +2291,10 @@ function boot() {
   s.layout = currentLayout();
   s.roomy = roomyNow();
   loadWeek(); // from here on the calendars are the household's own
+  workOutHome();
   route();
   render();
+  nightCheck();
   if (!wasHidden) afterPaint((at) => timing.opened(at));
   resetIdle();
   loadHa();
@@ -2174,10 +2328,13 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
     setInterval(loadNetwork, 60_000);
     d.calendars = []; // the demo's calendars never show in a live house
     d.waste = []; // nor what it says is collected; before the first answer, which may come before the house itself
+    Object.assign(d, { forecast: null, sunLeft: null, machines: [], parcels: null });
     loadCalendars();
     setInterval(loadWeek, 60_000);
     loadWaste();
     setInterval(loadWaste, 15 * 60_000);
+    loadForecast();
+    setInterval(loadForecast, 15 * 60_000);
     // The clock and "motion recently" move on in a quiet house too.
     setInterval(() => { if (liveState.ready) liveSchedule(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadWeek(); });
@@ -2268,6 +2425,7 @@ function loadMe(wait = 5_000) {
       renderSoon();
       loadTablet();
       if (s.me.kind === 'person') loadDevices();
+      if (s.settings) loadMachineChoices(); // opened before it was known who this is
       firstSync();
       setInterval(syncConfig, 60_000);
     });

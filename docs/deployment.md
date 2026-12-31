@@ -83,6 +83,15 @@ Calendars (the Week card): the backend reads one week of events with a GET to Ho
 
 Waste: the evening card says what is collected today and tomorrow, from a calendar with one all-day event per collection, as the waste integrations for Home Assistant make. The dashboard takes the first calendar whose id contains afval, waste, garbage, trash, rubbish or recycl; choose another, or none, under Settings, Calendars. Every device shows it, also without a PIN, so choose a calendar with nothing else in it.
 
+What the home screen shows without any setup, as soon as Home Assistant has it (no admin needed for any of it):
+
+| On the screen | What Home Assistant needs |
+|---|---|
+| Weather | A weather entity with an hourly or daily forecast; `weather.forecast_home` first, else the first one. The backend subscribes to its forecast (`weather/subscribe_forecast`). The card carries the credit line of the source |
+| Appliances | A list helper (`input_select`), a sensor or a binary sensor whose id contains wash, dryer or dishwasher (or wasmachine, droger, vaatwasser) and status, state or cycle. Another one, such as the power sensor of a smart plug, can be chosen under Settings, Household, Appliances: above 10 W the appliance runs. Words it knows: on, running, washing, drying, finished, done, idle, off and the like, in English and Dutch; another word shows as it is |
+| Solar to spare | A power sensor for the grid, and one for the panels if there is one. It shows after a minute of at least 500 W going back, until it is less than 200 W |
+| Parcels | The count sensors of a parcel integration (unit `parcels`: incoming, awaiting pickup) and its time of the next delivery, as the ones for PostNL and DHL make. Switch it off under Settings, Household, Calendars |
+
 To keep an item private, start its title with 🔒 in the calendar app. Home Assistant drops the iCalendar privacy class and Apple Calendar cannot set it, so the title is the only marker.
 
 For local development: `DASHBOARD_MODE=live HOST=127.0.0.1 HASS_URL=http://<address>:8123 HASS_TOKEN_FILE=<file outside the repo> node app/backend/main.js`.

@@ -35,6 +35,13 @@
     show('Unhandled: ' + (reason && reason.message ? reason.message : reason));
   });
 
+  // The night screen was up when this page was loaded again (main.js): it stays dark.
+  try {
+    if (window.sessionStorage.getItem('hhd.rest') === '1') document.documentElement.className = 'is-night';
+  } catch (err) {
+    // Without storage the page is light for a moment.
+  }
+
   // Dark must not flash light first: not when it was chosen, and not when the automatic theme was dark the last time.
   try {
     var prefs = JSON.parse(window.localStorage.getItem('hhd.prefs') || '{}') || {};

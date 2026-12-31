@@ -4,7 +4,7 @@ import { createServer, request } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHa as makeHa, haSettings, READ, ENERGY_READ, REGISTRY_EVENTS, shapeRegistry } from '../../app/backend/ha.js';
+import { createHa as makeHa, haSettings, READ, ENERGY_READ, FORECAST_READ, REGISTRY_EVENTS, shapeRegistry } from '../../app/backend/ha.js';
 
 // Every client a test makes is stopped at the end, also when an assertion
 // fails half way: a running client would keep the test process alive.
@@ -15,7 +15,7 @@ const createHa = (options) => {
   return ha;
 };
 import { createHandler, settings } from '../../app/backend/app.js';
-import { startFakeHa, TOKEN, DATA } from './fake-ha.js';
+import { startFakeHa, TOKEN, DATA, STATES } from './fake-ha.js';
 import { cleanState, isAddress, allowedAttributes } from '../../app/backend/ha.js';
 
 // Backoff and timeouts run 100 times faster here.
@@ -121,8 +121,8 @@ test('connects, loads the registries and sends nothing but reads', async () => {
   await assert.rejects(ha.command('call_service'), /refused/);
   await assert.rejects(ha.command('config/area_registry/create'), /refused/);
   ha.stop();
-  // The energy reads are sent by energy.js, not by the connection itself (energy.test.js).
-  assert.deepEqual([...new Set(fake.received)].sort(), ['auth', ...READ.filter((t) => !ENERGY_READ.includes(t))].sort(), 'only the auth and the read commands reached Home Assistant');
+  // The energy reads are sent by energy.js, not by the connection itself (energy.test.js); a forecast needs a weather entity (forecast.test.js).
+  assert.deepEqual([...new Set(fake.received)].sort(), ['auth', ...READ.filter((t) => ![...ENERGY_READ, ...FORECAST_READ].includes(t))].sort(), 'only the auth and the read commands reached Home Assistant');
   assert.ok(lines.every((l) => !l.includes(TOKEN) && !l.includes(String(fake.port))), 'no token or address in the log');
 });
 
@@ -435,6 +435,41 @@ test('only the dashboard\'s domains are streamed, and withheld (hidden) people n
     ha.stop();
     await own.close();
   }
+});
+
+test('a list helper reaches a browser only when the dashboard uses it; a person can choose from all of them', async () => {
+  const of = (s, name) => ({ s, a: { options: ['Idle', 'Running'], friendly_name: name }, c: 'c', lc: 5 });
+  const own = await startFakeHa({
+    states: { ...STATES, 'input_select.washer_status': of('Running', 'Washer'), 'input_select.other': of('x', 'Other'), 'input_text.note': of('secret', 'Note') },
+  });
+  let chosen = (helpers) => helpers.filter((id) => id.includes('washer'));
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast, keep: (helpers) => new Set(chosen(helpers)) });
+  try {
+    assert.equal(ha.helpers(), null, 'not known yet');
+    ha.start();
+    await until(() => ha.states());
+    assert.deepEqual(Object.keys(ha.states()).filter((id) => id.startsWith('input_')), ['input_select.washer_status']);
+    assert.deepEqual(ha.states()['input_select.washer_status'], { s: 'Running', a: { friendly_name: 'Washer' }, lc: 5 }, 'its state, its name and since when');
+    assert.deepEqual(ha.helpers(), [{ id: 'input_select.washer_status', name: 'Washer' }, { id: 'input_select.other', name: 'Other' }]);
+    const seen = [];
+    ha.onChange((c) => seen.push(c));
+    chosen = () => ['input_select.other'];
+    ha.resend();
+    await until(() => seen.length);
+    assert.ok(seen[0].reset && seen[0].set['input_select.other'] && !seen[0].set['input_select.washer_status'], 'another choice counts at once');
+  } finally {
+    ha.stop();
+    await own.close();
+  }
+});
+
+test('a parcel\'s own sensor stays in the server: its id and its name are the code to follow it with', () => {
+  const code = ['3stest', '000', '123456'].join('');
+  const id = `sensor.post_parcel_${code}`;
+  assert.equal(cleanState({ s: 'delivered', a: { friendly_name: `Parcel ${code}` } }, id), null);
+  assert.ok(cleanState({ s: '2', a: { unit_of_measurement: 'parcels' } }, 'sensor.post_incoming_parcels'), 'how many there are is something else');
+  const r = shapeRegistry({ entities: [{ entity_id: id, name: `Parcel ${code}` }, { entity_id: 'sensor.post_incoming_parcels', name: 'Parcels' }] });
+  assert.deepEqual(r.entities.map((e) => e.id), ['sensor.post_incoming_parcels']);
 });
 
 test('a number helper reaches a browser only with money or a price as its unit, and is named when it goes; others never are', async () => {

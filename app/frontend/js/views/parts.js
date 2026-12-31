@@ -146,6 +146,12 @@ export function cardGrid(c, view, renderers, cls, only = () => true, { place = '
   return `<div class="grid ${cls}"${s.edit && place ? ` data-place="${place}"` : ''}>${slots}</div>`;
 }
 
+/** Since when, short: the time today, else the day. `seconds` as Home Assistant gives a moment. */
+export function sinceText(f, seconds) {
+  const at = new Date(seconds * 1000);
+  return at.toDateString() === new Date().toDateString() ? f.time(at.getHours(), at.getMinutes()) : f.date(at, 'short');
+}
+
 /** The weather now, as "8 °C, cloudy"; what is not known is left out. */
 export function weatherText({ d, t, f }) {
   const w = d.weather;

@@ -108,6 +108,20 @@ export async function startFakeHa({ token = TOKEN, data = DATA, states = STATES,
           watchers.add(w);
           socket.on('close', () => watchers.delete(w));
         }
+        // The forecast comes as events, the first one right after the answer.
+        else if (msg.type === 'weather/subscribe_forecast') {
+          sent.push(msg);
+          const known = data.forecast && data.forecast[msg.forecast_type];
+          if (!known) say({ id: msg.id, type: 'result', success: false, error: { code: 'forecast_not_supported', message: 'no' } });
+          else {
+            say({ id: msg.id, type: 'result', success: true, result: null });
+            say({ id: msg.id, type: 'event', event: { type: msg.forecast_type, forecast: known } });
+          }
+        }
+        else if (msg.type === 'unsubscribe_events') {
+          sent.push(msg);
+          say({ id: msg.id, type: 'result', success: true, result: null });
+        }
         else if (typeof data[msg.type] === 'function') {
           sent.push(msg);
           const result = data[msg.type](msg);

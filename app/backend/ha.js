@@ -10,6 +10,10 @@
 import { readFileSync } from 'node:fs';
 import { buildNetwork, keepNetworkRegistry } from './network.js';
 import { avatarPath } from './avatar.js';
+import { createForecast } from './forecast.js';
+import { clearText, isAddress, isSensitive } from './sensitive.js';
+
+export { isAddress, isSensitive };
 
 /** The registry lists, loaded on every connect and every 15 minutes. */
 export const LISTS = Object.freeze([
@@ -33,8 +37,11 @@ export const REGISTRY_EVENTS = Object.freeze(['floor_registry_updated', 'area_re
  */
 export const ENERGY_READ = Object.freeze(['energy/get_prefs', 'energy/info', 'energy/solar_forecast', 'recorder/statistic_during_period', 'recorder/statistics_during_period']);
 
+/** The weather's forecast (forecast.js), and ending a subscription of this connection. */
+export const FORECAST_READ = Object.freeze(['weather/subscribe_forecast', 'unsubscribe_events']);
+
 /** Every command this connection may send. Nothing here can change anything. */
-export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ]);
+export const READ = Object.freeze([...LISTS, 'subscribe_entities', 'subscribe_events', ...ENERGY_READ, ...FORECAST_READ]);
 // The domains a command may target (commands.js); their registry entries are kept in the backend for revalidation.
 const COMMAND_DOMAINS = ['light', 'switch', 'climate', 'media_player', 'scene', 'script', 'valve'];
 
@@ -72,43 +79,20 @@ const streamed = (id) => STREAM_DOMAINS.includes(String(id).split('.')[0]);
 // A number helper reaches it only with an amount of money or a price as its unit (EUR, €/kWh): the costs
 // card reckons with those a person chose. What the other helpers are for is nobody's business.
 const MONEY = /^(€|\$|£|EUR|USD|GBP|CHF|SEK|NOK|DKK|PLN|CZK|CAD|AUD|NZD)\s*(\/[^/]+)?$/;
-const isHelper = (id) => String(id).startsWith('input_number.');
-const moneyHelper = (id, st) => isHelper(id) && MONEY.test(String((st && st.a && st.a.unit_of_measurement) || '').trim());
+const isHelper = (id) => String(id).startsWith('input_');
+/** Helpers a household can choose from in the settings (helpers()). The browser gets only the ones it uses: keep(). */
+export const CHOSEN_DOMAINS = Object.freeze(['input_select']);
+const choosable = (id) => CHOSEN_DOMAINS.includes(String(id).split('.')[0]);
+const moneyHelper = (id, st) => String(id).startsWith('input_number.') && MONEY.test(String((st && st.a && st.a.unit_of_measurement) || '').trim());
 
 /** The attribute names an entity of this domain may send to the browser. */
 export const allowedAttributes = (domain) => ALLOWED_ATTR[domain] || BASE_ATTR;
 // Entities that are a location or a network name whatever their state: a
 // phone's geocoded location (its state is a street address) and its Wi-Fi name.
 const PRIVATE_ID = /^sensor\..*_(geocoded_location|b?ssid)$/;
+// A parcel's own sensor carries the code in its id and its name, and with that code anybody can follow the parcel.
+const PARCEL_ID = /^(binary_)?sensor\..*(parcel|package|shipment|pakket|zending)[a-z]*_(?=[a-z0-9_]*\d{6})[a-z0-9_]+$/;
 const GEOCODED_ATTR = ['Location', 'Thoroughfare', 'Postal Code', 'ISO Country Code'];
-// A value that is a MAC or IP address, whatever it is called (an access point's
-// uplink sensor, a thermostat's mac attribute).
-const MAC = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
-const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/;
-const IPV6 = /^(?=[0-9a-f:]*::|([0-9a-f]{1,4}:){7})[0-9a-f:]{2,39}(%\w+)?(\/\d{1,3})?$/i;
-/** True for a string that is a MAC, IPv4 or IPv6 address. */
-export const isAddress = (v) => typeof v === 'string' && (MAC.test(v.trim()) || IPV4.test(v.trim()) || IPV6.test(v.trim()));
-// Free text (a text sensor, a name) can carry what isAddress misses: an address
-// inside a sentence or a URL, a coordinate pair, a token.
-const PARTS = /[\s,;()[\]{}<>"'|=/@]+/;
-const COORDS = /-?\d{1,2}\.\d{4,}\s*[,;]\s*-?\d{1,3}\.\d{4,}/;
-const JWT = /eyJ[\w-]{6,}\.[\w-]{6,}/;
-const RUN = /[A-Za-z0-9_+-]{32,}/g; // a token, key or hash: long, letters and digits mixed, no spaces
-const tokenLike = (v) => (v.match(RUN) || []).some((run) => /[A-Za-z]/.test(run) && /\d/.test(run));
-/**
- * True for text that is or contains an address (also with a port, in a URL or
- * after a word), a latitude/longitude pair, or something shaped like a token.
- * Street addresses are not recognisable as such; the entities that carry one
- * (geocoded location) are withheld by id instead (PRIVATE_ID).
- */
-export function isSensitive(v) {
-  if (typeof v !== 'string' || !v) return false;
-  if (isAddress(v) || COORDS.test(v) || JWT.test(v) || tokenLike(v)) return true;
-  return v.split(PARTS).some((part) => {
-    const bare = part.replace(/^[.:]+|[.:]+$/g, '');
-    return isAddress(bare) || isAddress(bare.replace(/:\d{1,5}$/, '')) || isAddress(part);
-  });
-}
 const BATCH_MS = 500;
 // A rename touches several entries; one reload after the burst is enough.
 const REGISTRY_SETTLE_MS = 2000;
@@ -117,12 +101,12 @@ const REGISTRY_SETTLE_MS = 2000;
  * One state as the browser gets it: the state, the allowed attributes of its
  * domain (ALLOWED_ATTR) whose value is not sensitive (isSensitive), and when it
  * last changed. Home Assistant's context (which user did it) is dropped. An
- * entity whose state is sensitive, or that is a location (see PRIVATE_ID), is
- * not sent at all: null.
+ * entity whose state is sensitive, that is a location (see PRIVATE_ID) or a
+ * single parcel is not sent at all: null.
  */
 export function cleanState(compressed, id = '') {
   const raw = Object(compressed && compressed.a);
-  if (isSensitive(compressed && compressed.s) || PRIVATE_ID.test(id) || GEOCODED_ATTR.some((k) => k in raw)) return null;
+  if (isSensitive(compressed && compressed.s) || PRIVATE_ID.test(id) || PARCEL_ID.test(id) || GEOCODED_ATTR.some((k) => k in raw)) return null;
   const attributes = {};
   for (const key of allowedAttributes(id.split('.')[0])) {
     if (Object.hasOwn(raw, key) && !isSensitive(raw[key])) attributes[key] = raw[key];
@@ -140,12 +124,13 @@ export function cleanState(compressed, id = '') {
  * Every state that may reach the browser, cleaned; the ones that may not are
  * left out: other domains, and entities the household withholds (hidden people).
  * So is one that cannot be read: it must not cost the browser all the others.
+ * `needed`: the ids the dashboard reads (keep() of createHa); a helper goes out only when it is one.
  */
-function cleanAll(entries, withheld = new Set(), odd = () => {}) {
+function cleanAll(entries, withheld, needed, odd = () => {}) {
   const out = {};
   for (const [id, st] of entries) {
     try {
-      if (!(streamed(id) || moneyHelper(id, st)) || withheld.has(id)) continue;
+      if (!(streamed(id) || moneyHelper(id, st) || (choosable(id) && needed.has(id))) || withheld.has(id)) continue;
       const clean = cleanState(st, id);
       if (clean) out[id] = clean;
     } catch (error) {
@@ -272,7 +257,7 @@ export function shapeRegistry({ floors = [], areas = [], devices = [], entities 
   // A room groups a device's entities under its name (the user's name first).
   const named = new Map(devices.map((d) => [d.id, d.name_by_user || d.name || null]).filter(([, name]) => name));
   // The weather is read from its state; its name here is often the town.
-  const shown = entities.filter((e) => !e.disabled_by && streamed(e.entity_id) && !e.entity_id.startsWith('weather.'));
+  const shown = entities.filter((e) => !e.disabled_by && streamed(e.entity_id) && !e.entity_id.startsWith('weather.') && !PARCEL_ID.test(e.entity_id));
   const deviceNames = {};
   shown.forEach((e) => { if (named.has(e.device_id)) deviceNames[e.device_id] = named.get(e.device_id); });
   return {
@@ -318,13 +303,29 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   let privateIds = new Set(); // private data (privateEntities): a person or an open household window only
   let parts = new Map(); // what belongs to a camera, alarm panel or lock (privateParts)
   let hiddenIds = new Set(); // hidden in Home Assistant, people excepted
-  const sentHelpers = new Set(); // the money helpers browsers know
+  const sentHelpers = new Set(); // the helpers browsers know
   let commandEntities = new Map(); // entity id -> { hidden, category, disabled }, for commands.js only
   const contextListeners = new Set();
   let serviceCallerTaken = false;
   let calendarList = null; // calendar entities: id and name only, for the settings and for checking requests
   const states = new Map(); // entity id -> compressed state as Home Assistant sent it
   const listeners = new Set();
+  // The weather's forecast (forecast.js). Its subscriptions are read commands like the others.
+  const follow = (type, params) => {
+    const id = nextId++;
+    if (READ.includes(type)) send({ ...params, id, type });
+    return id;
+  };
+  const forecast = createForecast({
+    now,
+    weathers: () => {
+      const withheld = withheldNow();
+      return [...states].filter(([id]) => id.startsWith('weather.') && !withheld.has(id));
+    },
+    subscribe: (kind, entity) => follow('weather/subscribe_forecast', { entity_id: entity, forecast_type: kind }),
+    unsubscribe: (id) => follow('unsubscribe_events', { subscription: id }),
+  });
+  const followWeather = () => { if (state === 'connected' && !fresh) forecast.follow(); };
   let subId = null;
   let fresh = false; // the next state message of this subscription is the full list
   let pending = null; // { reset, set: Set, remove: Set } until the next batch
@@ -452,7 +453,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     if (batch.reset) out = { reset: true, set: snapshot() };
     else {
       const withheld = withheldNow();
-      const set = remember(cleanAll([...batch.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld, odd));
+      const set = remember(cleanAll([...batch.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld, neededIds(), odd));
       // A state that turned into an address is removed, so its last value does not linger.
       // A removed entity that was never streamed, or is withheld, is not named either.
       const known = (id) => (streamed(id) || sentHelpers.has(id)) && !withheld.has(id);
@@ -468,27 +469,30 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     }
   }
 
+  /** What the dashboard reads although it is hidden or a helper; keep() is told which helpers there are. */
+  const neededIds = () => keep([...states.keys()].filter(choosable));
+
   /** What stays in the backend: the household's withheld ids, and hidden entities the dashboard does not need. */
   function withheldNow() {
     const out = new Set(withhold());
-    const needed = keep();
+    const needed = neededIds();
     hiddenIds.forEach((id) => { if (!needed.has(id)) out.add(id); });
     return out;
   }
 
-  /** Which number helpers browsers were sent, so only those are named when they go. */
+  /** Which helpers browsers were sent, so only those are named when they go. */
   function remember(set) {
     Object.keys(set).filter(isHelper).forEach((id) => sentHelpers.add(id));
     return set;
   }
 
-  const snapshot = () => remember(cleanAll(states, withheldNow(), odd));
+  const snapshot = () => remember(cleanAll(states, withheldNow(), neededIds(), odd));
   const arriving = () => state === 'connected' && !fresh && Boolean(loadedAt);
 
   /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
   function shownRegistry() {
     if (!registry) return null;
-    const needed = keep();
+    const needed = neededIds();
     return withoutPrivate(registry, (id) => hiddenIds.has(id) && !needed.has(id));
   }
 
@@ -505,6 +509,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       fresh = false;
       states.clear();
       for (const [id, st] of Object.entries(event.a || {})) states.set(id, st);
+      followWeather();
       return queue({ reset: true });
     }
     const set = [];
@@ -523,6 +528,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       set.push(id);
     }
     for (const id of event.r || []) states.delete(id);
+    if ([...set, ...(event.r || [])].some((id) => id.startsWith('weather.'))) followWeather();
     queue({ set, remove: event.r || [] });
   }
 
@@ -553,6 +559,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     if (!ws) return;
     const old = ws;
     ws = null;
+    forecast.lost();
     clearTimers();
     try {
       old.close();
@@ -600,7 +607,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
         if (now() - lastSeen > 2 * PING_MS) return drop('silent');
         send({ id: nextId++, type: 'ping' });
       }, PING_MS);
-      refreshTimer = timers.setInterval(load, REFRESH_MS);
+      refreshTimer = timers.setInterval(() => { load(); followWeather(); }, REFRESH_MS);
       load();
       subscribe();
       subscribeRegistry();
@@ -608,6 +615,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     }
     if (msg.type === 'event' && msg.id === subId && msg.event) return onStates(msg.event);
     if (msg.type === 'event' && registrySubs.has(msg.id)) return registryChanged();
+    if (msg.type === 'event' && forecast.take(msg.id, msg.event)) return;
+    if (msg.type === 'result' && forecast.answered(msg.id, msg.success)) return;
     if (msg.type === 'result' && registrySubs.has(msg.id)) {
       if (!msg.success) log.warn(`home assistant: registry updates refused (${String(msg.error && msg.error.code).slice(0, 40)}), reloading every 15 minutes only`);
       return;
@@ -701,6 +710,15 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
      * One that is hidden there is left out, unless the household has `chosen` it.
      */
     calendars: (chosen = []) => (calendarList ? calendarList.filter((c) => !hiddenIds.has(c.id) || chosen.includes(c.id)).map((c) => ({ ...c })) : null),
+    /** The hours and days ahead (forecast.js), or null while Home Assistant's data does not arrive. */
+    forecast: () => (arriving() ? forecast.get() : null),
+    /** The helpers a person can choose from in the settings: id and name only, or null while they are not known. */
+    helpers() {
+      if (!arriving()) return null;
+      const needed = neededIds();
+      return [...states].filter(([id]) => choosable(id) && (!hiddenIds.has(id) || needed.has(id)))
+        .map(([id, st]) => ({ id, name: clearText(st && st.a && st.a.friendly_name, 80) || id }));
+    },
     /** The path of a person's picture (avatar.js), or null. */
     personPicture(id) {
       const st = /^person\.[a-z0-9_]+$/.test(id) && !withheldNow().has(id) ? states.get(id) : null; // a hidden person has no picture either

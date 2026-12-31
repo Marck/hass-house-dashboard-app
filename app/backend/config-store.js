@@ -81,6 +81,14 @@ export function createConfigStore({ store, onSave = () => {}, isPrivate = () => 
   return { handle, get: () => state };
 }
 
+// A washing machine, dryer or dishwasher by its id, when that is about its state. The page looks for the same ones (machines.js).
+const MACHINE = /^input_select\.(?=.*(wash|dryer|wasmachine|droger|vaatwas)).*(status|state|toestand|cyclus|cycle)/;
+/** The helpers that say what a machine does: the ones the household chose, or without a choice the ones whose id says so. */
+export function machineIds(config, ids) {
+  const own = config && config.machines;
+  return Array.isArray(own) ? own.filter((id) => typeof id === 'string') : ids.filter((id) => MACHINE.test(id));
+}
+
 /** The entities a household's configuration reads for energy, costs and charging, also when they are hidden in Home Assistant. */
 export function mappedIds(config) {
   const values = (map) => (map && typeof map === 'object' ? Object.values(map) : []);

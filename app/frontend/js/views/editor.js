@@ -9,6 +9,7 @@ import { LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, PIN_LENGTH } from '../loc
 import { costChoices, perOf } from '../costs.js';
 import { BUILD } from '../build-info.js';
 import { act, toggle, seg, select, eyebrow, sheet, textInput, roomNameRaw, floorName, floorNameRaw, showId, canEditConfig, pieces } from './parts.js';
+import { machineSettings } from './machines.js';
 import { musicSettings } from './music.js';
 import { lookSelect, planGrid } from './plangrid.js';
 import { kindName, sceneSettings } from './scenes.js';
@@ -253,7 +254,7 @@ function aboutSection({ t }) {
 
 // The settings in three parts. A button elsewhere can open one at a section (main.js, settings).
 export const SETTINGS_TABS = ['device', 'household', 'care'];
-export const SETTINGS_AT = { ev: 'household', costs: 'household', net: 'household', calendars: 'household' };
+export const SETTINGS_AT = { ev: 'household', costs: 'household', net: 'household', calendars: 'household', machines: 'household' };
 
 const COST_ICONS = { power: 'bolt', feed: 'sun', gas: 'flame', water: 'drop', fee: 'sun', supply: 'plug', grid: 'uplink', credit: 'shield' };
 
@@ -406,7 +407,7 @@ export function settingsSheet(c) {
   const tabs = `<div class="sheet-tabs">${seg(t('settings.title'), SETTINGS_TABS.map((id) => ({ label: t(`settings.tab.${id}`), on: id === tab, attrs: act('settings-tab', id) })), 'seg-full')}</div>`;
   const part = {
     device: [device, start, lock],
-    household: [access, ['rooms', () => rooms], ['people', () => peopleSettings(c)], ['calendars', () => calendarSettings(c)], ['scenes', () => sceneSettings(c)],
+    household: [access, ['rooms', () => rooms], ['people', () => peopleSettings(c)], ['calendars', () => calendarSettings(c)], ['machines', () => machineSettings(c)], ['scenes', () => sceneSettings(c)],
       ['ev', () => evSettings(c)], ['energy', () => energySettings(c)], ['costs', () => costSettings(c)], ['network', () => netSettings(c)], ['music', () => musicSettings(c)]],
     care: [['backup', () => backupSettings(c)], ...about],
   }[tab];

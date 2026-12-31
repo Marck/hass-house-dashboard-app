@@ -39,6 +39,7 @@ export function createI18n(lang) {
   const plural = new Intl.PluralRules(locale);
   const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   const day = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const wholeDay = new Intl.DateTimeFormat(locale, { weekday: 'long' });
   const dates = Object.fromEntries(['long', 'short'].map((month) => [month, new Intl.DateTimeFormat(locale, { day: 'numeric', month })]));
 
   // A moment that is not known is a dash: Intl throws on it, and that would take the card along.
@@ -75,6 +76,7 @@ export function createI18n(lang) {
     // 4 January 2026 is a Sunday, which makes weekday(0) Sunday.
     time: (hours, minutes) => moment(clock, new Date(2026, 0, 4, hours, minutes)),
     weekday: (index) => moment(day, new Date(2026, 0, 4 + index)),
+    weekdayLong: (index) => moment(wholeDay, new Date(2026, 0, 4 + index)),
     /** A moment in the dashboard's language, whatever the browser's is: 31-12-2026 19:08. */
     stamp: (at) => moment(new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), at),
     /** A day and its month: 24 November, or 24 Nov (`month` short). */

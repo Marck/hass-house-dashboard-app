@@ -23,6 +23,7 @@ const ha = {
   personPicture: (id) => (id === 'person.p' ? '/local/p.png' : null),
   calendars: () => [{ id: 'calendar.family', name: 'Family' }],
   guestRegistry: () => ({ floors: [], areas: [], devices: 0, entities: [] }),
+  forecast: () => ({ hours: [], days: [] }), helpers: () => [{ id: 'input_select.a', name: 'A' }],
 };
 const calendars = { week: async (ids, monday) => ({ week: monday.toISOString().slice(0, 10), events: [], unavailable: [] }) };
 const thisMonday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -43,6 +44,8 @@ const MATRIX = [
   ['GET', '/api/ha/calendars', { none: 401, device: 403, person: 200 }],
   ['GET', `/api/ha/calendar?week=${thisMonday()}`, { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/calendar', { none: 401, device: 405, person: 405 }],
+  ['GET', '/api/ha/forecast', { none: 401, device: 200, person: 200 }],
+  ['GET', '/api/ha/helpers', { none: 401, device: 403, person: 200 }], // only for the household's settings
   ['GET', '/api/ha/waste', { none: 401, device: 200, person: 200 }], // the one calendar that is not private
   ['GET', '/api/config', { none: 401, device: 200, person: 200 }],
   ['PUT', '/api/config', { none: 401, device: 403, person: 200 }],
