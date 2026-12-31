@@ -1,7 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHandler } from '../../app/backend/app.js';
@@ -21,8 +21,9 @@ const fakeAuth = {
   foreign: (req) => req.headers['x-foreign'] === '1',
 };
 
+const lines = [];
 function start() {
-  store = createConfigStore({ store: jsonFile(file) });
+  store = createConfigStore({ store: jsonFile(file), log: { info: (l) => lines.push(l) } });
   server = createServer(createHandler({ mode: 'demo', root: dir, auth: fakeAuth, configStore: store }));
   return new Promise((done) => server.listen(0, '127.0.0.1', done));
 }
@@ -59,6 +60,7 @@ test('a person saves; a device reads but may not write; a cross-site write is re
   assert.equal((await call('PUT', 'device', { revision: 1, config: cfg('tablet') })).status, 403);
   assert.equal((await call('PUT', 'person', { revision: 1, config: cfg('x') }, { 'x-foreign': '1' })).status, 403);
   assert.equal((await call('GET', 'person')).body.config.label, 'one');
+  assert.match(lines.join('\n'), /^settings: saved by person [0-9a-f]{8}, revision 1$/, 'the log says that it was saved, not what');
 });
 
 test('a save based on an older revision is refused with the current state', async () => {
@@ -125,4 +127,27 @@ test('the entities a configuration reads are kept from Home Assistant\'s hidden 
     ev: { map: { soc: 'sensor.e' } },
   }), ['sensor.a', 'auto', 'input_number.b', 'sensor.e', 'input_number.c', 'input_number.d']);
   [null, undefined, {}, { costs: 'x' }, { costs: { map: 3, fixed: null } }].forEach((cfg) => assert.deepEqual(mappedIds(cfg), []));
+});
+
+test('a file that is there but cannot be read is never taken for an empty one', () => {
+  const own = mkdtempSync(join(tmpdir(), 'hhd-store-'));
+  const path = join(own, 'x.json');
+  const warned = [];
+  const log = { warn: (line) => warned.push(line) };
+  try {
+    assert.equal(jsonFile(path, log, { must: true }).read(), null, 'never written: empty');
+    jsonFile(path, log).write({ a: 1 });
+    assert.deepEqual(jsonFile(path, log, { must: true }).read(), { a: 1 });
+    writeFileSync(path, '{"a":');
+    assert.throws(() => jsonFile(path, log, { must: true }).read(), /x\.json is damaged/);
+    assert.deepEqual(warned, []);
+    assert.equal(jsonFile(path, log).read(), null, 'what only makes people sign in again starts empty');
+    assert.equal(warned.length, 1);
+    rmSync(path);
+    mkdirSync(path); // stands for a volume that does not answer
+    assert.throws(() => jsonFile(path, log).read(), /cannot be read \(EISDIR\)/);
+    assert.throws(() => jsonFile(path, log, { must: true }).read(), /cannot be read \(EISDIR\)/);
+  } finally {
+    rmSync(own, { recursive: true, force: true });
+  }
 });

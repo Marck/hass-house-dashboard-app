@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCommands, MANY_MAX, RECENT_SIGN_IN_MS, HOUSEHOLD_IDLE_MS } from '../../app/backend/commands.js';
+import { createCommands, MANY_MAX, HOUSEHOLD_IDLE_MS } from '../../app/backend/commands.js';
+import { RECENT_SIGN_IN_MS } from '../../app/backend/sessions.js';
 import { createDevices, jsonFile } from '../../app/backend/devices.js';
 
 const T0 = Date.UTC(2026, 11, 20, 12, 0, 0);
@@ -445,8 +446,41 @@ test('after the 20-try stop a person sets a new PIN and it works', async () => {
     for (let i = 0; i < 20; i += 1) { await w.cmd.lock(w.tablet, { action: 'household', pin: '999999' }); w.tick(16 * 60_000); }
     assert.deepEqual(w.cmd.view(w.tablet).body.pins, { unlock: false, household: false });
     assert.equal(w.cmd.view(w.tablet).body.pinsOff, true);
-    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' })).status, 200, 'a hold still unlocks: no private data');
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' })).status, 200, 'this one unlocks by hold, and keeps doing so: no private data');
     await w.cmd.pin(w.fresh(), 'd1', 'household', '333333');
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '333333' })).status, 200);
+  } finally { w.done(); }
+});
+
+test('a tablet that unlocks with its PIN stays locked after the 20-try stop, until a person says otherwise', async () => {
+  for (const [how, open] of [
+    ['a new unlock PIN', async (w) => { await w.cmd.pin(w.fresh(), 'd1', 'unlock', '444444'); return { action: 'unlock', pin: '444444' }; }],
+    ['unlocking by hold from now on', async (w) => { await w.cmd.settings(w.fresh(), 'd1', { method: 'hold' }); return { action: 'unlock', method: 'hold' }; }],
+  ]) {
+    const w = world();
+    try {
+      await setUp(w);
+      await w.cmd.settings(w.fresh(), 'd1', { method: 'pin' });
+      for (let i = 0; i < 20; i += 1) { await w.cmd.lock(w.tablet, { action: 'unlock', pin: '999999' }); w.tick(16 * 60_000); }
+      const seen = w.cmd.view(w.tablet).body;
+      assert.deepEqual([seen.pinsOff, seen.method, seen.pins], [true, 'pin', { unlock: false, household: false }]);
+      for (const attempt of [{ action: 'unlock', method: 'hold' }, { action: 'unlock', pin: '111111' }, { action: 'household', pin: '222222' }]) {
+        assert.equal((await w.cmd.lock(w.tablet, attempt)).status, 403, JSON.stringify(attempt));
+      }
+      assert.equal(w.cmd.view(w.tablet).body.level, 'locked');
+      assert.equal((await w.cmd.lock(w.tablet, await open(w))).status, 200, how);
+    } finally { w.done(); }
+  }
+});
+
+test('a household PIN alone opens a tablet again whose unlock PIN went off', async () => {
+  const w = world();
+  try {
+    await setUp(w);
+    await w.cmd.settings(w.fresh(), 'd1', { method: 'pin' });
+    for (let i = 0; i < 20; i += 1) { await w.cmd.lock(w.tablet, { action: 'unlock', pin: '999999' }); w.tick(16 * 60_000); }
+    await w.cmd.pin(w.fresh(), 'd1', 'household', '333333');
+    assert.equal((await w.cmd.lock(w.tablet, { action: 'unlock', method: 'hold' })).status, 403, 'still not by hold');
     assert.equal((await w.cmd.lock(w.tablet, { action: 'household', pin: '333333' })).status, 200);
   } finally { w.done(); }
 });

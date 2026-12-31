@@ -16,6 +16,7 @@ test('a page without a session goes to the sign-in page instead of waiting for o
   assert.equal(signInPage(null), '/welcome.html');
   assert.equal(signInPage({ signedIn: false }), '/welcome.html');
   assert.equal(signInPage({ signedIn: true }), null, 'signed in after all: it asks again');
+  assert.equal(signInPage(undefined), null, 'no answer is not "nobody": a removed device must still hear it, and wipe itself');
   const signin = main.slice(main.indexOf("how === 'signin'"), main.indexOf("liveMessage('live.server')"));
   assert.match(signin, /checkMe\(\)\.then\(\(me\) => \{\s*const to = signInPage\(me\);\s*return to \? window\.location\.replace\(to\)/);
 });

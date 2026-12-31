@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { roomSummary, lightState, acPhase, readOnlyEntity, ignoredOffline } from '../model.js';
 import { thermoScale } from '../charts.js';
-import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar, dataState } from './parts.js';
+import { act, toggle, seg, eyebrow, roomName, floorName, showId, canEditConfig, sheetBar, dataState, pieces } from './parts.js';
 import { roomMusic } from './music.js';
 import { roomScenes } from './scenes.js';
 
@@ -54,17 +54,21 @@ export function climateVisual(c, id) {
       <text class="ac-display" x="130" y="40" text-anchor="middle">${unit.on ? f.temp(unit.target, 0) : ''}</text>
       <circle class="ac-led" cx="226" cy="22" r="3"/>${air}</svg>` : '';
   return `${art}${climateRead(c, unit)}
-    ${Number.isFinite(unit.current) && Number.isFinite(unit.target) ? thermoScale(unit, f, t('climate.now', { temp: f.temp(unit.current) }), id) : ''}`;
+    ${Number.isFinite(unit.current) && Number.isFinite(unit.target) ? thermoScale(unit, f, t('climate.now', { temp: f.temp(unit.current) }), esc(id)) : ''}`;
 }
 
-/** Target temperature control, the same for air conditioning and heating. */
-function targetControl(c, id) {
+/**
+ * Target temperature control, the same for air conditioning and heating. Without a target (an air conditioner
+ * that only blows, a heater that is off) there is nothing to slide: it says so, unless the unit is away.
+ */
+function targetControl(c, id, noTarget) {
   const { d, t, tx, f } = c;
   const unit = d.climate[id];
+  if (unit.settable === false || !Number.isFinite(unit.target)) return `${climateRead(c, unit)}${unit.unavailable ? '' : `<p class="muted">${t(noTarget)}</p>`}`;
   return `<div class="ac-live">
-      <div class="climate-visual" data-bind="climate-visual:${id}">${climateVisual(c, id)}</div>
+      <div class="climate-visual" data-bind="climate-visual:${esc(id)}">${climateVisual(c, id)}</div>
       <input type="range" class="range thermo-input" min="${unit.min}" max="${unit.max}" step="${unit.step}" value="${unit.target}"
-        aria-label="${t('climate.targetFor', { name: tx(unit.nameKey) })}" aria-valuetext="${f.temp(unit.target)}" data-input="climate-target" data-arg="${id}" data-fid="climate-target:${id}">
+        aria-label="${t('climate.targetFor', { name: tx(unit.nameKey) })}" aria-valuetext="${f.temp(unit.target)}" data-input="climate-target" data-arg="${esc(id)}" data-fid="climate-target:${esc(id)}">
     </div>`;
 }
 
@@ -75,13 +79,9 @@ function heatingCard(c, id) {
   const tone = TONES[phase];
   const name = t(unit.nameKey);
   const head = `<header class="climate-head"><span class="ic-box">${icon(phase === 'heating' || phase === 'on' ? 'flame' : 'radiator')}</span>
-      <div><h4>${name}</h4><p data-bind="climate-status:${id}">${climateStatus(c, unit)}</p></div>
+      <div><h4>${name}</h4><p data-bind="climate-status:${esc(id)}">${climateStatus(c, unit)}</p></div>
       ${toggle({ on: unit.on, label: name, action: 'climate', arg: id, tone: 'orange' })}</header>`;
-  // No settable target in Home Assistant: on and off only, and say why.
-  const body = unit.settable === false
-    ? `${climateRead(c, unit)}<p class="muted">${t('climate.noTarget')}</p>`
-    : targetControl(c, id);
-  return `<article class="tile climate tone-${tone}">${head}${body}</article>`;
+  return `<article class="tile climate tone-${tone}">${head}${targetControl(c, id, 'climate.noTarget')}</article>`;
 }
 
 function acCard(c, id) {
@@ -93,9 +93,9 @@ function acCard(c, id) {
   const presets = PRESETS.filter((p) => p in ac.presets);
   return `<article class="tile climate ac tone-${tone}">
     <header class="climate-head"><span class="ic-box">${icon((ac.on && MODE_ICONS[ac.mode]) || 'ac')}</span>
-      <div><h4>${name}</h4><p data-bind="climate-status:${id}">${climateStatus(c, ac)}</p></div>
+      <div><h4>${name}</h4><p data-bind="climate-status:${esc(id)}">${climateStatus(c, ac)}</p></div>
       ${toggle({ on: ac.on, label: name, action: 'climate', arg: id, tone: tone === 'off' ? 'teal' : tone })}</header>
-    <div class="climate-body">${targetControl(c, id)}<div>
+    <div class="climate-body"><div>${targetControl(c, id, 'climate.noTargetNow')}</div><div>
     ${seg(t('ac.mode'), (ac.modes || DEMO_MODES).filter((m) => MODE_ICONS[m]).map((m) => ({ label: t(`ac.mode.${m}`), icon: MODE_ICONS[m], on: ac.on && ac.mode === m, attrs: act('ac-mode', id, m) })), 'seg-full seg-stack')}
     ${fans.length ? seg(t('ac.fan'), fans.map((v) => ({ label: FANS.includes(v) ? t(`ac.fan.${v}`) : esc(v), on: ac.fan === v, attrs: act('ac-fan', id, v) })), 'seg-full') : ''}
     ${presets.length ? `<div class="presets" role="group" aria-label="${t('ac.presets')}">${presets.map((p) => `<button type="button" class="btn${ac.presets[p] ? ' is-on' : ''}" aria-pressed="${ac.presets[p]}" ${act('ac-preset', id, p)}><span>${t(`ac.preset.${p}`)}</span></button>`).join('')}</div>` : ''}</div></div>
@@ -239,11 +239,19 @@ export function roomSheet(c, id) {
   const chips = [];
   if (room.motion === 'now') chips.push(`<span class="chip is-purple">${icon('walk')}${t('common.now')}</span>`);
   if (sum.unavailable) chips.push(`<span class="chip is-amber">${icon('alert')}${tn('room.offline', sum.unavailable)}</span>`);
-  if (room.door) chips.push(`<span class="chip">${icon('door')}${t(room.door.nameKey)} <b class="${room.door.open ? 'is-blue' : 'is-teal'}">${t(room.door.open ? 'door.open' : 'door.closed')}</b>${Number.isFinite(room.door.battery) ? `<span class="chip-sep">${icon('battery')}${f.pct(room.door.battery)}</span>` : ''}</span>`);
+  if (room.door) chips.push(`<span class="chip">${icon('door')}${t(room.door.nameKey)} <b class="${room.door.unknown ? '' : room.door.open ? 'is-blue' : 'is-teal'}">${t(room.door.unknown ? 'door.unknown' : room.door.open ? 'door.open' : 'door.closed')}</b>${Number.isFinite(room.door.battery) ? `<span class="chip-sep">${icon('battery')}${f.pct(room.door.battery)}</span>` : ''}</span>`);
 
   const missing = (kind) => room.missingEntities.filter((eid) => kindOf(eid) === kind);
   const others = room.missingEntities.filter((eid) => !['light', 'switch', 'climate'].includes(kindOf(eid)));
-  const body = cameraSection(c, id) + climateSection(c, id, missing('climate')) + lightsSection(c, id, sum, missing('light')) + roomScenes(c, id) + roomMusic(c, id) + motionSection(c, id) + powerSection(c, id, missing('switch'));
+  const body = pieces(c, 'room', [
+    ['camera', () => cameraSection(c, id)],
+    ['climate', () => climateSection(c, id, missing('climate'))],
+    ['lights', () => lightsSection(c, id, sum, missing('light'))],
+    ['scenes', () => roomScenes(c, id)],
+    ['music', () => roomMusic(c, id)],
+    ['motion', () => motionSection(c, id)],
+    ['switches', () => powerSection(c, id, missing('switch'))],
+  ]);
 
   return `<div class="sheet-backdrop" data-action="close-sheet"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-scroll="sheet">

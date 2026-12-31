@@ -65,17 +65,17 @@ Checked without reproducing any value. This summary follows the rule of plan sec
 | Token in frontend code | Verified: no frontend file handles a token or the Home Assistant address |
 | Token in API responses and the live stream | Verified after a fix on 2026-11-23 (#35): credential-bearing attributes are filtered, with a test |
 | Person pictures (`/api/ha/avatar/<person>`) | Verified 2026-11-26: behind sign-in; only the path of the picture setting is used and always fetched from Home Assistant's own address, so the backend cannot be pointed at another host; `/local/` and `/api/image/serve/` paths only, raster images up to 1 MB, no SVG. The picture's address never reaches the browser. Tested, and checked against the real instance |
-| Read-only entities | The lock is a household setting a signed-in person changes; today no command can be sent at all. Step 10 must enforce it in the backend, not only in the browser |
+| Read-only entities | The lock is a household setting a signed-in person changes. The backend refuses a command to such an entity (since step 10), whatever the browser does |
 | Calendars (`/api/ha/calendars`, `/api/ha/calendar`) | Built 2026-12-06: behind sign-in; only calendar ids Home Assistant has and the household chose are read, with a GET to Home Assistant's own address (redirects refused), one week from one week back to four ahead, at most 10 calendars. The browser gets calendar, times and title only; a title starting with 🔒 never leaves the backend. Tested with a fake Home Assistant; not yet checked against the real calendar |
 | Network map (`/api/ha/network`) | Verified 2026-11-25: built in the backend with opaque ids; a test asserts that no MAC, IP, host or Wi-Fi name reaches it, and the builder run against the real instance gave none |
 | Network identifiers and locations in API responses and the live stream | Fixed on 2026-11-25: MAC and IP addresses, host names, vendor prefixes, access point and Wi-Fi names, calendar event locations, and all coordinates are filtered. People, trackers and zones send their name only, so a person is shown by zone (home, away or the zone's name). Not sent at all: an entity whose state is or contains an address (also inside a sentence or a URL), a coordinate pair or something shaped like a token (since 2026-12-21), a phone's geocoded location and its Wi-Fi name sensors; an allowed attribute with such a value is dropped. Tested with documentation addresses. A four-part version number looks like an IPv4 address and is dropped too; the dashboard shows none |
-| Logs | Verified: the code logs error names and codes only; the running pod's log holds connection events only |
+| Logs | Verified: error names and codes, connection events, one line per command, and since v0.34.5 one when someone signs in or out, changes a device or saves the settings. A person and a device are an opaque id there; never a name, an address, an entity id or a value |
 | Sessions and pairing | Verified: random ids stored hashed, `__Host-` cookies with `HttpOnly`, `Secure`, `SameSite=Lax`, short-lived pairing codes with a guess limit. A removed device's open stream ends at once since #35 |
 | Public images | Verified: all 19 published versions scanned for credential files and token patterns (with a planted control); none found. Their environment sets demo mode only |
 | Public images, v0.2.0 to v0.6.0 | Verified 2026-11-29: each release image pulled by its release commit and scanned layer by layer for credential files, tokens, private keys, credential assignments and long encoded values, with a planted control that was found. The application layer has no hit in any image, and no image setting names a secret. The base layer has 6 hits, all in npm's own files (its documentation of the `key` setting and two embedded WebAssembly modules), identical in the plain upstream Node image |
 | Export and import | Verified: no credentials; the child lock is left out. An export identifies the household, so keep it private |
 | Error messages | Verified: generic errors; startup errors name a setting, never its value |
-| Git history, pull requests, CI | Verified: every commit on every branch, all pull request texts and comments, and all CI logs scanned; no credential. Two deliberate test values only (a labelled test token, a documentation address) |
+| Git history, pull requests, CI | Verified: every commit on every branch, all pull request texts and comments, and all CI logs scanned; no credential. Two deliberate test values only (a labelled test token, a documentation address). Again on 2026-12-31, also for addresses, host, network and device names, entity ids, names of people and amounts: none |
 | Personal and account references | Removed from the current documentation on 2026-11-23. Older commits and two pull request descriptions mentioned a private application's name; no credential, so history is not rewritten |
 | Exposed credential to rotate | None found |
 
@@ -85,10 +85,12 @@ One column per label, so no cell mixes two statuses: Implemented, Automated-test
 
 Checked again in production on 2026-12-25, from outside and as a paired device: 20 pairs of API path and method all answer 401 without a session; the sign-in redirect and its cookie are as below; what a tablet receives holds no address, coordinate, account id, picture address or token; it stores only its setup state, when it last reached the backend and the build it last reloaded for. Not tried in production, only in the tests: writes by a tablet, removing a device, the limit on live streams.
 
+Reviewed again on 2026-12-31. The code, by hand and with Semgrep; every text and every id from Home Assistant made hostile (HTML in it), on every screen, as a person and as a paired device: nothing is injected; about 900 malformed requests: none stops the backend, reveals an error or gets further than it should. In production, read-only and from outside: 34 API requests answer 401 without a session, with made-up cookies and with headers that claim a user; every answer carries the headers; no answer to another site; TLS 1.2 and 1.3 only. From the pod: only Home Assistant's API port and the cluster's DNS open. What the review changed is in v0.34.5 (plan, "Released").
+
 | Area | Control | Implemented | Automated-tested | Verified in preview | Verified on physical device |
 |---|---|---|---|---|---|
-| Data minimisation | Only the shown domains reach a browser (states and registry); hidden people stay in the backend; nothing of them in changes, removals or logs | Yes | Yes | Yes | n/a |
-|  | Entities hidden in Home Assistant stay in the backend too (their states since 2026-12-21, their names since 2026-12-26), except people and the sensors the Energy settings or the household's mappings name | Yes | Yes | Not yet verified | n/a |
+| Data minimisation | Only the shown domains reach a browser (states and registry); hidden people stay in the backend; nothing of them in changes, removals, pictures or logs | Yes | Yes | Yes | n/a |
+|  | Entities hidden in Home Assistant stay in the backend too (their states since 2026-12-21, their names since 2026-12-26, calendars since v0.34.5), except people, the calendars the household chose and the sensors the Energy settings or the household's mappings name | Yes | Yes | Yes | n/a |
 |  | Attribute allowlist per domain; no coordinates, addresses, account ids, Wi-Fi names or picture addresses in browser responses | Yes | Yes | Yes | n/a |
 | Credential | Token only in the backend's mounted Secret; never in a page, browser storage, an API response, a log or an error; no raw Home Assistant response | Yes | Yes | Yes | n/a |
 |  | Missing or empty settings stop the backend with the setting's name, not its value; a refused token is retried every 5 minutes | Yes | Yes | Not yet verified | n/a |
@@ -98,12 +100,14 @@ Checked again in production on 2026-12-25, from outside and as a paired device: 
 |  | Plain http (and so an unencrypted token) only to a host inside the cluster or on a private address; anything else needs https | Yes | Yes | n/a | n/a |
 | Sign-in and sessions | OIDC code flow with PKCE, state, nonce, fixed redirect address | Yes | Yes | Yes | n/a |
 |  | `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; random session ids stored hashed; no session token in browser storage | Yes | Yes | Yes | Not yet verified |
+|  | Signing out gives the refresh token back at the identity provider, if it takes one (since v0.34.5), or at Home Assistant | Yes | Yes | Not yet verified | n/a |
 |  | Safari 15 sessions survive closing Safari and a restart | Yes | n/a | n/a | Not yet verified |
-| Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Not yet verified | n/a |
+| Authorization | A matrix of every API route against no session, a paired device and a person; a check fails when a new route is not in it | Yes | Yes | Yes (no session, paired device) | n/a |
 |  | A sign-in under way is kept by the browser that started it, in a sealed cookie (AES-256-GCM, ten minutes, used once), so the number of them has no limit to run into | Yes | Yes | n/a | n/a |
 |  | Signed out, a browser forgets its copy of the configuration, and the back button shows no page of before but the sign-in page (seen in Safari on a simulated phone, 2026-12-26) | Yes | Yes (the copy) | n/a | Not yet verified |
-| Pairing | Short-lived codes, a guess limit, at most 100 devices pairing at once, and one that is waiting keeps its place; a device cannot pair or remove devices | Yes | Yes | Not yet verified | Not yet verified |
+| Pairing | Short-lived codes, a guess limit, at most 100 devices pairing at once, and one that is waiting keeps its place; a device cannot pair or remove devices; letting one in asks for a sign-in in the last 10 minutes | Yes | Yes | Not yet verified | Not yet verified |
 |  | Removing a device refuses its next request, ends its stream and stops its pictures; its lock settings, rights and PIN hashes are deleted | Yes | Yes | Not yet verified | Not yet verified |
+| Lock | After 20 wrong tries the PINs are off; a tablet that unlocks with its PIN then stays locked until a person sets a new one | Yes | Yes | Not yet verified | Not yet verified |
 | Lost or stolen device | A device session ends after 3 days without use (a tablet in use renews it) | Yes | Yes | Not yet verified | Not yet verified |
 |  | A paired device keeps no household data at rest (only its language, theme, child lock and setup state) | Yes | Not yet verified | Yes | Not yet verified |
 |  | It wipes what it keeps once it has not reached its backend for 3 days, or its session was removed or expired (checked when it opens and every 15 minutes while open) | Yes | Yes (the rule) | Not yet verified | Not yet verified |
@@ -119,13 +123,16 @@ Checked again in production on 2026-12-25, from outside and as a paired device: 
 |  | The cluster enforces them inside the cluster: the dashboard reaches only DNS, the identity provider and Home Assistant's API; an unrelated workload reaches neither the dashboard nor Home Assistant's API (test pods, 2026-12-03, approved by the owner; report kept private) | Yes | n/a | Yes | n/a |
 |  | Pod Security `restricted` is enforced in the dashboard's namespace (a probe without a seccomp profile was refused at admission) | Yes | n/a | Yes | n/a |
 |  | LAN and VPN only; Home Assistant's API not public: refused from mobile data without VPN, open with VPN and on the LAN (owner's phone, 2026-12-03); no route through an in-cluster public tunnel serves either host (such a route would bypass the LAN restriction; none may be added without a review) | Yes | n/a | Yes | n/a |
-|  | No browser traffic to Home Assistant (`connect-src 'self'`) | Yes | n/a | Not yet verified | n/a |
+|  | No browser traffic to Home Assistant (`connect-src 'self'`) | Yes | n/a | Yes | n/a |
+|  | No other site can load a picture or script from the dashboard, and the page asks for no camera, microphone or location (response headers) | Yes | Yes | Not yet verified | n/a |
+|  | A backend without sign-in shows live data only on its own machine, by the name localhost | Yes | Yes | n/a | n/a |
 | Supply chain | Privacy check on every verify; history, CI logs and pull requests scanned (2026-11-23) | Yes | Yes | n/a | n/a |
 |  | Every published image scanned for credentials (2026-11-23; v0.2.0 to v0.6.0 on 2026-11-29) | Yes | n/a | n/a | n/a |
 |  | Every pull request: `npm audit` (fails on high) and an image build that must answer its health check | Yes | Yes | n/a | n/a |
 |  | Every published image: an SBOM (attached to the release) and a scan of both architectures (the shared `Marck/actions/scan-image`; amd64 only before it) failing on a critical finding that has a fix, plus the dependency audit; since 2026-12-21 both run on an unpublished candidate, and only the scanned archive is pushed (commit tag, then channel tag) | Yes | Yes | n/a | n/a |
-|  | Every Saturday: `check.yml` scans the published `stable` image for high and critical findings that have a fix, and keeps an issue open while there are any (since 2026-12-25) | Yes | Not yet verified | n/a | n/a |
-|  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Not yet verified | n/a |
+|  | Every Saturday: `check.yml` scans the published `stable` image for high and critical findings that have a fix, and keeps an issue open while there are any (since 2026-12-25) | Yes | Yes (ran on its schedule, 2026-12-26) | n/a | n/a |
+|  | Installing never runs a package's own scripts (`.npmrc`); an update of the sign-in library, the only package in production, waits for a person | Yes | n/a | n/a | n/a |
+|  | Runtime image without package managers and without the system OpenSSL (residual findings below) | Yes | Yes | Yes | n/a |
 | Commands | Built (step 10): allowlisted, confirmed, per tablet rights; off unless `COMMANDS_ENABLED=true`; on in production since 2026-12-24 | Yes | Yes | n/a | n/a |
 
 ### Residual image findings, 2026-12-26

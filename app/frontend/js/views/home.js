@@ -2,10 +2,10 @@
 import { weekCard } from './calendar.js';
 import { HOME_PLACES, personHidden, homePlace, planBeside } from '../config.js';
 import { icon } from '../icons.js';
-import { homeSummary, roomSummary, outsideLights, shownFloor } from '../model.js';
+import { homeSummary, lightState, roomSummary, outsideLights, shownFloor } from '../model.js';
 import { floorplan, roomStatusText } from '../art/floorplan.js';
 import { sunArc } from '../charts.js';
-import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText } from './parts.js';
+import { act, seg, select, toggle, cardGrid, cardHead, roomName, roomNameRaw, floorName, canEditConfig, pageTitle, weatherText, piece } from './parts.js';
 import { planEditor } from './editor.js';
 import { musicCard } from './music.js';
 import { homeScenes } from './scenes.js';
@@ -36,30 +36,33 @@ const legend = ({ t }, doors) => `<ul class="legend" aria-label="${t('legend.tit
 </ul>`;
 
 /** What is on now, in words; its control says what a tap does (design review F6). */
-const stateRow = (t, ic, name, on, control) => `<li>${icon(ic)}<span>${name} <b>${t(on ? 'common.on' : 'common.off')}</b></span>${control}</li>`;
+const STATE_TEXT = { on: 'common.on', off: 'common.off', unavailable: 'light.state.unavailable' };
+const stateRow = (t, ic, name, state, control = '') => `<li>${icon(ic)}<span>${name} <b>${t(STATE_TEXT[state])}</b></span>${control}</li>`;
 
 function lightsCard(c) {
-  const { t, tn, f } = c;
-  const sum = homeSummary(c.d);
+  const { d, t, tn, f } = c;
+  const sum = homeSummary(d);
   const turnOff = (scene, key) => `<button type="button" class="btn" aria-label="${t(key)}" ${act('scene', scene)}><span>${t('home.btn.turnOff')}</span></button>`;
+  // Only what the house has; "off everywhere" only when every lamp says so.
+  const climate = (ic, name, state, scene, key) => (state ? stateRow(t, ic, t(name), state, state === 'on' ? turnOff(scene, key) : '') : '');
+  const rows = climate('snow', 'home.ac', sum.ac, 'ac-off', 'home.btn.acOff') + climate('radiator', 'home.heating', sum.heating, 'heating-off', 'home.btn.heatingOff');
+  const scenes = homeScenes(c);
+  if (!sum.lights && !rows && !scenes) return '';
+  const quiet = sum.unreachable ? tn('home.unreachable', sum.unreachable) : t('home.lights.none');
   return `<section class="card mini">
     ${cardHead('bulb', t('home.lights.title'))}
-    <p class="stat"><b>${f.num(sum.lightsOn)}</b> ${tn('home.lights.count', sum.lightsOn)}</p>
-    <p class="muted">${sum.lightsOn ? t('home.lights.some') : t('home.lights.none')}</p>
-    <ul class="state-list">
-      ${stateRow(t, 'snow', t('home.ac'), sum.acOn, sum.acOn ? turnOff('ac-off', 'home.btn.acOff') : '')}
-      ${stateRow(t, 'radiator', t('home.heating'), sum.heatingOn, sum.heatingOn ? turnOff('heating-off', 'home.btn.heatingOff') : '')}
-    </ul>
-    <div class="btn-row">
+    ${sum.lights ? `<p class="stat"><b>${f.num(sum.lightsOn)}</b> ${tn('home.lights.count', sum.lightsOn)}</p>
+    <p class="muted">${sum.lightsOn ? t('home.lights.some') : quiet}</p>` : ''}
+    ${rows ? `<ul class="state-list">${rows}</ul>` : ''}
+    ${sum.lights ? `<div class="btn-row">
       <button type="button" class="btn btn-solid" ${act('scene', 'all-off')}>${icon('power')}<span>${t('home.btn.allOff')}</span></button>
-      ${outsideLights(c.d).length ? `<button type="button" class="btn btn-gold" ${act('scene', 'evening')}>${icon('sun')}<span>${t('home.btn.evening')}</span></button>` : ''}
-    </div>
-    ${homeScenes(c)}
+      ${outsideLights(d).length ? `<button type="button" class="btn btn-gold" ${act('scene', 'evening')}>${icon('sun')}<span>${t('home.btn.evening')}</span></button>` : ''}
+    </div>` : ''}
+    ${scenes}
   </section>`;
 }
 
 function irrigationCard({ d, t, tx, f }) {
-  if (d.live) return ''; // no watering device yet: never made-up zones between real ones
   const irr = d.irrigation;
   const zones = irr.zones.map((z) => {
     const running = irr.running === z.id;
@@ -80,59 +83,59 @@ function tonightCard({ d, t, tx, rich, f }) {
   const hours = (at) => at.h + at.m / 60;
   const rise = night.sunrise ? hours(night.sunrise) : 7;
   const lamps = outsideLights(d);
-  const outside = d.live ? lamps.some((id) => d.lights[id] && d.lights[id].on) : night.outside;
+  const states = lamps.map((id) => (d.lights[id] ? lightState(d, id) : 'unavailable'));
+  const known = states.some((state) => state !== 'unavailable');
+  const outside = !d.live ? (night.outside ? 'on' : 'off') : states.includes('on') ? 'on' : known ? 'off' : 'unavailable';
   const sun = night.sunset ? rich('tonight.sun', { time: f.time(night.sunset.h, night.sunset.m) }) : '';
-  const lit = lamps.length ? rich('tonight.outside', { state: tx(outside ? 'common.on' : 'common.off') }) : '';
+  const lit = lamps.length ? rich('tonight.outside', { state: tx(STATE_TEXT[outside]) }) : '';
+  const battery = d.energy && d.energy.battery && d.energy.battery.soc !== null ? d.energy.battery : null;
+  if (d.live && !sun && !lit && !battery) return ''; // nothing to say about tonight
   return `<section class="card mini">
     ${cardHead('sun', t('tonight.title'))}
     ${night.sunset ? sunArc((hours(d.now) - rise) / (hours(night.sunset) - rise)) : ''}
     ${sun || lit ? `<p class="note-line">${icon('sunset')}<span>${sun} ${lit}</span></p>` : ''}
-    ${d.energy.battery && d.energy.battery.soc !== null ? `<p class="note-line">${icon('battery')}<span>${rich('tonight.battery', { pct: f.pct(d.energy.battery.soc) })}</span></p>` : ''}
+    ${battery ? `<p class="note-line">${icon('battery')}<span>${rich('tonight.battery', { pct: f.pct(battery.soc) })}</span></p>` : ''}
     ${lamps.length ? `<div class="btn-row">
       <button type="button" class="btn" ${act('scene', 'outside-on')}><span>${t('tonight.btn.on')}</span></button>
       <button type="button" class="btn" ${act('scene', 'outside-off')}><span>${t('tonight.btn.off')}</span></button>
     </div>` : ''}
-    ${d.live ? '' : `<ul class="state-list">${stateRow(t, 'bulb', t('tonight.string'), night.stringLights, toggle({ on: night.stringLights, label: t('tonight.string'), action: 'scene', arg: 'string-lights', tone: 'amber' }))}</ul>`}
+    ${d.live ? '' : `<ul class="state-list">${stateRow(t, 'bulb', t('tonight.string'), night.stringLights ? 'on' : 'off', toggle({ on: night.stringLights, label: t('tonight.string'), action: 'scene', arg: 'string-lights', tone: 'amber' }))}</ul>`}
   </section>`;
 }
 
 const HOME_CARDS = { week: weekCard, lights: lightsCard, music: musicCard, irrigation: irrigationCard, tonight: tonightCard };
 
-export function homeView(c) {
+/** The title, how the house is, who is home and what needs a look. */
+function homeHead(c) {
   const { s, d, t, tn, f } = c;
   const sum = homeSummary(d);
-  const floor = shownFloor(d, s.floor);
   // Doors are mentioned only in a house with door sensors.
   const hasDoors = sum.doors.length > 0;
   const lead = [];
-  if (hasDoors) lead.push(sum.doorsOpen.length ? tn('home.doors', sum.doorsOpen.length) : t('home.doors.none'));
+  if (sum.doorsOpen.length) lead.push(tn('home.doors', sum.doorsOpen.length));
+  else if (hasDoors && !sum.doorsUnknown.length) lead.push(t('home.doors.none'));
+  if (sum.doorsUnknown.length) lead.push(tn('home.doorsUnknown', sum.doorsUnknown.length));
   if (sum.motionNow.length) lead.push(t('home.motion', { room: roomNameRaw(c, sum.motionNow[sum.motionNow.length - 1]) }));
   if (sum.unreachable) lead.push(tn('home.unreachable', sum.unreachable));
   if (!lead.length) lead.push(t('home.calm'));
 
   // A live person shows their zone only; the demo also shows a phone battery.
-  // A picture only for an id the backend could serve; the icon stays behind it while it loads.
-  const face = (p) => (p.picture && /^person\.[a-z0-9_]+$/.test(p.id) ? `<img src="/api/ha/avatar/${p.id}" alt="" width="48" height="48" decoding="async">` : '');
+  // A picture only for an id the backend could serve; the icon stays behind it while it loads, and shows when it does not come.
+  const face = (p) => (p.picture && /^person\.[a-z0-9_]+$/.test(p.id) && !(s.facesGone || []).includes(p.id) ? `<img src="/api/ha/avatar/${p.id}" alt="" width="48" height="48" decoding="async">` : '');
   const people = d.people.filter((p) => !personHidden(c.cfg, p.id)).map((p) => `<li class="person"><span class="avatar">${icon('user')}${face(p)}<i class="dot is-${p.state}"></i></span>
     <span class="person-main"><b>${t(p.nameKey)}</b><small>${p.zoneKey ? t(p.zoneKey) : t(`person.state.${p.state}`)}</small></span>
     ${s.layout !== 'phone' && Number.isFinite(p.battery) ? `<span class="person-batt">${t('person.battery', { pct: f.pct(p.battery) })}</span>` : ''}</li>`).join('');
 
   const openId = sum.doorsOpen[0];
   const doorGlyphs = sum.doors.map((id) => `<i class="door-glyph${d.rooms[id].door.open ? ' is-open' : ''}"></i>`).join('');
-  const doorChip = !hasDoors ? '' : openId
+  const doorChip = !hasDoors || (!openId && sum.doorsUnknown.length) ? '' : openId
     ? `<button type="button" class="chip chip-btn is-door" ${act('room', openId)}><span class="door-glyphs">${doorGlyphs}</span>${t('home.doorOpen', { room: roomNameRaw(c, openId) })}</button>`
     : `<span class="chip"><span class="door-glyphs">${doorGlyphs}</span>${t('home.doorsClosed')}</span>`;
   const cam = d.camera;
   // The camera chip belongs to a room; it goes away when that room is removed.
   const camChip = d.rooms[cam.roomId]
     ? `<button type="button" class="chip chip-btn" ${act('room', cam.roomId)}>${icon('camera')}<span>${roomName(c, cam.roomId)} <b class="is-purple">${t(cam.eventKey)} ${f.time(cam.at.h, cam.at.m)}</b></span></button>` : '';
-  const floorTabs = seg(t('plan.floors'), d.floors.map((fl) => ({ label: floorName(c, fl), on: fl.id === floor.id, attrs: act('floor', fl.id) })), 'seg-wrap');
   const phone = s.layout === 'phone';
-  // A phone starts editing in one place, the pencil in the top bar; the floors' own button follows it.
-  const mayEdit = canEditConfig(s) && !s.locked && (!phone || s.edit || s.planEdit);
-  const editLabel = t(s.planEdit ? 'common.done' : 'common.edit');
-  const editBtn = !mayEdit ? '' : `<button type="button" class="btn${s.planEdit ? ' is-on' : ''}" aria-pressed="${s.planEdit}" aria-label="${editLabel}" ${act('plan-edit')}>${icon('edit')}<span>${editLabel}</span></button>`;
-
   const landscape = s.layout === 'landscape';
   const household = (d.live && needsHousehold(s) && s.tablet && s.tablet.pins && s.tablet.pins.household
     ? `<button type="button" class="chip chip-btn" ${act('household-pin')}>${icon('user')}<span>${t('household.peopleChip')}</span></button>` : '') + householdOpen(c);
@@ -151,14 +154,33 @@ export function homeView(c) {
     facts = known ? `<p class="home-facts">${known}</p>` : '';
   }
 
-  const head = `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
+  return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
     ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
     ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}`;
-  const plan = `<section class="card plan" aria-label="${t('plan.title')}">
+}
+
+/** The floors: a plan of the one that shows, or on a phone the list of its rooms. */
+function floorCard(c) {
+  const { s, d, t } = c;
+  const floor = shownFloor(d, s.floor);
+  const hasDoors = homeSummary(d).doors.length > 0;
+  const phone = s.layout === 'phone';
+  const floorTabs = seg(t('plan.floors'), d.floors.map((fl) => ({ label: floorName(c, fl), on: fl.id === floor.id, attrs: act('floor', fl.id) })), 'seg-wrap');
+  // A phone starts editing in one place, the pencil in the top bar; the floors' own button follows it.
+  const mayEdit = canEditConfig(s) && !s.locked && (!phone || s.edit || s.planEdit);
+  const editLabel = t(s.planEdit ? 'common.close' : 'common.edit'); // Done ends all editing, in the bar on top
+  const editBtn = !mayEdit ? '' : `<button type="button" class="btn${s.planEdit ? ' is-on' : ''}" aria-pressed="${s.planEdit}" aria-label="${editLabel}" ${act('plan-edit')}>${icon('edit')}<span>${editLabel}</span></button>`;
+  return `<section class="card plan" aria-label="${t('plan.title')}">
       <div class="plan-head">${floorTabs}${editBtn}</div>
       ${phone ? roomList(c, floor) : floorplan(c, floor) + legend(c, hasDoors)}
       ${s.planEdit && !s.locked ? planEditor(c) : ''}
     </section>`;
+}
+
+export function homeView(c) {
+  const { s, t } = c;
+  const head = piece(c, 'home/head', () => homeHead(c));
+  const plan = piece(c, 'home/plan', () => floorCard(c), 'card is-lead');
   // Where a card goes on a wide screen; on a phone this chooses it for the tablet on the wall.
   const tools = (id, name) => select({
     label: t('layout.place', { name }), input: 'card-place', arg: id,

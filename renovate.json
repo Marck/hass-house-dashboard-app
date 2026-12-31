@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>Marck/renovate-config"]
+  "extends": ["local>Marck/renovate-config"],
+  "packageRules": [
+    {
+      "description": "The sign-in library is the only package that runs in production: a person reads its changes first, so it always gets a pull request.",
+      "matchDepNames": ["oauth4webapi"],
+      "automerge": false
+    }
+  ]
 }

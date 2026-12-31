@@ -127,6 +127,19 @@ test('without a recent sign-in every tablet control is disabled and a sign-in is
   assert.ok(controls.length >= TABLET_RIGHTS.length + 2);
   controls.forEach((b) => assert.ok(b.includes(' disabled'), b));
   assert.ok(html.includes('data-action="sign-in-again"'));
+  // Pairing one more device asks for the same.
+  assert.ok(html.includes('Pairing a device needs a sign-in in the last 10 minutes.'));
+  assert.match(html, /<button[^>]* disabled data-action="device-approve"/);
+  const now = viewAll(personSettings(TAB).c);
+  assert.ok(!now.includes('Pairing a device needs') && !/<button[^>]* disabled data-action="device-approve"/.test(now));
+});
+
+test('a tablet that went shut after too many PIN tries says how to open it again', () => {
+  const STAYS = 'It stays locked until you set a new unlock PIN, or let it unlock with a hold.';
+  const text = (tab) => viewAll(personSettings({ ...TAB, pinsOff: true, ...tab }).c);
+  assert.ok(text({ method: 'pin' }).includes(`PINs are off after too many tries. ${STAYS}`));
+  assert.ok(!text({ method: 'hold' }).includes(STAYS), 'one that unlocks with a hold still does');
+  assert.ok(!text({ method: 'pin', pinsOff: false, pins: pins(true, false) }).includes(STAYS));
 });
 
 test('the unlock PIN method needs an unlock PIN first', () => {

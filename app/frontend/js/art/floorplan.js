@@ -39,6 +39,7 @@ export function roomStatusText(c, id) {
   const parts = [];
   if (room.motion === 'now') parts.push(t('room.motion.now'));
   if (sum.doorOpen) parts.push(t('room.door.open'));
+  if (sum.doorUnknown) parts.push(t('room.door.unknown'));
   if (playingRooms(d, c.cfg).includes(id)) parts.push(t('room.music'));
   if (sum.on) parts.push(tn('room.lightsOn', sum.on));
   if (sum.unavailable) parts.push(tn('room.unreachable', sum.unavailable));
@@ -222,7 +223,7 @@ export function floorplan(c, floor) {
     const ground = PART_ART[looks(item)] ? PART_ART[looks(item)]({ P, pos, unit, slab: lit(slab), glass: lit(glass), inside: false })
       : !isLow(item) ? glass('', sum.on ? 'lit' : 'top')
       : slab(LOW, sum.on ? 'lit' : green ? 'grass' : 'out') + (green ? greenery(P, pos, LOW, unit) : tiles(P, pos, LOW));
-    shapes += `<g class="${classes.join(' ')}" data-action="room" data-arg="${item.id}">${ground}${marks}</g>`;
+    shapes += `<g class="${classes.join(' ')}" data-action="room" data-arg="${esc(item.id)}">${ground}${marks}</g>`;
     if (sum.attention) outlines += shape('plan-attn', roof ? [P(x, y, SHED_ROOF[0]), P(x + w, y, SHED_ROOF[0]), P(x + w, y + depth, SHED_ROOF[1]), P(x, y + depth, SHED_ROOF[1])] : top(z));
 
     const name = roomName(c, item.id);

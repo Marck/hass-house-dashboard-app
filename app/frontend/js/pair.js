@@ -16,7 +16,7 @@ export const TEXT = {
     expired: 'The code has expired.', again: 'New code', back: 'Back',
     failed: 'No code could be made. Check the connection and try again.', done: 'Approved. Opening the dashboard…',
     language: 'Language',
-    signedOutTitle: 'Signed out', signedOutBody: 'You are signed out of the dashboard.',
+    signedOutTitle: 'Signed out', signedOutBody: 'You are signed out of the dashboard. On a shared computer, also sign out of the service you signed in with.',
     failedTitle: 'Sign-in failed', failedBody: 'The sign-in did not complete. Please try again.',
     signInAgain: 'Sign in',
     notFoundTitle: 'Page not found', notFoundBody: 'This page does not exist.',
@@ -33,7 +33,7 @@ export const TEXT = {
     expired: 'De code is verlopen.', again: 'Nieuwe code', back: 'Terug',
     failed: 'Er kon geen code worden gemaakt. Controleer de verbinding en probeer het opnieuw.', done: 'Goedgekeurd. Het dashboard wordt geopend…',
     language: 'Taal',
-    signedOutTitle: 'Uitgelogd', signedOutBody: 'Je bent uitgelogd van het dashboard.',
+    signedOutTitle: 'Uitgelogd', signedOutBody: 'Je bent uitgelogd van het dashboard. Log op een gedeelde computer ook uit bij de dienst waarmee je inlogde.',
     failedTitle: 'Inloggen mislukt', failedBody: 'Het inloggen is niet gelukt. Probeer het opnieuw.',
     signInAgain: 'Inloggen',
     notFoundTitle: 'Pagina niet gevonden', notFoundBody: 'Deze pagina bestaat niet.',
@@ -67,6 +67,9 @@ export const formatCode = (code) => `${code.slice(0, 4)} ${code.slice(4)}`;
 export function forgetHousehold(storage) {
   if (storage.getItem(SYNCED_KEY) === 'true') storage.removeItem(CONFIG_KEY);
 }
+
+/** Dark or light as the dashboard was on this device; a device that never showed it follows its own setting. */
+export const startsDark = (prefs, device) => (prefs.mode === 'manual' ? prefs.manual === 'dark' : prefs.drawn ? prefs.drawn === 'dark' : device);
 
 function readPrefs() {
   try {
@@ -109,7 +112,7 @@ if (typeof document !== 'undefined') {
     if (pairing) $('status').textContent = status();
   };
 
-  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+  if (startsDark(readPrefs(), Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches))) document.documentElement.dataset.theme = 'dark';
   document.querySelectorAll('[data-lang]').forEach((el) => el.addEventListener('click', () => {
     lang = el.dataset.lang;
     savePrefs({ ...readPrefs(), lang });

@@ -41,6 +41,9 @@ export function createI18n(lang) {
   const day = new Intl.DateTimeFormat(locale, { weekday: 'short' });
   const dates = Object.fromEntries(['long', 'short'].map((month) => [month, new Intl.DateTimeFormat(locale, { day: 'numeric', month })]));
 
+  // A moment that is not known is a dash: Intl throws on it, and that would take the card along.
+  const moment = (format, at) => ((typeof at === 'number' || at instanceof Date) && Number.isFinite(Number(at)) ? format.format(at) : '-');
+
   // A key can also be a literal name from Home Assistant ({ text }), shown as is.
   const tx = (key, params = {}) => (key && typeof key === 'object' ? String(key.text) : fill(lookup(lang, key), params, String));
   const t = (key, params = {}) => esc(tx(key, params));
@@ -60,6 +63,7 @@ export function createI18n(lang) {
     pct: (value, digits = 0) => `${num(value, digits)}%`,
     /** An amount in the currency the entity reports; never a fixed currency. A price can need more than two `digits`. */
     money: (value, currency, digits = 2) => {
+      if (!Number.isFinite(value)) return '-';
       const options = { minimumFractionDigits: 2, maximumFractionDigits: digits };
       try {
         return new Intl.NumberFormat(locale, { style: 'currency', currency, ...options }).format(value);
@@ -69,9 +73,11 @@ export function createI18n(lang) {
       }
     },
     // 4 January 2026 is a Sunday, which makes weekday(0) Sunday.
-    time: (hours, minutes) => clock.format(new Date(2026, 0, 4, hours, minutes)),
-    weekday: (index) => day.format(new Date(2026, 0, 4 + index)),
+    time: (hours, minutes) => moment(clock, new Date(2026, 0, 4, hours, minutes)),
+    weekday: (index) => moment(day, new Date(2026, 0, 4 + index)),
+    /** A moment in the dashboard's language, whatever the browser's is: 31-12-2026 19:08. */
+    stamp: (at) => moment(new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), at),
     /** A day and its month: 24 November, or 24 Nov (`month` short). */
-    date: (at, month = 'long') => dates[month].format(at),
+    date: (at, month = 'long') => moment(dates[month], at),
   };
 }

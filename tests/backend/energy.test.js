@@ -62,6 +62,13 @@ test('only statistic ids in the entity id format are used; anything else is drop
   assert.equal(shape.devices[0].name.length, 80);
 });
 
+test('Energy settings of another shape (something else where a list should be) are left out, never an error', () => {
+  const empty = shapePrefs({ energy_sources: [{ type: 'grid' }] });
+  for (const odd of [null, 'text', 5, {}, true]) {
+    for (const key of ['flow_from', 'flow_to', 'power']) assert.deepEqual(shapePrefs({ energy_sources: [{ type: 'grid', [key]: odd }] }), empty, `${key}: ${JSON.stringify(odd)}`);
+  }
+});
+
 test('the forecast adds its entries per hour and ignores broken values', () => {
   assert.deepEqual(shapeForecast({ a: { wh_hours: { '2026-11-24T10:00:00+01:00': 300, bad: 5 } }, b: { wh_hours: { '2026-11-24T10:00:00+01:00': 200, '2026-11-24T11:00:00+01:00': 'x' } } }),
     { '2026-11-24T10:00:00+01:00': 500 });

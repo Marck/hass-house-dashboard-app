@@ -4,6 +4,7 @@
 // the frontend normalizes whatever it loads and escapes every label it shows.
 // Only a signed-in person may change it; a paired device reads it.
 import { readJson } from './auth.js';
+import { opaqueSub } from './sessions.js';
 
 export const CONFIG_MAX_BYTES = 200_000;
 // Private parts (people and calendars name people): a tablet gets them only with its household window open.
@@ -42,13 +43,13 @@ function viewOf(state, full, isPrivate) {
 const json = (res, status, value) => {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'",
+    'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin',
   });
   res.end(JSON.stringify(value));
 };
 
 /** `store` is a jsonFile(). Writes carry the revision they were based on, so a stale device cannot overwrite a newer edit. */
-export function createConfigStore({ store, onSave = () => {}, isPrivate = () => false }) {
+export function createConfigStore({ store, onSave = () => {}, isPrivate = () => false, log = console }) {
   const loaded = store.read();
   let state = loaded && Number.isInteger(loaded.revision) && loaded.config && typeof loaded.config === 'object'
     ? { revision: loaded.revision, config: loaded.config } : { revision: 0, config: null };
@@ -73,6 +74,7 @@ export function createConfigStore({ store, onSave = () => {}, isPrivate = () => 
     store.write(next);
     state = next;
     onSave(state.config);
+    log.info(`settings: saved by person ${opaqueSub(who.sub)}, revision ${state.revision}`);
     return json(res, 200, { revision: state.revision }), true;
   }
 

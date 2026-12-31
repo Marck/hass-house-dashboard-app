@@ -164,6 +164,11 @@ test('a paired tablet always has a lock to open, whatever its own child lock set
   assert.ok(isBlocked(hold, true, 'light'), 'the backend refuses lights too while locked');
   const pin = tabletLock(own, { method: 'pin', idle: 2, pins: { unlock: true } });
   assert.equal(unlockMethod(pin), 'pin', 'holding does not open a tablet that asks for a PIN');
+  const off = tabletLock(own, { method: 'pin', idle: 2, pins: { unlock: false } });
+  assert.equal(unlockMethod(off), 'none', 'nor one whose PIN went off after too many tries');
+  const shut = render({ state: { locked: true, lock: off } });
+  assert.ok(shut.includes('aria-label="Locked. The PINs are off after too many tries. A signed-in person sets a new one."'), 'it says why');
+  assert.ok(!shut.includes('data-hold="unlock"'));
   assert.equal(normalizeLock(pin).pin, '', 'a stored copy never holds something that passes for a PIN');
   assert.equal(own.enabled, false, 'the setting itself is not changed');
 });

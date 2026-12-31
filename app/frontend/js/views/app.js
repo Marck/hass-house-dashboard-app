@@ -1,3 +1,4 @@
+import { piece, sheetPiece } from './parts.js';
 import { shell } from './shell.js';
 import { homeView } from './home.js';
 import { energyView } from './energy.js';
@@ -11,17 +12,23 @@ import { onboardSheet } from './onboard.js';
 
 export const VIEWS = { home: homeView, energy: energyView, network: networkView };
 
-/** Render the whole app for a context { s, d, cfg, t, tx, tn, rich, f }. */
-export function appView(c) {
+/** What is open over the page, as [name, draw]; nothing when only the page shows. */
+function overlayOf(c) {
   const { s, d } = c;
-  let overlay = '';
-  if (s.pin6) overlay = pin6Pad(c);
-  else if (s.pinPad) overlay = pinPad(c);
-  else if (s.onboard && !s.locked) overlay = onboardSheet(c);
-  else if (s.settings && !s.locked) overlay = settingsSheet(c);
-  else if (s.grouping) overlay = groupSheet(c);
-  else if (s.room && d.rooms[s.room]) overlay = s.roomCfg && !s.locked ? roomConfigSheet(c, s.room) : roomSheet(c, s.room);
-  return shell(c, VIEWS[s.view](c), overlay);
+  if (s.pin6) return ['pin6', () => pin6Pad(c)];
+  if (s.pinPad) return ['pin', () => pinPad(c)];
+  if (s.onboard && !s.locked) return ['setup', () => onboardSheet(c)];
+  if (s.settings && !s.locked) return ['settings', () => settingsSheet(c)];
+  if (s.grouping) return ['speakers', () => groupSheet(c)];
+  if (s.room && d.rooms[s.room]) return s.roomCfg && !s.locked ? ['room settings', () => roomConfigSheet(c, s.room)] : ['room', () => roomSheet(c, s.room)];
+  return null;
+}
+
+/** Render the whole app for a context { s, d, cfg, t, tx, tn, rich, f }. The navigation stays, whatever fails in the page or the sheet. */
+export function appView(c) {
+  const { view } = c.s;
+  const overlay = overlayOf(c);
+  return shell(c, piece(c, view, () => VIEWS[view](c)), overlay ? sheetPiece(c, ...overlay) : '');
 }
 
 /** Build the render context from state, data, an i18n instance and the configuration. */

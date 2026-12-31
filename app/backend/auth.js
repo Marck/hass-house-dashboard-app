@@ -10,7 +10,7 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomInt } from 'node:crypto';
 import { NOTICE_CSP, notice } from './notice.js';
 import { createOidc } from './oidc.js';
-import { SESSION_IDLE_DAYS, SESSION_MAX_DAYS } from './sessions.js';
+import { SESSION_IDLE_DAYS, SESSION_MAX_DAYS, opaqueSub, signedInRecently } from './sessions.js';
 import { SignInRefused } from './signin.js';
 
 const LOGIN_TTL = 10 * 60 * 1000;
@@ -75,11 +75,12 @@ export function authSettings(env) {
  * Each purpose has its own key: what was sealed for one cannot be opened as another.
  */
 export function tokenSeal(secret, purpose = 'refresh-token-v1') {
+  const TAG = { authTagLength: 16 }; // a shorter tag, which is easier to guess, is refused
   const key = Buffer.from(hkdfSync('sha256', String(secret), 'house-dashboard', purpose, 32));
   return {
     seal(text) {
       const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', key, iv);
+      const cipher = createCipheriv('aes-256-gcm', key, iv, TAG);
       const body = Buffer.concat([cipher.update(String(text), 'utf8'), cipher.final()]);
       return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
     },
@@ -87,7 +88,7 @@ export function tokenSeal(secret, purpose = 'refresh-token-v1') {
     open(sealed) {
       try {
         const raw = Buffer.from(String(sealed), 'base64url');
-        const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+        const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), TAG);
         decipher.setAuthTag(raw.subarray(12, 28));
         return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
       } catch {
@@ -191,7 +192,7 @@ export function createAuth({
 
   function send(res, status, headers, body = '') {
     res.writeHead(status, {
-      'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
       // Nothing may load, except where a notice page sets its own policy.
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", ...headers,
     });
@@ -231,6 +232,7 @@ export function createAuth({
     try {
       const who = await provider.finish(url.searchParams, state, started.keep);
       const { id, session: s } = sessions.add(who.sub, who.name.slice(0, 80), who.refresh ? sealer.seal(who.refresh) : null);
+      log.info(`sign-in: person ${opaqueSub(who.sub)} signed in`);
       send(res, 303, { Location: '/', 'Set-Cookie': [cookie(SESSION, id, Math.floor((s.expires - now()) / 1000)), cookie(LOGIN, '', 0)] });
     } catch (error) {
       if (error instanceof SignInRefused) {
@@ -292,6 +294,7 @@ export function createAuth({
     const left = own && provider.revoke ? sessions.forCheck().filter((s) => (person ? s.sub === own.session.sub : s.key === own.session.key)) : [];
     if (person) sessions.removeAll(person.session.sub);
     else sessions.remove(cookies[SESSION]);
+    if (own) log.info(`sign-out: person ${opaqueSub(own.session.sub)}${person ? ', everywhere' : ''}`);
     // The sessions are over here either way; what they held elsewhere is given back, without waiting for it.
     for (const s of left) {
       const token = s.refresh && sealer.open(s.refresh);
@@ -336,7 +339,8 @@ export function createAuth({
     entry.asked = now();
     if (!entry.approved) return json(res, 200, { status: 'pending' });
     pairing.delete(key);
-    const { token } = devices.add(entry.approved);
+    const { token, device } = devices.add(entry.approved);
+    log.info(`devices: tablet ${device.id} paired`);
     json(res, 200, { status: 'approved' }, {
       'Set-Cookie': [cookie(DEVICE, token, Math.floor(devices.ttlMs / 1000)), cookie(PAIR, '', 0)],
     });
@@ -345,14 +349,17 @@ export function createAuth({
   /** A device's name as a person typed it: trimmed, at most 40 characters, never empty. */
   const deviceName = (body) => String((body && body.name) || '').trim().slice(0, 40);
 
-  async function rename(req, res, id) {
+  async function rename(req, res, id, who) {
     const label = deviceName(await readJson(req));
     if (!label) return json(res, 400, { error: 'name' });
     const device = devices.rename(id, label);
+    if (device) log.info(`devices: tablet ${id} renamed by person ${opaqueSub(who.sub)}`);
     return device ? json(res, 200, { device }) : json(res, 404, { error: 'not found' });
   }
 
+  /** Lets a device in. It keeps its access after this person signs out, so an old (or taken) session is not enough. */
   async function approve(req, res, who) {
+    if (!signedInRecently(who, now())) return json(res, 403, { error: 'needs a recent sign-in (within 10 minutes)' });
     const miss = misses.get(who.key);
     if (miss && miss.count >= MAX_MISSES && miss.until > now()) return json(res, 429, { error: 'too many tries' });
     const body = await readJson(req);
@@ -368,6 +375,7 @@ export function createAuth({
       return json(res, 404, { error: 'code' });
     }
     entry.approved = label;
+    log.info(`devices: a device approved by person ${opaqueSub(who.sub)}`);
     json(res, 200, { ok: true });
   }
 
@@ -398,8 +406,12 @@ export function createAuth({
     if (req.method === 'GET' && url.pathname === '/api/devices') return json(res, 200, { devices: devices.list() }), true;
     if (req.method === 'POST' && url.pathname === '/api/devices/approve') return approve(req, res, who).then(() => true);
     const m = /^\/api\/devices\/([\w-]{1,32})$/.exec(url.pathname);
-    if (req.method === 'DELETE' && m) return json(res, devices.revoke(m[1]) ? 200 : 404, {}), true;
-    if (req.method === 'PATCH' && m) return rename(req, res, m[1]).then(() => true);
+    if (req.method === 'DELETE' && m) {
+      const gone = devices.revoke(m[1]);
+      if (gone) log.info(`devices: tablet ${m[1]} removed by person ${opaqueSub(who.sub)}`);
+      return json(res, gone ? 200 : 404, {}), true;
+    }
+    if (req.method === 'PATCH' && m) return rename(req, res, m[1], who).then(() => true);
     return json(res, 404, { error: 'not found' }), true;
   }
 

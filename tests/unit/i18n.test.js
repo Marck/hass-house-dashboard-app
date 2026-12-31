@@ -44,6 +44,10 @@ test('a missing key is reported instead of failing silently', () => {
 
 test('money uses the currency of the entity and survives a bad code', () => {
   const f = createI18n('en');
+  const seen = new Date(2026, 11, 31, 9, 5);
+  assert.match(createI18n('nl').stamp(seen), /^31-12-2026,? 09:05$/); // the dashboard's language, not the browser's
+  assert.match(f.stamp(seen), /^31\/12\/2026, 09:05$/);
+  assert.equal(f.stamp(new Date(undefined)), '-', 'an unknown moment does not stop the page');
   assert.match(f.money(4.28, 'EUR'), /4\.28/);
   assert.match(f.money(4.28, 'USD'), /\$/);
   assert.equal(f.money(4.28, 'not a currency'), '4.28 not a currency');

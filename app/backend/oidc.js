@@ -24,6 +24,17 @@ export function createOidc({ issuer, clientId, clientSecret, redirectUri, access
     return server;
   }
 
+  /** Gives a refresh token back at sign-out, where the provider can take it (RFC 7009). The session here is over either way. */
+  async function revoke(token) {
+    try {
+      const as = await ready();
+      if (!as.revocation_endpoint) return;
+      await oauth.processRevocationResponse(await oauth.revocationRequest(as, client, clientAuth, token, { ...options, additionalParameters: { token_type_hint: 'refresh_token' } }));
+    } catch {
+      // Not reachable or refused: the token expires there by itself, and nothing here holds it any more.
+    }
+  }
+
   const inGroup = async (as, sub, accessToken) => {
     const info = await oauth.processUserInfoResponse(as, client, sub, await oauth.userInfoRequest(as, client, accessToken, options));
     return Array.isArray(info.groups) && info.groups.includes(accessGroup);
@@ -60,7 +71,10 @@ export function createOidc({ issuer, clientId, clientSecret, redirectUri, access
       // Without a refresh token the identity check could not run: refused rather than unchecked.
       if (!result.refresh_token) throw new SignInRefused(503, 'no refresh token; the identity provider must allow offline_access and the refresh_token grant');
       // The provider's own policy should already refuse anyone else; checked here as well, as the identity check does.
-      if (!await inGroup(as, claims.sub, result.access_token)) throw new SignInRefused(403, 'refused, not in the access group');
+      if (!await inGroup(as, claims.sub, result.access_token)) {
+        await revoke(result.refresh_token);
+        throw new SignInRefused(403, 'refused, not in the access group');
+      }
       return { ...who, refresh: result.refresh_token };
     },
 
@@ -70,5 +84,7 @@ export function createOidc({ issuer, clientId, clientSecret, redirectUri, access
       if (result.refresh_token) rotated(result.refresh_token);
       return inGroup(as, sub, result.access_token);
     },
+
+    revoke,
   };
 }

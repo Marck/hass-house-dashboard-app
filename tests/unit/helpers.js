@@ -1,5 +1,8 @@
 // Shared setup for the unit tests. The views are plain string renderers, so
 // the whole UI can be rendered and inspected without a browser.
+import { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { failures } from '../../app/frontend/js/attempt.js';
 import { createFixture } from '../../app/frontend/js/fixtures/synthetic.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
 import { defaultConfig } from '../../app/frontend/js/config.js';
@@ -9,6 +12,14 @@ import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { appView, context } from '../../app/frontend/js/views/app.js';
 import { canEditConfig } from '../../app/frontend/js/views/parts.js';
 import { SETTINGS_TABS } from '../../app/frontend/js/views/editor.js';
+
+// A piece that cannot be drawn no longer throws (attempt.js), so every test file that imports this checks that
+// nothing did. A test that breaks something on purpose empties the list itself.
+afterEach(() => {
+  const seen = [...failures].map(([name, f]) => `${name}: ${f.message}`);
+  failures.clear();
+  assert.deepEqual(seen, [], 'every piece could be drawn');
+});
 
 export const LAYOUTS = ['desktop', 'landscape', 'tablet', 'phone'];
 

@@ -22,3 +22,6 @@ export function rng(seed) {
 
 /** Format a list of [x, y] points for an SVG points attribute. */
 export const pts = (list) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
+/** A name as text; a number somebody gave as a name counts. Anything else is no name: null. */
+export const nameText = (v) => ((typeof v === 'string' || Number.isFinite(v)) && String(v).trim() ? String(v) : null);

@@ -122,6 +122,7 @@ test('the camera route: private for a tablet until exempted, then shown; never a
   try {
     assert.equal((await call('GET', '/api/ha/camera/camera.baby', 'none')).status, 401);
     assert.equal((await call('GET', '/api/ha/camera/camera.baby', 'device')).status, 403, 'private for a tablet');
+    assert.equal((await call('GET', '/api/ha/camera/camera.nope', 'device')).status, 403, 'the same answer for one that does not exist');
     assert.ok(!(await call('GET', '/api/ha/registry', 'device')).body.includes('camera.baby'), 'and not in its registry');
     const mine = await call('GET', '/api/ha/camera/camera.baby?w=640', 'person');
     assert.equal(mine.status, 200);

@@ -68,10 +68,10 @@ try {
       sessions: createSessions({ store: jsonFile(`${sign.dataDir}/sessions.json`), idleMs: sign.idleMs, maxMs: sign.maxMs }),
     });
     // The household's configuration; without sign-in it stays in each browser.
-    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`), onSave: () => ha && ha.resend(), isPrivate: (id) => !commands || commands.isPrivate(id) });
+    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`, console, { must: true }), onSave: () => ha && ha.resend(), isPrivate: (id) => !commands || commands.isPrivate(id) });
     // The tablets' lock and private data, and the commands (off unless the chart says exactly true).
     commands = createCommands({
-      ha, store: jsonFile(`${sign.dataDir}/commands.json`), enabled: process.env.COMMANDS_ENABLED === 'true', only: openedEntities(process.env.COMMANDS_ENTITIES), devices: () => devices.list(), devicesKnown: () => devices.known(),
+      ha, store: jsonFile(`${sign.dataDir}/commands.json`, console, { must: true }), enabled: process.env.COMMANDS_ENABLED === 'true', only: openedEntities(process.env.COMMANDS_ENTITIES), devices: () => devices.list(), devicesKnown: () => devices.known(),
       household: () => configStore.get().config || {},
       // The only holder of call_service; with commands off it is never used.
       call: ha ? ha.serviceCaller() : null,

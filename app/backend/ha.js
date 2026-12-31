@@ -121,7 +121,7 @@ const REGISTRY_SETTLE_MS = 2000;
  * not sent at all: null.
  */
 export function cleanState(compressed, id = '') {
-  const raw = (compressed && compressed.a) || {};
+  const raw = Object(compressed && compressed.a);
   if (isSensitive(compressed && compressed.s) || PRIVATE_ID.test(id) || GEOCODED_ATTR.some((k) => k in raw)) return null;
   const attributes = {};
   for (const key of allowedAttributes(id.split('.')[0])) {
@@ -139,13 +139,18 @@ export function cleanState(compressed, id = '') {
 /**
  * Every state that may reach the browser, cleaned; the ones that may not are
  * left out: other domains, and entities the household withholds (hidden people).
+ * So is one that cannot be read: it must not cost the browser all the others.
  */
-function cleanAll(entries, withheld = new Set()) {
+function cleanAll(entries, withheld = new Set(), odd = () => {}) {
   const out = {};
   for (const [id, st] of entries) {
-    if (!(streamed(id) || moneyHelper(id, st)) || withheld.has(id)) continue;
-    const clean = cleanState(st, id);
-    if (clean) out[id] = clean;
+    try {
+      if (!(streamed(id) || moneyHelper(id, st)) || withheld.has(id)) continue;
+      const clean = cleanState(st, id);
+      if (clean) out[id] = clean;
+    } catch (error) {
+      odd(error);
+    }
   }
   return out;
 }
@@ -153,6 +158,8 @@ function cleanAll(entries, withheld = new Set()) {
 const COMMAND_MS = 30_000;
 const PING_MS = 30_000;
 const REFRESH_MS = 15 * 60_000;
+const LOAD_RETRY_MS = 30_000; // no registry yet: there is no house to show until it is there
+const ODD_LOG_MS = 60_000;
 const RETRY_MAX_MS = 60_000;
 const AUTH_RETRY_MS = 5 * 60_000; // a refused token is tried again, the Secret may have changed
 
@@ -249,6 +256,13 @@ export function withoutPrivate(registry, isPrivate) {
   return { ...registry, deviceNames, entities };
 }
 
+/** The rows of a registry answer that say which entry they are: one odd row must not cost the whole house. */
+export function rows(list, key) {
+  if (!Array.isArray(list)) throw new Error('not a list');
+  return list.filter((row) => row && typeof row[key] === 'string');
+}
+const LIST_KEYS = ['floor_id', 'area_id', 'id', 'entity_id']; // of LISTS, in that order
+
 /** What the browser gets: the fields the dashboard uses, nothing else. */
 export function shapeRegistry({ floors = [], areas = [], devices = [], entities = [] }) {
   const deviceArea = new Map(devices.map((d) => [d.id, d.area_id || null]));
@@ -324,6 +338,21 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   const registrySubs = new Set(); // subscription ids of REGISTRY_EVENTS
   const waiting = new Map(); // id -> { done, fail, timer }
 
+  /** What Home Assistant sends is handled in callbacks, where an error would end the whole server. An odd message is left out instead. */
+  let oddAt = -Infinity;
+  const odd = (error) => {
+    if (now() - oddAt < ODD_LOG_MS) return;
+    oddAt = now();
+    log.warn(`home assistant: something it sent could not be used (${error.name})`);
+  };
+  const safely = (fn) => (...args) => {
+    try {
+      fn(...args);
+    } catch (error) {
+      odd(error);
+    }
+  };
+
   const setState = (next) => {
     if (state !== next) since = now();
     state = next;
@@ -357,7 +386,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
 
   async function load() {
     try {
-      const [floors, areas, devices, entities] = await Promise.all(LISTS.map(command));
+      const [floors, areas, devices, entities] = (await Promise.all(LISTS.map((type) => command(type)))).map((list, i) => rows(list, LIST_KEYS[i]));
       registry = shapeRegistry({ floors, areas, devices, entities });
       netRegistry = keepNetworkRegistry({ devices, entities });
       privateIds = privateEntities(entities);
@@ -376,6 +405,10 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return true;
     } catch (error) {
       log.warn(`home assistant: registry not loaded (${error.message.startsWith('refused') ? 'refused' : error.message})`);
+      if (!loadedAt && state === 'connected') {
+        timers.clearTimeout(registryTimer);
+        registryTimer = timers.setTimeout(load, LOAD_RETRY_MS);
+      }
       return false;
     }
   }
@@ -405,24 +438,25 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     if (change.reset) Object.assign(pending, { reset: true, set: new Set(), remove: new Set() });
     for (const id of change.set || []) { pending.set.add(id); pending.remove.delete(id); }
     for (const id of change.remove || []) { pending.remove.add(id); pending.set.delete(id); }
-    if (!batchTimer) batchTimer = timers.setTimeout(flush, BATCH_MS);
+    if (!batchTimer) batchTimer = timers.setTimeout(safely(flush), BATCH_MS);
   }
 
   function flush() {
     batchTimer = null;
     if (!pending || !loadedAt) return; // kept until the first registry (load() queues a reset)
+    const batch = pending;
+    pending = null;
     let out;
-    if (pending.reset) out = { reset: true, set: snapshot() };
+    if (batch.reset) out = { reset: true, set: snapshot() };
     else {
       const withheld = withheldNow();
-      const set = remember(cleanAll([...pending.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld));
+      const set = remember(cleanAll([...batch.set].filter((id) => states.has(id)).map((id) => [id, states.get(id)]), withheld, odd));
       // A state that turned into an address is removed, so its last value does not linger.
       // A removed entity that was never streamed, or is withheld, is not named either.
       const known = (id) => (streamed(id) || sentHelpers.has(id)) && !withheld.has(id);
-      const hidden = [...pending.set].filter((id) => states.has(id) && known(id) && !(id in set));
-      out = { set, remove: [...pending.remove].filter(known).concat(hidden) };
+      const hidden = [...batch.set].filter((id) => states.has(id) && known(id) && !(id in set));
+      out = { set, remove: [...batch.remove].filter(known).concat(hidden) };
     }
-    pending = null;
     for (const fn of listeners) {
       try {
         fn(out);
@@ -446,7 +480,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     return set;
   }
 
-  const snapshot = () => remember(cleanAll(states, withheldNow()));
+  const snapshot = () => remember(cleanAll(states, withheldNow(), odd));
 
   /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
   function shownRegistry() {
@@ -475,13 +509,13 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     for (const [id, diff] of Object.entries(event.c || {})) {
       const old = states.get(id);
       if (!old) continue;
-      const add = diff['+'] || {};
+      const add = (diff && diff['+']) || {};
       tellContext(add);
       const next = { ...old, a: { ...(old.a || {}), ...(add.a || {}) } };
       if ('s' in add) next.s = add.s;
       if ('lc' in add) next.lc = add.lc;
       if ('lu' in add) next.lu = add.lu;
-      for (const key of (diff['-'] && diff['-'].a) || []) delete next.a[key];
+      for (const key of (diff && diff['-'] && diff['-'].a) || []) delete next.a[key];
       states.set(id, next);
       set.push(id);
     }
@@ -599,7 +633,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return drop('socket');
     }
     ws = socket;
-    socket.addEventListener('message', (event) => ws === socket && onMessage(event));
+    socket.addEventListener('message', safely((event) => ws === socket && onMessage(event)));
     socket.addEventListener('close', () => ws === socket && drop('closed'));
     socket.addEventListener('error', () => ws === socket && drop('error'));
   }
@@ -657,11 +691,14 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     },
     /** Every state, without credentials or context. */
     states: () => (state === 'connected' && !fresh && loadedAt ? snapshot() : null),
-    /** The calendars Home Assistant has: id and name only, or null before the registry loaded. */
-    calendars: () => (calendarList ? calendarList.map((c) => ({ ...c })) : null),
+    /**
+     * The calendars Home Assistant has: id and name only, or null before the registry loaded.
+     * One that is hidden there is left out, unless the household has `chosen` it.
+     */
+    calendars: (chosen = []) => (calendarList ? calendarList.filter((c) => !hiddenIds.has(c.id) || chosen.includes(c.id)).map((c) => ({ ...c })) : null),
     /** The path of a person's picture (avatar.js), or null. */
     personPicture(id) {
-      const st = /^person\.[a-z0-9_]+$/.test(id) ? states.get(id) : null;
+      const st = /^person\.[a-z0-9_]+$/.test(id) && !withheldNow().has(id) ? states.get(id) : null; // a hidden person has no picture either
       return st ? avatarPath(st.a && st.a.entity_picture) : null;
     },
     /** The UniFi and Zigbee map (network.js): opaque ids, no addresses. */

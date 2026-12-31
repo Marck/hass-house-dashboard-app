@@ -19,6 +19,8 @@ export const CARDS = {
 };
 /** Optional cards start hidden. */
 const OFF_BY_DEFAULT = ['ev'];
+/** Cards of the demo only: nothing is read from Home Assistant for them yet, and made-up values never stand between real ones. */
+export const DEMO_CARDS = ['ev', 'irrigation'];
 export const EV_SLOTS = ['status', 'power', 'energy', 'soc', 'duration', 'cost'];
 /** Which kind of entity fits each EV statistic. */
 export const EV_ACCEPTS = {
@@ -71,7 +73,7 @@ const ids = (list) => (Array.isArray(list) ? [...new Set(list.filter(isId))] : [
 
 /** Trim, drop control characters and cap the length of a user-entered label. */
 // The control-character range in the pattern is deliberate: removing them is the point.
-export const cleanLabel = (value) => String(value === undefined || value === null ? '' : value)
+export const cleanLabel = (value) => String(value === undefined || value === null || typeof value === 'object' ? '' : value)
   // eslint-disable-next-line no-control-regex
   .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX);
 

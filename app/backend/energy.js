@@ -29,6 +29,8 @@ function power(source, own = 'stat_rate') {
   return null;
 }
 
+const list = (v) => (Array.isArray(v) ? v : []);
+
 /**
  * The Energy settings in the shape the dashboard uses. Grid in both the current
  * and the older shape (flow_from and flow_to lists, one entry per tariff).
@@ -40,9 +42,9 @@ export function shapePrefs(prefs) {
     if (!s || typeof s !== 'object') continue;
     if (s.type === 'solar' && id(s.stat_energy_from)) out.solar.push({ energy: id(s.stat_energy_from), power: power(s), forecast: Array.isArray(s.config_entry_solar_forecast) && s.config_entry_solar_forecast.length > 0 });
     else if (s.type === 'grid') {
-      const imports = [id(s.stat_energy_from), ...(s.flow_from || []).map((f) => id(f && f.stat_energy_from))].filter(Boolean);
-      const exports = [id(s.stat_energy_to), ...(s.flow_to || []).map((f) => id(f && f.stat_energy_to))].filter(Boolean);
-      const legacyPower = (s.power || []).map((p) => p && power(p)).find(Boolean) || null;
+      const imports = [id(s.stat_energy_from), ...list(s.flow_from).map((f) => id(f && f.stat_energy_from))].filter(Boolean);
+      const exports = [id(s.stat_energy_to), ...list(s.flow_to).map((f) => id(f && f.stat_energy_to))].filter(Boolean);
+      const legacyPower = list(s.power).map((p) => p && power(p)).find(Boolean) || null;
       if (imports.length || exports.length) out.grid.push({ import: imports, export: exports, power: power(s) || legacyPower });
     } else if (s.type === 'battery' && (id(s.stat_energy_from) || id(s.stat_energy_to))) {
       out.battery.push({ out: id(s.stat_energy_from), in: id(s.stat_energy_to), power: power(s), soc: id(s.stat_soc), capacity: Number.isFinite(s.capacity) ? s.capacity : null });
@@ -71,8 +73,8 @@ export function shapeCosts(prefs, made) {
     if (s.type === 'grid') {
       add('power', s.stat_energy_from, s.stat_cost);
       add('feed', s.stat_energy_to, s.stat_compensation);
-      (s.flow_from || []).forEach((f) => f && add('power', f.stat_energy_from, f.stat_cost));
-      (s.flow_to || []).forEach((f) => f && add('feed', f.stat_energy_to, f.stat_compensation));
+      list(s.flow_from).forEach((f) => f && add('power', f.stat_energy_from, f.stat_cost));
+      list(s.flow_to).forEach((f) => f && add('feed', f.stat_energy_to, f.stat_compensation));
     } else if (s.type === 'gas' || s.type === 'water') add(s.type, s.stat_energy_from, s.stat_cost);
   }
   return Object.fromEntries(Object.entries(out).map(([kind, list]) => [kind, list.includes(null) ? [] : list]));

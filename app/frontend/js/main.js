@@ -1,5 +1,7 @@
 // Entry point: the demo, or the live house when the backend says so (/api/info).
 // It asks its own backend only; the page's Content-Security-Policy (connect-src 'self') enforces that.
+import { createAsk, longer } from './ask.js';
+import { attempt, failures } from './attempt.js';
 import { weekStart, ymd } from './views/calendar.js';
 import { mustWipe, afterUnauthorized, guardStream } from './guard.js';
 import { createFixture, demoWeek } from './fixtures/synthetic.js';
@@ -149,6 +151,7 @@ const s = {
   pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry, first }
   tabletOpen: null, // the tablet whose lock and rights a person has open in the settings
   camTick: 0, // camera snapshots on screen are fetched again each time this changes
+  facesGone: [], // people whose picture did not come; asked for again after a while
 };
 s.locked = s.lock.enabled;
 const d = createFixture();
@@ -185,7 +188,8 @@ let editedField = null; // the field editedAt belongs to
 let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan }));
+let drawn = prefs.drawn; // the theme last shown: the next visit starts with it (boot.js), before the sun is known
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, drawn }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -273,6 +277,7 @@ function render({ patch = false } = {}) {
   const fid = active && active.getAttribute ? active.getAttribute('data-fid') : null;
   const scroller = root.querySelector('[data-scroll]');
   if (scroller) sheetScroll = scroller.scrollTop;
+  s.failed = s.settings ? [...failures].map(([name, f]) => ({ name, ...f })) : [];
   s.measured = s.settings ? { ...timing.report(s.layout === 'phone' ? 'phone' : 'tablet'), live: liveState.on } : null;
   const c = context(s, d, i18n, cfg);
   const sheet = sheetKey();
@@ -296,6 +301,10 @@ function render({ patch = false } = {}) {
   document.title = `${i18n.tx(`nav.${s.view}`)} · ${i18n.tx('app.title')}`;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_COLORS[theme]);
+  if (theme !== drawn) {
+    drawn = theme;
+    savePrefs();
+  }
 
   // A room's sheet can have the same control as the card behind it.
   const find = (id) => {
@@ -319,7 +328,12 @@ function render({ patch = false } = {}) {
   lastSheet = sheet;
   const show = scrollNext && root.querySelector(scrollNext);
   scrollNext = null;
-  if (show) show.scrollIntoView({ block: 'start' });
+  if (show) {
+    // The bar of the layout mode sticks to the top of the page, and is as high as its text needs.
+    const bar = sheet ? null : root.querySelector('.banner.is-edit');
+    if (bar) show.style.scrollMarginTop = `${bar.offsetHeight + 24}px`;
+    show.scrollIntoView({ block: 'start' });
+  }
 
   measure();
 }
@@ -490,6 +504,9 @@ function resetIdle() {
 const paired = () => Boolean(s.me && s.me.kind === 'device');
 const privateWaits = () => paired() && !(s.tablet && s.tablet.level === 'household');
 
+/** What the page must know: asked again until there is an answer (ask.js). */
+const ask = createAsk({ fetch: (...args) => window.fetch(...args) });
+
 /** One JSON request to the backend: { status, body }; status 0 when it could not be reached. */
 function api(method, path, body) {
   const init = { method, credentials: 'same-origin', cache: 'no-store' };
@@ -530,13 +547,14 @@ function followLock(tablet) {
 
 /** The lock as the backend keeps it (step 10). A backend without commands answers 404: nothing changes. */
 function loadTablet() {
-  return api('GET', '/api/tablet').then(({ status, body }) => {
-    if (status !== 200 || !body) return;
+  return ask('/api/tablet', (body) => {
+    if (!body || (paired() && !body.level)) return false;
     const was = s.tablet && s.tablet.level;
     s.tablet = body;
     if (paired()) followLock(body);
     if (paired() && (was === 'household') !== (body.level === 'household')) privateChanged(body.level === 'household');
     renderSoon();
+    return true;
   });
 }
 
@@ -586,7 +604,10 @@ function submitPin6() {
       render();
       return;
     }
-    if (/PIN off/.test(error)) s.pin6 = null;
+    if (/PIN off/.test(error)) {
+      s.pin6 = null;
+      loadTablet(); // the way to unlock may be gone with it
+    }
     if (s.pin6 && status === 403) s.pin6.wrong = true;
     if (status === 429) toast('household.wait');
     else if (/PIN off/.test(error)) toast('household.off');
@@ -616,7 +637,7 @@ function unlock() {
   toast('toast.unlocked');
 }
 
-const lockedHint = () => toast(unlockMethod(s.lock) === 'pin' ? 'toast.lockedPin' : 'toast.lockedHold');
+const lockedHint = () => toast({ hold: 'toast.lockedHold', pin: 'toast.lockedPin', none: 'lock.unlockNone' }[unlockMethod(s.lock)]);
 
 function endHold() {
   window.clearTimeout(holdTimer);
@@ -1223,7 +1244,8 @@ const actions = {
         window.setTimeout(loadDevices, 4000);
         render();
       } else {
-        toast(res.status === 404 ? 'toast.pairWrongCode' : res.status === 429 ? 'toast.pairTooMany' : 'toast.pairFailed');
+        toast({ 403: 'devices.recent', 404: 'toast.pairWrongCode', 429: 'toast.pairTooMany' }[res.status] || 'toast.pairFailed');
+        if (res.status === 403) loadTablet(); // shows how to sign in again
       }
     }).catch(() => toast('toast.pairFailed'));
     return false;
@@ -1534,10 +1556,22 @@ window.setInterval(() => {
   s.camTick += 1;
   images.forEach((img) => { img.src = img.src.replace(/([?&]t=)\d+/, `$1${s.camTick}`); });
 }, CAMERA_REFRESH_MS);
+// A person whose picture does not come (Home Assistant restarts) shows the icon until it does.
+const FACE_RETRY_MS = 60_000;
+function faceGone(id) {
+  if (s.facesGone.includes(id)) return;
+  s.facesGone = [...s.facesGone, id];
+  renderSoon();
+  window.setTimeout(() => {
+    s.facesGone = s.facesGone.filter((other) => other !== id);
+    renderSoon();
+  }, FACE_RETRY_MS);
+}
 // A snapshot that fails (camera off, private again) shows "camera off" instead of a broken image.
 root.addEventListener('error', (event) => {
   const img = event.target;
   if (img && img.matches && img.matches('img[data-cam]')) img.parentNode.classList.add('is-off');
+  if (img && img.matches && img.matches('.avatar img')) faceGone(img.src.split('/').pop());
 }, true);
 root.addEventListener('load', (event) => {
   const img = event.target;
@@ -1811,43 +1845,53 @@ function liveMessage(key) {
   root.innerHTML = `<main class="boot-msg"><p>${i18n.t(key)}</p></main>`;
 }
 
+// What a step of taking in data leaves when it fails: nothing. The cards that need it say so; old values, or the
+// demo's, would look like the house as it is.
+const NO_ENERGY = { energy: null, utilities: null, used: null, costs: null, energySensors: {}, money: {} };
+const NO_ROOMS = { floors: [], rooms: {} };
+
 /** The energy screen from the live states and the backend's totals (energy-live.js). */
 function liveEnergy() {
-  const entities = (liveState.registry && liveState.registry.entities) || [];
-  // By their full name: the registry often only has "Energy consumed", the same for every device.
-  const names = Object.fromEntries(entities.map((e) => [e.id, nameOf(e, liveState.states[e.id])]));
-  const devices = deviceNames(liveState.registry);
-  Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices));
-  d.energySensors = energySensors(liveState.states, names);
-  d.money = moneyEntities(liveState.states, names, Object.values((liveState.energy && liveState.energy.costs) || {}).flat());
+  attempt('data/energy', () => {
+    const entities = (liveState.registry && liveState.registry.entities) || [];
+    // By their full name: the registry often only has "Energy consumed", the same for every device.
+    const names = Object.fromEntries(entities.map((e) => [e.id, nameOf(e, liveState.states[e.id])]));
+    const devices = deviceNames(liveState.registry);
+    Object.assign(d, buildEnergy(liveState.energy, liveState.states, cfg.energy.map, names, new Date(), devices));
+    d.energySensors = energySensors(liveState.states, names);
+    d.money = moneyEntities(liveState.states, names, Object.values((liveState.energy && liveState.energy.costs) || {}).flat());
+  }, () => Object.assign(d, NO_ENERGY));
+}
+
+/** Everything the screen shows, worked out again from the house, its configuration and what came in. Each step on its own (attempt.js). */
+function workOut() {
+  const at = new Date();
+  d.now = { h: at.getHours(), m: at.getMinutes() };
+  attempt('data/motion', () => ageMotion(d));
+  attempt('data/rooms', () => applyConfig(d, cfg), () => Object.assign(d, NO_ROOMS));
+  liveEnergy();
+  if (liveState.network) attempt('data/network', () => { d.network = buildNetworkLive(liveState.network); }, () => { d.network = null; });
 }
 
 /** Today's totals, every 5 minutes (Home Assistant writes statistics every 5 minutes). */
 function loadEnergy() {
-  window.fetch('/api/ha/energy', { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => {
-      if (res.status === 503) window.setTimeout(loadEnergy, 5000); // the backend has just started and has no totals yet
-      return res.ok ? res.json() : null;
-    })
-    .then((snap) => {
-      if (!snap) return;
-      liveState.energy = snap;
-      if (liveState.ready) liveSchedule();
-    })
-    .catch(() => {});
+  ask('/api/ha/energy', (snap) => { // 503, asked again soon: the backend has just started and has no totals yet
+    if (!snap) return false;
+    liveState.energy = snap;
+    if (liveState.ready) liveSchedule();
+    return true;
+  });
 }
 
 /** The calendars Home Assistant has, for the settings (live only; the demo has its own). */
 function loadCalendars() {
   if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
-  window.fetch('/api/ha/calendars', { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((body) => {
-      if (!body || !Array.isArray(body.calendars)) return;
-      d.calendars = body.calendars.map((cal) => ({ id: String(cal.id), name: String(cal.name || cal.id) }));
-      renderSoon();
-    })
-    .catch(() => {});
+  ask('/api/ha/calendars', (body) => {
+    if (!body || !Array.isArray(body.calendars)) return false;
+    d.calendars = body.calendars.map((cal) => ({ id: String(cal.id), name: String(cal.name || cal.id) }));
+    renderSoon();
+    return true;
+  });
 }
 
 /**
@@ -1862,27 +1906,23 @@ function loadWeek() {
   if (!liveState.ready || privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
   const week = ymd(weekStart(new Date(), s.calWeek || 0));
   const ids = ((cfg.calendar && cfg.calendar.ids) || []).map((id) => `&id=${encodeURIComponent(id)}`).join('');
-  window.fetch(`/api/ha/calendar?week=${week}${ids}`, { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((body) => {
-      if (!body || body.week !== week || !Array.isArray(body.events)) return;
-      d.week = { week, events: body.events, unavailable: Array.isArray(body.unavailable) ? body.unavailable : [] };
-      renderSoon();
-    })
-    .catch(() => {});
+  ask(`/api/ha/calendar?week=${week}${ids}`, (body) => {
+    if (!body || body.week !== week || !Array.isArray(body.events)) return false;
+    d.week = { week, events: body.events, unavailable: Array.isArray(body.unavailable) ? body.unavailable : [] };
+    renderSoon();
+    return true;
+  }, 'week');
 }
 
 /** The network map (network-live.js), every minute: devices come and go slowly. */
 function loadNetwork() {
   if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
-  window.fetch('/api/ha/network', { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((net) => {
-      if (!net) return;
-      liveState.network = net;
-      if (liveState.ready) liveSchedule();
-    })
-    .catch(() => {});
+  ask('/api/ha/network', (net) => {
+    if (!net) return false;
+    liveState.network = net;
+    if (liveState.ready) liveSchedule();
+    return true;
+  });
 }
 
 function liveRefresh() {
@@ -1892,12 +1932,7 @@ function liveRefresh() {
     return;
   }
   liveState.timer = 0;
-  const at = new Date();
-  d.now = { h: at.getHours(), m: at.getMinutes() };
-  ageMotion(d);
-  applyConfig(d, cfg);
-  liveEnergy();
-  if (liveState.network) d.network = buildNetworkLive(liveState.network);
+  workOut();
   route({ background: true });
   render({ patch: true });
   timing.drawn();
@@ -1907,16 +1942,19 @@ function liveSchedule() {
   if (!liveState.timer) liveState.timer = window.setTimeout(liveRefresh, 300);
 }
 
-function liveFirst(states, start) {
-  buildLive(d, liveState.registry, states);
-  cfg = normalizeConfig(loadJson(CONFIG_KEY), d);
-  const at = new Date();
-  d.now = { h: at.getHours(), m: at.getMinutes() };
-  applyConfig(d, cfg);
-  liveEnergy();
-  if (liveState.network) d.network = buildNetworkLive(liveState.network); // it can be here before the first states are
-  liveState.ready = true;
-  start();
+/**
+ * The house from Home Assistant's registry and states, with the configuration read against it. All of it or
+ * nothing: a configuration read against half a house would lose rooms, and the next edit would save that.
+ */
+function takeHouse(states) {
+  return attempt('data/house', () => {
+    const house = { ...d };
+    buildLive(house, liveState.registry, states);
+    const read = normalizeConfig(sync.config() || loadJson(CONFIG_KEY), house);
+    Object.assign(d, house);
+    cfg = read;
+    return true;
+  }, () => false);
 }
 
 function liveRegistry() {
@@ -1947,28 +1985,40 @@ function liveConnect(start) {
       const states = latest;
       latest = null;
       liveState.states = { ...states };
-      if (!liveState.ready) {
-        liveFirst(states, start);
+      const taken = takeHouse(states);
+      if (liveState.ready) {
+        liveSchedule(); // without a new house, the one it had
         return;
       }
-      buildLive(d, liveState.registry, states);
-      cfg = normalizeConfig(sync.config() || loadJson(CONFIG_KEY), d);
-      liveSchedule();
+      if (!taken) {
+        // Never the demo's house, and never for ever "connecting": say it, and ask everything again.
+        liveMessage('live.unreadable');
+        liveState.retry = window.setTimeout(() => { latest = latest || { ...liveState.states }; settle(); }, 30_000);
+        return;
+      }
+      workOut(); // the energy and the network can be here before the first states are
+      liveState.ready = true;
+      start();
     });
   };
 
   source.addEventListener('open', () => setDown('stream', false));
+  // A message that arrives damaged is left out; the next one is whole.
+  const read = (event) => attempt('data/stream', () => Object(JSON.parse(event.data)), () => null);
   source.addEventListener('states', (event) => {
     timing.back();
     if (liveState.ready) loadHa(); // also sent when Home Assistant is back: ask, rather than wait for the next minute
-    latest = JSON.parse(event.data);
+    const all = read(event);
+    if (!all) return;
+    latest = all;
     // Every state again: a tablet's household window may have opened or closed (step 10).
     if (paired()) loadTablet();
     setSun(latest['sun.sun']);
     settle();
   });
   source.addEventListener('change', (event) => {
-    const change = JSON.parse(event.data);
+    const change = read(event);
+    if (!change) return;
     if (change.set && change.set['sun.sun']) setSun(change.set['sun.sun']);
     if ((change.remove || []).includes('sun.sun')) setSun(null);
     if (latest) {
@@ -2036,6 +2086,8 @@ function boot() {
   loadHa();
   setInterval(loadHa, 60_000);
   loadMe();
+  // Every 15 minutes: keeps the contact time current, and a removed device wipes itself while open.
+  setInterval(checkMe, 15 * 60 * 1000);
 }
 
 const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })
@@ -2075,38 +2127,35 @@ askInfo();
 
 /** The paired devices, for the settings. Only a signed-in person may list them. */
 function loadDevices() {
-  window.fetch('/api/devices', { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((body) => {
-      if (!body) return;
-      s.devices = Array.isArray(body.devices) ? body.devices : [];
-      renderSoon();
-      // Each tablet's lock, rights and PINs: without them a device row has no Tablet settings button.
-      loadTablet();
-    })
-    .catch(() => {});
+  ask('/api/devices', (body) => {
+    if (!body || !Array.isArray(body.devices)) return false;
+    s.devices = body.devices;
+    renderSoon();
+    // Each tablet's lock, rights and PINs: without them a device row has no Tablet settings button.
+    loadTablet();
+    return true;
+  });
 }
 
 const HA_STATES = ['connecting', 'connected', 'auth_failed', 'unreachable', 'stopped'];
 
 /** The live connection's state, for the settings. A demo backend answers 404. */
 function loadHa() {
-  window.fetch('/api/ha', { credentials: 'same-origin', cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((body) => {
-      if (!body || !HA_STATES.includes(body.state)) return;
-      const n = (v) => (Number.isFinite(v) ? v : 0);
-      const c = body.counts || {};
-      if (liveState.on) setDown('ha', body.state !== 'connected');
-      s.ha = { state: body.state, areas: n(c.areas), entities: n(c.entities), loaded: Boolean(body.counts) };
-      renderSoon();
-    })
-    .catch(() => {});
+  ask('/api/ha', (body) => {
+    if (!body || !HA_STATES.includes(body.state)) return false;
+    const n = (v) => (Number.isFinite(v) ? v : 0);
+    const c = body.counts || {};
+    if (liveState.on) setDown('ha', body.state !== 'connected');
+    s.ha = { state: body.state, areas: n(c.areas), entities: n(c.entities), loaded: Boolean(body.counts) };
+    renderSoon();
+    return true;
+  });
 }
 /**
  * Who is signed in. A paired device notes each answer, keeps no household
  * data, and wipes itself once its session was removed or has expired: every
  * 15 minutes, and at once when the live stream is refused (guardStream).
+ * Null when nobody is; undefined without an answer (no network, or the server is restarting).
  */
 function checkMe() {
   return window.fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
@@ -2119,6 +2168,7 @@ function checkMe() {
           return null;
         }
       }
+      if (res.status >= 500) throw new Error('no answer');
       return res.ok ? res.json() : null;
     })
     .then((me) => {
@@ -2130,7 +2180,7 @@ function checkMe() {
       }
       return me;
     })
-    .catch(() => null);
+    .catch(() => undefined);
 }
 
 /** Signed out: the page is emptied first, so the browser's back button has nothing to bring back. */
@@ -2141,18 +2191,21 @@ function leave() {
 // A page the back button brings back as it was: ask again who is signed in, and reload when nobody is.
 window.addEventListener('pageshow', (event) => { if (event.persisted) checkMe(); });
 
-function loadMe() {
-  // Every 15 minutes: keeps the contact time current, and a removed device wipes itself while open.
-  setInterval(checkMe, 15 * 60 * 1000);
+/** The household's configuration, asked again soon as long as the first answer is not in. */
+function firstSync(wait = 5_000) {
+  syncConfig().then(() => { if (!sync.on()) window.setTimeout(() => firstSync(longer(wait)), wait); });
+}
+
+function loadMe(wait = 5_000) {
   checkMe()
     .then((me) => {
-      if (!me || !me.signedIn) return;
+      if (me === undefined) window.setTimeout(() => loadMe(longer(wait)), wait);
+      if (!me) return;
       s.me = { signedIn: true, kind: me.kind === 'device' ? 'device' : 'person', name: String(me.name || '') };
       renderSoon();
       loadTablet();
       if (s.me.kind === 'person') loadDevices();
-      syncConfig();
+      firstSync();
       setInterval(syncConfig, 60_000);
-    })
-    .catch(() => {});
+    });
 }

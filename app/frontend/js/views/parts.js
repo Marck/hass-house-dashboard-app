@@ -1,6 +1,7 @@
+import { attempt } from '../attempt.js';
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { LABEL_MAX } from '../config.js';
+import { DEMO_CARDS, LABEL_MAX } from '../config.js';
 import { unlockMethod } from '../lock.js';
 import { needsHousehold } from './tablet.js';
 
@@ -41,8 +42,8 @@ export const textInput = (label, input, arg, value) => `<input type="text" class
 
 /** The way to unlock while locked: a hold or a tap that opens the PIN pad. */
 export function lockButton({ s, t }) {
-  const hold = unlockMethod(s.lock) === 'hold';
-  return `<button type="button" class="btn lock-btn" aria-label="${t(hold ? 'lock.unlockHold' : 'lock.unlockPin')}"${hold ? ' data-hold="unlock"' : ''} ${act('unlock')}>
+  const how = unlockMethod(s.lock);
+  return `<button type="button" class="btn lock-btn" aria-label="${t({ hold: 'lock.unlockHold', pin: 'lock.unlockPin', none: 'lock.unlockNone' }[how])}"${how === 'hold' ? ' data-hold="unlock"' : ''} ${act('unlock')}>
     ${icon('lock')}<span>${t('lock.locked')}</span><i class="hold-fill" aria-hidden="true"></i></button>`;
 }
 
@@ -97,6 +98,19 @@ export const sheet = (c, head, body, { back = '', cls = '' } = {}) => `<div clas
     ${sheetBar(c, 'close-sheet', { back })}
     <header class="sheet-head">${head}</header>${body}</div>`;
 
+/**
+ * A card, or with cls 'tile' a part of a sheet. When it cannot be drawn it says so in its place, and the
+ * rest of the screen goes on (attempt.js). The name is what the diagnostics call it.
+ */
+export const piece = (c, name, draw, cls = 'card') => attempt(name, draw, () => `<section class="${cls} is-broken"><p>${icon('alert')}<span>${c.t('piece.failed')}</span></p></section>`);
+
+/** The parts of a sheet, each on its own: a list of [name, draw]. */
+export const pieces = (c, where, list) => list.map(([name, draw]) => piece(c, `${where}/${name}`, draw, 'tile')).join('');
+
+/** A whole sheet: one that cannot be drawn can still be closed. */
+export const sheetPiece = (c, name, draw) => attempt(name, draw, () => sheet(c, `<div><h2 id="sheet-title">${c.t('piece.sheet')}</h2></div>`,
+  `<section class="tile is-broken"><p>${icon('alert')}<span>${c.t('piece.failed')}</span></p></section>`));
+
 export const eyebrow = (left, right = '', ic = '') => `<div class="eyebrow"><h3>${ic ? icon(ic) : ''}${left}</h3>${right ? `<span>${right}</span>` : ''}</div>`;
 
 // Names: a label the user typed wins over the built-in translated name.
@@ -120,9 +134,9 @@ export const showId = (id) => esc(String(id).replace(/_/g, '-'));
  * names it for dragging, and tools adds a control to each card (where it goes).
  */
 export function cardGrid(c, view, renderers, cls, only = () => true, { place = '', tools = () => '' } = {}) {
-  const { s, cfg, t, tx } = c;
-  const list = cfg.cards[view].filter((id) => renderers[id] && only(id));
-  const slots = list.map((id) => [id, renderers[id](c)]).filter(([, body]) => body).map(([id, body], i, shown) => {
+  const { s, d, cfg, t, tx } = c;
+  const list = cfg.cards[view].filter((id) => renderers[id] && only(id) && !(d.live && DEMO_CARDS.includes(id)));
+  const slots = list.map((id) => [id, piece(c, `${view}/${id}`, () => renderers[id](c))]).filter(([, body]) => body).map(([id, body], i, shown) => {
     if (!s.edit) return `<div class="card-slot slot-${id}">${body}</div>`;
     const name = tx(`card.${id}`);
     const btn = (action, val, ic, key, disabled) => `<button type="button" class="icon-btn is-small${val ? ' is-move' : ''}" aria-label="${t(key, { name })}"${disabled ? ' disabled' : ''} ${act(action, id, val)}>${icon(ic)}</button>`;

@@ -10,6 +10,7 @@
 // (SSIDs), calendar titles and Home Assistant entity, area or device ids are
 // ordinary words to a pattern. Those are kept out by the rule that test data is
 // synthetic (docs/security-and-privacy.md), and by review, not by this script.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -88,6 +89,10 @@ function files() {
 /** True for a file this check can read. An image, a font or an archive can hold a place or a name it would never see. */
 export const readable = (file) => TEXT.test(file.split('/').pop());
 
+/** Pictures someone looked at, their metadata too, by their SHA-256: a changed picture must be looked at again. */
+const LOOKED_AT = { 'app/frontend/icon.png': '898ec57495e89d012ffbc34a0cd0852cbb1830d91259d755d39299df9bb9dc50' };
+export const lookedAt = (file, bytes) => LOOKED_AT[file] === createHash('sha256').update(bytes).digest('hex');
+
 function scanTree() {
   const problems = [];
   let scanned = 0;
@@ -95,6 +100,7 @@ function scanTree() {
     const file = relative(ROOT, path);
     if (SKIP_FILES.has(file)) continue;
     if (!readable(file)) {
+      if (lookedAt(file, readFileSync(path))) continue;
       problems.push(`${file}: a file type this check cannot read; look at it (and its metadata) by hand before allowing the type`);
       continue;
     }

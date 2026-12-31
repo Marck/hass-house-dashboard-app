@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXT, pickLang, waitingText, formatCode, forgetHousehold } from '../../app/frontend/js/pair.js';
+import { TEXT, pickLang, waitingText, formatCode, forgetHousehold, startsDark } from '../../app/frontend/js/pair.js';
 
 test('the sign-in pages use the language stored by the dashboard, else the browser', () => {
   assert.equal(pickLang({ lang: 'en' }, 'nl-NL'), 'en');
@@ -36,4 +36,11 @@ test('signed out, a browser forgets its copy of the household, not a configurati
   const own = store({ 'hhd.config': '{"rooms":{}}', 'hhd.prefs': '{}' });
   forgetHousehold(own);
   assert.deepEqual(own.left(), ['hhd.config', 'hhd.prefs'], 'made without sign-in: the first person to sign in brings it along');
+});
+
+test('the sign-in page is as dark as the dashboard was on this device', () => {
+  assert.equal(startsDark({ mode: 'auto', drawn: 'dark' }, false), true);
+  assert.equal(startsDark({ mode: 'manual', manual: 'light', drawn: 'light' }, true), false);
+  assert.equal(startsDark({}, true), true, 'never shown here: the device decides');
+  assert.equal(startsDark({ lang: 'nl' }, false), false);
 });

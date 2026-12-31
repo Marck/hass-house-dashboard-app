@@ -86,6 +86,33 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Narrow phones, iPhone and iPad, 2026-12-31
+
+For v0.34.5. A script opened every screen, sheet, menu and editor in Chrome and measured what sticks out or is cut off; then every screen was looked at in Safari of iOS 26.3 on a simulated iPhone and iPad.
+
+| Check | Result |
+|---|---|
+| 320 and 375 px wide, demo and a made-up live house, signed in and as a paired device, Dutch and English | Nothing wider than the screen. Before: rows in the editors, buttons side by side and long words stuck out at 320 px |
+| iPhone and iPad, upright; a phone on its side in Chrome (844 x 390) | Every screen shown and used by touch. Changed: dropdowns were lower than the fields next to them, a room in the editor was hard to read, two buttons said Done in one screen, a moved item left the view |
+| Start in dark | The first frame has the theme that was drawn last; before, it could be the other one for a moment |
+| Added to the home screen | The dashboard's own icon and name |
+
+The iPad was not looked at on its side, and Safari 15 not at all, this time.
+
+## Missing and odd data, 2026-12-31
+
+For v0.34.5, after a paired device without a date had stopped the Household tab of the settings. A script changed the answers of a made-up live house one value at a time (left out, empty, another type, far too large, damaged) and drew every screen, sheet and editor that shows them.
+
+| Check | Result |
+|---|---|
+| About 15,600 changed answers: states, areas and devices, settings, energy, network, calendars, lock | Nothing Home Assistant can send stops a screen or shows up as "undefined". A wrong type that only the dashboard's own server could send stays within its own card. Before: an entity without a state froze the whole dashboard |
+| A house with nothing in it, with every entity unavailable, without energy, without a network map | Every screen is there; no empty cards; unavailable is never "off" or "closed" |
+| Each of the 12 questions the page asks: no answer, an error, not JSON, cut off, or something else | The page starts, or says what it waits for, and asks again; seconds after the answer is back it is complete |
+| Odd messages, odd rows and a failing first load from a fake Home Assistant | The server goes on and keeps its connection; the first load is tried again after 30 seconds |
+| A person's picture that does not come | The icon, and asked for again after a minute. Before: a red bar over the top buttons until the page was loaded again. The bar for script errors now has a button to close it |
+| A damaged or unreadable settings, lock, device or session file | Settings and locks stop the start and stay as they are; a damaged list of devices or sessions means pairing and signing in again |
+| Each repair undone in a copy | A test fails every time |
+
 ## Phase 1 test report, 2026-11-15
 
 `scripts/verify.sh`: lint clean, 46 of 46 tests pass, privacy check passes.
