@@ -35,6 +35,12 @@ test('a paired tablet without its household window shows no people, calendar or 
   }
 });
 
+test('with nobody to show there is no empty list', () => {
+  const { c, d } = live(PAIRED, self('household'));
+  d.people = [];
+  assert.ok(!viewAll(c).includes('class="people"'));
+});
+
 test('with its household window open, a tablet shows them, and a way to close it', () => {
   const { c } = live(PAIRED, self('household'));
   const html = viewAll(c);
