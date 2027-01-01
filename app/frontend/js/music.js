@@ -115,6 +115,18 @@ export function selected(d, cfg, wanted) {
   return list.find((id) => target(d, cfg, id).player.state === 'playing') || list[0] || null;
 }
 
+/** The speakers and groups that can start a favourite now. With multi-speaker support off that is the default player only. */
+export function favPlayers(d, cfg) {
+  const list = cfg.music.multi ? managed(d, cfg).list : [defaultPlayer(d, cfg)];
+  return list.filter((id) => can(d.speakers[id], 'media'));
+}
+
+/** Where a favourite plays: the speaker chosen on this device, else the one the card shows, else the first that can. */
+export function favTarget(d, cfg, chosen, shown) {
+  const list = favPlayers(d, cfg);
+  return [chosen, shown].find((id) => list.includes(id)) || list[0] || null;
+}
+
 /** The dashboard rooms a target plays in: where its entity is shown, or its members' rooms. */
 export function playerRooms(d, cfg, id) {
   const t = target(d, cfg, id);

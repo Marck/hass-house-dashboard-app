@@ -86,6 +86,10 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## The speaker of a favourite, 2027-01-01
+
+For v0.44.0. The real backend with a made-up house with two speakers and a group, in Safari 15's engine. Without a choice a favourite plays on the speaker the card shows. With the kitchen chosen, the one command that leaves is for the kitchen, and the card goes to that speaker once it plays. The choice is kept after a reload, per device, and works on a paired device. Not checked: real speakers.
+
 ## The sound of the doorbell, 2027-01-01
 
 For v0.43.0. The real backend with a made-up house that has a doorbell with two events and a camera, in Safari 15's engine, with a stand-in for the sound that, like a tablet, starts only after a touch.
@@ -97,7 +101,7 @@ For v0.43.0. The real backend with a made-up house that has a doorbell with two 
 | A paired device that may | The door with its picture. No sound before the first touch; after it ding dong at once and again after 4 seconds, and quiet when the door is closed |
 | The sound turned off, and a phone | The door, and quiet. Turned on, it sounds at once |
 
-Not checked: the sound of a real tablet.
+On a real tablet the door and the sound came too. The door closes by itself after a minute.
 
 ## The top of the page after a reload, 2027-01-01
 

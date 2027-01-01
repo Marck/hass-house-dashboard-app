@@ -175,6 +175,7 @@ const s = {
   undo: null, // the commands that put the last tap for several devices back, while the toast offers it
   favForm: { name: '', url: '' }, // the favourite being typed in the settings
   musicSel: null, // the speaker or group the music card shows
+  favOn: typeof prefs.favOn === 'string' ? prefs.favOn : null, // the speaker or group this device plays favourites on; null follows the card (favTarget)
   musicPick: [], // speakers ticked in that sheet
   onboard: null, // the first-run setup while it is open
   access: normalizeAccess((loadJson(SETUP_KEY) || {}).access), // connection and sign-in choices (designs)
@@ -229,7 +230,7 @@ let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
 let drawn = prefs.drawn; // the theme last shown: the next visit starts with it (boot.js), before the sun is known
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), ...(s.ringSound === null ? {} : { ringSound: s.ringSound }), ...(s.type === 'normal' ? {} : { type: s.type }), drawn }));
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), ...(s.ringSound === null ? {} : { ringSound: s.ringSound }), ...(s.favOn === null ? {} : { favOn: s.favOn }), ...(s.type === 'normal' ? {} : { type: s.type }), drawn }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -1101,6 +1102,7 @@ const actions = {
     workOutHome();
   },
   fav(favId, id) {
+    s.musicSel = id;
     const fav = cfg.music.favs.find((x) => x.id === favId);
     if (fav && d.speakers[id]) Object.assign(d.speakers[id], { state: 'playing', titleKey: { text: fav.name }, artistKey: null, art: null, cover: null });
   },
@@ -1847,6 +1849,10 @@ const inputs = {
   'speakers-preferred'(arg, id) {
     if (edit.setPreferredPlayer(cfg, id)) commit();
   },
+  'fav-on'(arg, id) {
+    s.favOn = id;
+    savePrefs();
+  },
 };
 
 // How long the screen takes to answer a tap. One that goes to another screen is answered after its hashchange.
@@ -1894,6 +1900,7 @@ function tapped(event) {
     return;
   }
   if (liveControl(name)) {
+    if (name === 'fav') s.musicSel = el.getAttribute('data-val'); // the card shows it once it plays
     sendCommand(name, el.getAttribute('data-arg') || '', el.getAttribute('data-val') || '', armed);
     render();
     return;

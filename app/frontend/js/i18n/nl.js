@@ -628,6 +628,7 @@ export default {
   'toast.fav.url': 'Dit adres kan niet: het begint met https://, http:// of media-source://.',
   'toast.fav.full': 'Er passen niet meer favorieten bij.',
   'music.favs': 'Favorieten',
+  'music.favWhere': 'Afspelen op',
   'music.favOn': '{fav} afspelen op {name}',
   'music.favRemove': '{name} verwijderen',
   'music.fav.hint': 'Een radiozender of stream met een eigen knop op de muziekkaart. Het adres is dat van de stream zelf, zoals een zender het voor internetradio’s geeft; een gekoppeld apparaat krijgt alleen de naam.',

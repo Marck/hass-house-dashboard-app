@@ -11,6 +11,7 @@ import { createI18n } from '../../app/frontend/js/i18n/index.js';
 import { context } from '../../app/frontend/js/views/app.js';
 import { bellSettings, ringScreen } from '../../app/frontend/js/views/ring.js';
 import { render, setup } from './helpers.js';
+import { defaultLock, isBlocked } from '../../app/frontend/js/lock.js';
 
 const NOW = Date.UTC(2027, 0, 4, 12, 0, 0);
 const at = (ms) => new Date(NOW + ms).toISOString();
@@ -121,4 +122,35 @@ test('favourites: an address a speaker can play, the same check on both sides, a
   const card = (features) => render({ state: { musicSel: 'media_01' }, tweak: (c, house) => { c.music.players = ['media_01']; house.speakers.media_01.features = features; } });
   assert.match(card(['play', 'media']), /data-action="fav" data-arg="jazz" data-val="media_01"/);
   assert.ok(!card(['play']).includes('data-action="fav"'), 'not on a player that cannot');
+});
+
+test('a favourite plays on the speaker that was chosen for it', () => {
+  const ids = ['media_01', 'media_02', 'media_03'];
+  const house = (features = ids.map(() => ['play', 'media'])) => (c, d) => {
+    c.music.players = ids;
+    c.music.preferred = 'media_01';
+    ids.forEach((id, i) => Object.assign(d.speakers[id], { state: 'off', features: features[i] }));
+  };
+  const at = (state, tweak = house()) => {
+    const html = render({ lang: 'en', state, tweak });
+    return { on: (html.match(/data-action="fav" data-arg="\w+" data-val="(\w+)"/) || [])[1], choice: (html.match(/<select[^>]*data-input="fav-on"[\s\S]*?<\/select>/) || [''])[0] };
+  };
+  const first = at({});
+  assert.equal(first.on, 'media_01', 'without a choice the one the card shows');
+  ids.forEach((id) => assert.ok(first.choice.includes(`value="${id}"`), id));
+  const chosen = at({ favOn: 'media_02' });
+  assert.equal(chosen.on, 'media_02');
+  assert.match(chosen.choice, /value="media_02" selected/);
+  const off = house([['play', 'media'], ['play'], ['play', 'media']]);
+  assert.equal(at({ favOn: 'media_02' }, off).on, 'media_01', 'not on one that cannot');
+  assert.ok(!at({}, off).choice.includes('media_02'));
+  assert.equal(at({}, house([['play'], ['play', 'media'], ['play', 'media']])).on, 'media_02', 'the card shows one that cannot');
+  const gone = (c, d) => { house()(c, d); d.speakers.media_02.state = 'unavailable'; };
+  assert.equal(at({ favOn: 'media_02' }, gone).on, 'media_01', 'nor on one that is away');
+  const one = at({}, house([['play', 'media'], ['play'], ['play']]));
+  assert.deepEqual(one, { on: 'media_01', choice: '' }, 'nothing to choose');
+  const single = (c, d) => { house()(c, d); c.music.multi = false; };
+  assert.deepEqual(at({ favOn: 'media_02' }, single), { on: 'media_01', choice: '' }, 'one speaker only');
+  assert.ok(!isBlocked({ ...defaultLock(), enabled: true }, true, 'fav-on'), 'choosing changes nothing in the house');
+  assert.ok(isBlocked({ ...defaultLock(), enabled: true }, true, 'fav'), 'playing does');
 });

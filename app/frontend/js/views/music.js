@@ -2,7 +2,7 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { FAVS_MAX, LABEL_MAX, MUSIC_SHOW } from '../config.js';
-import { ACTIVE_STATES, GROUP_MIN, can, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, stepVolume, volumeMembers, roomPlayers } from '../music.js';
+import { ACTIVE_STATES, GROUP_MIN, can, favPlayers, favTarget, target, managed, defaultPlayer, sessions, selected, playerRooms, groupable, canGroup, hasVolume, stepVolume, volumeMembers, roomPlayers } from '../music.js';
 import { act, toggle, seg, picks, select, eyebrow, cardHead, sheet, textInput, roomNameRaw, showId } from './parts.js';
 
 const KIND_ICON = { speaker: 'speaker', group: 'speakers', temp: 'speakers' };
@@ -98,12 +98,17 @@ function controls(c, tg) {
   return `${playButtons(c, tg)}${volume}${members}${stop}${favourites(c, tg)}`;
 }
 
-/** A button for every favourite, on a player that can start one. */
+/** A button for every favourite, and the speaker it plays on: without a choice the one this card shows. */
 function favourites(c, tg) {
-  const { cfg, t } = c;
-  if (!cfg.music.favs.length || tg.kind === 'temp' || !can(tg.player, 'media')) return '';
-  const name = playerNameRaw(c, tg.id);
-  return `<p class="field-label">${t('music.favs')}</p><div class="btn-row fav-row">${cfg.music.favs.map((fav) => `<button type="button" class="btn" aria-label="${t('music.favOn', { fav: fav.name, name })}" ${act('fav', fav.id, tg.id)}>${icon('play')}<span>${esc(fav.name)}</span></button>`).join('')}</div>`;
+  const { s, d, cfg, t } = c;
+  const id = favTarget(d, cfg, s.favOn, tg.id);
+  if (!cfg.music.favs.length || !id) return '';
+  const name = playerNameRaw(c, id);
+  const list = favPlayers(d, cfg);
+  const on = list.length > 1 ? `<label class="field fav-on"><span>${t('music.favWhere')}</span>${select({
+    label: t('music.favWhere'), input: 'fav-on', options: list.map((x) => ({ value: x, label: playerName(c, x), selected: x === id })),
+  })}</label>` : '';
+  return `<p class="field-label">${t('music.favs')}</p>${on}<div class="btn-row fav-row">${cfg.music.favs.map((fav) => `<button type="button" class="btn" aria-label="${t('music.favOn', { fav: fav.name, name })}" ${act('fav', fav.id, id)}>${icon('play')}<span>${esc(fav.name)}</span></button>`).join('')}</div>`;
 }
 
 /** Settings: the favourites and a form for one more. */

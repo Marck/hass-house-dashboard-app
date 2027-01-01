@@ -96,7 +96,7 @@ What the home screen shows without any setup, as soon as Home Assistant has it (
 Two more, set up by a person under Settings, Household:
 
 - Switches from Home Assistant: on/off helpers (`input_boolean`) that get a switch on the lights card.
-- Music, Favourites: a name and the address of a stream (`https://`, `http://` or `media-source://`). It plays on speakers that take an address (Google Cast does, a Spotify player does not). Stations give the address for internet radios on their website.
+- Music, Favourites: a name and the address of a stream (`https://`, `http://` or `media-source://`). It plays on speakers that take an address (Google Cast does, a Spotify player does not); each device chooses which one on the music card. Several speakers at once need a group: make it in the Google Home app. Stations give the address for internet radios on their website.
 
 To keep an item private, start its title with 🔒 in the calendar app. Home Assistant drops the iCalendar privacy class and Apple Calendar cannot set it, so the title is the only marker.
 

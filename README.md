@@ -16,7 +16,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Leaving or bedtime:** what is still open or on, and one button that turns off what is ticked. A tap that switches several devices can be undone for a few seconds.
 - **Doorbell:** when somebody rings, the door is on the screen for a minute, over the night screen too.
 - **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
-- **Music:** one card for every speaker that plays, with the cover of the song, tabs or a list, speaker groups, temporary groups and a stop casting button per target. Favourite stations have a button of their own.
+- **Music:** one card for every speaker that plays, with the cover of the song, tabs or a list, speaker groups, temporary groups and a stop casting button per target. Favourite stations have a button of their own and play on the speaker or group you choose there.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
 - **Energy:** property overview, battery, daily balance with the use at night, what today, this month or this year cost, with bars per day or month beside last year, consumption, and in the demo an EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
