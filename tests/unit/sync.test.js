@@ -287,3 +287,18 @@ test('a rebuild while a save is on its way, or after it failed, keeps the newest
   await add('fourth');
   assert.deepEqual(api.server.config.floors, ['ground', 'first', 'second', 'third', 'fourth'], 'and goes along with the next save');
 });
+
+test('an earlier version that was put back is taken over, and the next save follows it', async () => {
+  const api = backend({ version: 1, label: 'now' });
+  const dev = device(api);
+  await dev.sync.pull();
+  assert.equal(dev.sync.revision(), 1);
+  // As the backend answers POST /api/config/history.
+  api.server.revision = 2;
+  api.server.config = { version: 1, label: 'before' };
+  dev.sync.take({ revision: 2, config: { version: 1, label: 'before' } });
+  assert.deepEqual([dev.config.label, dev.sync.revision(), dev.sync.config().label], ['before', 2, 'before']);
+  dev.config = { version: 1, label: 'after' };
+  await dev.sync.push();
+  assert.deepEqual([api.server.revision, api.server.config.label, dev.toasts.length], [3, 'after', 0]);
+});

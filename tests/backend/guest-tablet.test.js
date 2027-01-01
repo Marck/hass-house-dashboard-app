@@ -66,8 +66,9 @@ async function house({ only = null } = {}) {
   const shaped = shapeRegistry({ entities: RAW.map((e) => ({ name: e.entity_id, ...e })), devices: [...new Set(RAW.map((e) => e.device_id).filter(Boolean))].map((id) => ({ id, name: `device ${id}` })) });
   const ids = privateEntities(RAW);
   const listeners = new Set();
+  let lost = null; // when Home Assistant went away
   const ha = {
-    status: () => ({ state: 'connected' }), connected: () => true, states: () => states, registry: () => shaped,
+    status: () => ({ state: 'connected' }), connected: () => true, states: () => (lost ? null : states), last: () => (lost ? { at: lost, states } : null), registry: () => shaped,
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, onContext: () => () => {},
     entity: () => ({ hidden: false, disabled: false, category: null }), rawState: (id) => states[id] || null,
     privateIds: () => ids, privateParts: () => privateParts(RAW),
@@ -102,13 +103,29 @@ async function house({ only = null } = {}) {
     streams.push(req);
   });
   return {
-    ask, stream, calls, commands, change: (change) => listeners.forEach((fn) => fn(change)), later: (ms) => { clock += ms; },
+    ask, stream, calls, commands, change: (change) => listeners.forEach((fn) => fn(change)), later: (ms) => { clock += ms; }, lose: () => { lost = 5; },
     close() { streams.forEach((r) => r.destroy()); commands.close(); server.closeAllConnections(); server.close(); rmSync(dir, { recursive: true, force: true }); },
   };
 }
 const settle = () => new Promise((done) => { setTimeout(done, 40); });
 const keys = (res) => Object.keys(res.body).sort();
 const named = (text, ids) => ids.filter((id) => text.includes(id));
+
+test('the last known states, while Home Assistant is away, are as private as the live ones', async () => {
+  const h = await house();
+  try {
+    await h.ask('PUT', '/api/tablet/pin', 'person', { device: 'd1', which: 'household', pin: '246810' });
+    h.lose();
+    const [tablet, person] = [await h.stream('tablet'), await h.stream('person')];
+    await settle();
+    assert.match(tablet.text, /^event: last\ndata: \{"at":5,"states":\{/);
+    assert.ok(tablet.text.includes('light.lamp'));
+    assert.deepEqual(named(tablet.text, PRIVATE), []);
+    assert.notDeepEqual(named(person.text, PRIVATE), [], 'a person gets them all');
+  } finally {
+    h.close();
+  }
+});
 
 test('a tablet receives nothing of cameras, alarm or locks until the household PIN, and again nothing after', async () => {
   const h = await house();

@@ -388,6 +388,26 @@ function backupSettings({ s, t }) {
         <button type="button" class="btn btn-danger${confirming ? ' is-armed' : ''}" ${act('config-reset')}><span>${t(confirming ? 'settings.backup.resetConfirm' : 'settings.backup.reset')}</span></button></div></section>`;
 }
 
+// The parts of the configuration (config.js) as somebody knows them.
+const PART = {
+  floors: 'rooms', rooms: 'rooms', cards: 'cards', cardsSeen: 'cards', places: 'cards', house: 'house', ev: 'ev', energy: 'energy', costs: 'costs', net: 'net', music: 'music',
+  entities: 'devices', people: 'people', calendar: 'calendar', machines: 'machines', doorbell: 'bell',
+};
+
+/** What the household's settings were before: each until the moment something was changed, and what that was. */
+function earlierSettings({ s, t, tx, f }) {
+  if (!s.earlier) return '';
+  const rows = s.earlier.map(({ revision, until, parts }) => {
+    const armed = s.confirm === `earlier:${revision}`;
+    const changed = [...new Set((parts || []).map((id) => PART[id] || 'other'))].map((id) => tx(`settings.earlier.${id}`)).join(', ');
+    return `<li class="tile ed-row ed-wrap"><span class="ic-box">${icon('clock')}</span>
+      <span class="ed-name"><b>${t('settings.earlier.until', { date: f.stamp(new Date(until)) })}</b>${changed ? `<small>${t('settings.earlier.changed', { parts: changed })}</small>` : ''}</span>
+      <button type="button" class="btn${armed ? ' is-on' : ''}" ${act('config-back', revision)}><span>${t(armed ? 'settings.earlier.confirm' : 'settings.earlier.back')}</span></button></li>`;
+  }).join('');
+  return `<section id="set-earlier">${eyebrow(t('settings.earlier'))}<p class="muted">${t('settings.earlier.hint')}</p>
+      ${rows ? `<ul class="ed-list">${rows}</ul>` : `<p class="muted ed-gap">${t('settings.earlier.none')}</p>`}</section>`;
+}
+
 /** Application settings: this device, the household with its data sources, maintenance. Never a file. */
 export function settingsSheet(c) {
   const { s, t } = c;
@@ -411,7 +431,7 @@ export function settingsSheet(c) {
     household: [access, ['rooms', () => rooms], ['people', () => peopleSettings(c)], ['calendars', () => calendarSettings(c)], ['machines', () => machineSettings(c)], ['scenes', () => sceneSettings(c)],
       ['helpers', () => helperSettings(c)], ['bell', () => bellSettings(c)],
       ['ev', () => evSettings(c)], ['energy', () => energySettings(c)], ['costs', () => costSettings(c)], ['network', () => netSettings(c)], ['music', () => musicSettings(c)]],
-    care: [['backup', () => backupSettings(c)], ...about],
+    care: [['earlier', () => earlierSettings(c)], ['backup', () => backupSettings(c)], ...about],
   }[tab];
   return sheet(c, head, `${tabs}${pieces(c, 'settings', part)}`, { cls: ' has-tabs' });
 }

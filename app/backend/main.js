@@ -26,6 +26,7 @@ import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
 import { createConfigStore, machineIds, mappedIds, chosenIds } from './config-store.js';
+import { createConfigHistory } from './config-history.js';
 import { createCommands, openedEntities } from './commands.js';
 
 let config;
@@ -70,7 +71,7 @@ try {
       sessions: createSessions({ store: jsonFile(`${sign.dataDir}/sessions.json`), idleMs: sign.idleMs, maxMs: sign.maxMs }),
     });
     // The household's configuration; without sign-in it stays in each browser.
-    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`, console, { must: true }), onSave: () => ha && ha.resend(), isPrivate: (id) => !commands || commands.isPrivate(id) });
+    configStore = createConfigStore({ store: jsonFile(`${sign.dataDir}/config.json`, console, { must: true }), history: createConfigHistory({ store: jsonFile(`${sign.dataDir}/config-history.json`) }), onSave: () => ha && ha.resend(), isPrivate: (id) => !commands || commands.isPrivate(id) });
     // The tablets' lock and private data, and the commands (off unless the chart says exactly true).
     commands = createCommands({
       ha, store: jsonFile(`${sign.dataDir}/commands.json`, console, { must: true }), enabled: process.env.COMMANDS_ENABLED === 'true', only: openedEntities(process.env.COMMANDS_ENTITIES), devices: () => devices.list(), devicesKnown: () => devices.known(),

@@ -79,7 +79,7 @@ test('a page that does not exist is styled like the rest of the site', async () 
 
 test('every HTML file of the frontend loads the design tokens', () => {
   for (const name of readdirSync(frontend)) {
-    if (!name.endsWith('.html')) continue;
+    if (!name.endsWith('.html') || name === 'away.html') continue; // that one loads only what the browser keeps of it (sw.js)
     assert.match(readFileSync(join(frontend, name), 'utf8'), /href="css\/tokens\.css"/, name);
   }
 });

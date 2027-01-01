@@ -132,6 +132,7 @@ const s = {
   roomCfg: false,
   settings: false,
   settingsTab: 'device', // views/editor.js, SETTINGS_TABS
+  earlier: null, // earlier versions of the household's settings: [{ revision, until, parts }]
   floor: null, // the floor chosen on this screen; null is the ground floor (shownFloor)
   netTab: 'network',
   netView: 'all',
@@ -533,7 +534,7 @@ function markSynced() {
   saveJson(SYNCED_KEY, 'true');
   if (!s.onboard) saveSetup('done');
 }
-const pushConfig = () => sync.push().then(markSynced);
+const pushConfig = () => sync.push().then(markSynced).then(loadEarlier);
 const syncConfig = () => sync.pull().then(markSynced);
 
 const go = (hash) => {
@@ -978,12 +979,14 @@ const actions = {
   /** at: a section to open the settings at (SETTINGS_AT). */
   settings(at) {
     s.settingsTab = SETTINGS_AT[at] || SETTINGS_TABS[0];
+    loadEarlier();
     scrollNext = SETTINGS_AT[at] ? `#set-${at}` : null;
     return go(`#/${s.view}/settings`);
   },
   'settings-tab'(tab) {
     if (!SETTINGS_TABS.includes(tab)) return;
     s.settingsTab = tab;
+    loadEarlier();
     sheetTop = true;
   },
   climate: (arg) => commands.toggleClimate(d, arg),
@@ -1671,6 +1674,18 @@ const actions = {
     commit();
     toast('toast.configReset');
   },
+  /** An earlier version of the household's settings; what it replaces becomes an earlier version itself. */
+  'config-back'(arg) {
+    const revision = Number(arg);
+    if (!confirmed(`earlier:${revision}`)) return;
+    s.confirm = null;
+    api('POST', '/api/config/history', { revision, current: sync.revision() }).then(({ status, body }) => {
+      if (status === 200 && body && body.config) sync.take(body);
+      else if (status === 409) syncConfig();
+      toast({ 200: 'toast.configBack', 409: 'toast.configNewer' }[status] || 'toast.configNotSaved');
+      loadEarlier();
+    });
+  },
 };
 
 // Text fields and selects of the editors. Each runs when the value is committed.
@@ -2263,19 +2278,24 @@ function sendCommand(name, arg, val, armed) {
 const down = new Set();
 let downTimer = 0;
 const DOWN_AFTER_MS = 10_000;
-function setDown(why, on) {
+/** `since`: when it went away, for what this page did not see itself (it was opened later). */
+function setDown(why, on, since = null) {
   if (on) down.add(why);
   else down.delete(why);
-  if (!down.size) {
+  if (!down.size || since) {
     window.clearTimeout(downTimer);
     downTimer = 0;
+  }
+  if (since) {
+    s.downAt = new Date(since);
+  } else if (!down.size) {
     if (s.downAt && liveState.ready) renderSoon();
     s.downAt = null;
   } else if (!s.downAt && !downTimer) {
     const at = new Date();
     downTimer = window.setTimeout(() => {
       downTimer = 0;
-      s.downAt = { h: at.getHours(), m: at.getMinutes() };
+      s.downAt = at;
       if (liveState.ready) renderSoon(); // before that there is only the waiting message
     }, DOWN_AFTER_MS);
   }
@@ -2536,16 +2556,25 @@ function liveConnect(start) {
   source.addEventListener('open', () => setDown('stream', false));
   // A message that arrives damaged is left out; the next one is whole.
   const read = (event) => attempt('data/stream', () => Object(JSON.parse(event.data)), () => null);
-  source.addEventListener('states', (event) => {
-    timing.back();
-    if (liveState.ready) loadHa(); // also sent when Home Assistant is back: ask, rather than wait for the next minute
-    const all = read(event);
+  const takeAll = (all) => {
     if (!all) return;
     latest = all;
     // Every state again: a tablet's household window may have opened or closed (step 10).
     if (paired()) loadTablet();
     setSun(latest['sun.sun']);
     settle();
+  };
+  source.addEventListener('states', (event) => {
+    timing.back();
+    if (liveState.ready) loadHa(); // also sent when Home Assistant is back: ask, rather than wait for the next minute
+    takeAll(read(event));
+  });
+  // Home Assistant is away: how the house was when it went, which the title says too.
+  source.addEventListener('last', (event) => {
+    const last = read(event);
+    if (!last || !Number.isFinite(last.at)) return;
+    setDown('ha', true, last.at);
+    takeAll(last.states);
   });
   source.addEventListener('change', (event) => {
     const change = read(event);
@@ -2608,6 +2637,7 @@ const followRelease = createUpdate({
 
 function boot() {
   booted = true;
+  try { window.sessionStorage.removeItem('hhd.away'); } catch (err) { /* nothing kept either */ }
   if (s.timers.length) setTimers(s.timers); // one that ran before this page was loaded again
   s.layout = currentLayout();
   s.roomy = roomyNow();
@@ -2680,6 +2710,17 @@ function loadDevices() {
   });
 }
 
+/** What the household's settings were before, while the Maintenance tab is open. Only a signed-in person gets them. */
+function loadEarlier() {
+  if (s.settingsTab !== 'care' || !sync.on() || !s.me || s.me.kind !== 'person') return;
+  ask('/api/config/history', (body) => {
+    if (!body || !Array.isArray(body.versions)) return false;
+    s.earlier = body.versions;
+    renderSoon();
+    return true;
+  }, 'earlier');
+}
+
 const HA_STATES = ['connecting', 'connected', 'auth_failed', 'unreachable', 'stopped'];
 
 /** The live connection's state, for the settings. A demo backend answers 404. */
@@ -2739,6 +2780,12 @@ function firstSync(wait = 5_000) {
   syncConfig().then(() => { if (!sync.on()) window.setTimeout(() => firstSync(longer(wait)), wait); });
 }
 
+/** Has the browser keep the page that shows when the server is away while this one is opened or loaded again (sw.js). */
+function keepAwayPage() {
+  if (!navigator.serviceWorker) return; // private browsing, or no https
+  navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(buildId(BUILD))}`).catch(() => {});
+}
+
 function loadMe(wait = 5_000) {
   checkMe()
     .then((me) => {
@@ -2747,6 +2794,7 @@ function loadMe(wait = 5_000) {
       s.me = { signedIn: true, kind: me.kind === 'device' ? 'device' : 'person', name: String(me.name || '') };
       renderSoon();
       loadTablet();
+      keepAwayPage();
       if (s.me.kind === 'person') loadDevices();
       if (s.settings) loadMachineChoices(); // opened before it was known who this is
       firstSync();

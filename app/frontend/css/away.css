@@ -1,0 +1,10 @@
+/* away.html: the page for when the server is away. Dark, as it can come up at night. Standalone, like its script. */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0b1010; color: #d5dddb; font: 17px/1.5 -apple-system, system-ui, sans-serif; text-align: center; }
+main { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 34em; }
+h1 { font-size: 24px; font-weight: 600; line-height: 1.25; }
+p { color: #a3b0ad; }
+.clock { min-height: 1.1em; color: #d5dddb; font-size: clamp(72px, 20vw, 150px); font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+button { min-height: 48px; margin-top: 10px; padding: 0 24px; border: 1px solid #54625f; border-radius: 24px; background: #1b2422; color: #e6ecea; font: inherit; font-weight: 600; cursor: pointer; }
+button:focus-visible { outline: 3px solid #5fc2b0; outline-offset: 3px; }

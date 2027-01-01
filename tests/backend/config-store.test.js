@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHandler } from '../../app/backend/app.js';
 import { createConfigStore, CONFIG_MAX_BYTES } from '../../app/backend/config-store.js';
+import { createConfigHistory } from '../../app/backend/config-history.js';
 import { jsonFile } from '../../app/backend/devices.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'hhd-config-'));
@@ -174,6 +175,41 @@ test('a file that is there but cannot be read is never taken for an empty one', 
     assert.throws(() => jsonFile(path, log).read(), /cannot be read \(EISDIR\)/);
     assert.throws(() => jsonFile(path, log, { must: true }).read(), /cannot be read \(EISDIR\)/);
   } finally {
+    rmSync(own, { recursive: true, force: true });
+  }
+});
+
+test('an earlier version can be put back, and that can be taken back too', async () => {
+  const own = mkdtempSync(join(tmpdir(), 'hhd-earlier-'));
+  let at = 1_800_000_000_000;
+  const log = [];
+  const kept = createConfigStore({ store: jsonFile(join(own, 'config.json')), history: createConfigHistory({ store: jsonFile(join(own, 'history.json')), now: () => at }), log: { info: (l) => log.push(l), warn() {} } });
+  const srv = createServer(createHandler({ mode: 'demo', root: own, auth: fakeAuth, configStore: kept }));
+  await new Promise((done) => srv.listen(0, '127.0.0.1', done));
+  const ask = async (method, path, body, headers = {}) => {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}${path}`, { method, headers: { 'x-who': 'person', 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  const save = (revision, label) => ask('PUT', '/api/config', { revision, config: { version: 1, rooms: { a: { label } } } });
+  try {
+    await save(0, 'one');
+    at += 11 * 60_000;
+    await save(1, 'two');
+    const { body } = await ask('GET', '/api/config/history');
+    assert.deepEqual(body.versions, [{ revision: 1, until: at, parts: ['rooms'] }], 'what it was, without the settings themselves');
+    assert.equal((await ask('POST', '/api/config/history', { revision: 1, current: 1 })).status, 409, 'somebody saved meanwhile');
+    for (const bad of [{}, { revision: 9, current: 2 }, { revision: '1', current: 2 }]) assert.equal((await ask('POST', '/api/config/history', bad)).status, 404, JSON.stringify(bad));
+    assert.equal((await ask('POST', '/api/config/history', { revision: 1, current: 2 }, { 'x-foreign': '1' })).status, 403);
+    const back = await ask('POST', '/api/config/history', { revision: 1, current: 2 });
+    assert.deepEqual([back.status, back.body.revision, back.body.config.rooms.a.label], [200, 3, 'one']);
+    assert.equal(kept.get().config.rooms.a.label, 'one');
+    const again = (await ask('GET', '/api/config/history')).body.versions;
+    assert.deepEqual(again.map((v) => v.revision), [2, 1], 'what was replaced a minute ago is there as well');
+    assert.equal((await ask('POST', '/api/config/history', { revision: 2, current: 3 })).body.config.rooms.a.label, 'two');
+    assert.ok(!log.join().includes('two'), 'nothing of the settings in the log');
+    assert.equal(statSync(join(own, 'history.json')).mode & 0o777, 0o600);
+  } finally {
+    srv.close();
     rmSync(own, { recursive: true, force: true });
   }
 });

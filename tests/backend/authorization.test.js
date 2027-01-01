@@ -50,6 +50,8 @@ const MATRIX = [
   ['GET', '/api/ha/waste', { none: 401, device: 200, person: 200 }], // the one calendar that is not private
   ['GET', '/api/config', { none: 401, device: 200, person: 200 }],
   ['PUT', '/api/config', { none: 401, device: 403, person: 200 }],
+  ['GET', '/api/config/history', { none: 401, device: 403, person: 200 }], // as private as the settings themselves
+  ['POST', '/api/config/history', { none: 401, device: 403, person: 404 }, { revision: 1, current: 0 }],
   ['POST', '/api/ha/states', { none: 401, device: 405, person: 405 }],
   ['DELETE', '/api/config', { none: 401, device: 405, person: 405 }],
   ['GET', '/api/not-a-route', { none: 401, device: 404, person: 404 }],

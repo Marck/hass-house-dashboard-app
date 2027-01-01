@@ -94,6 +94,10 @@ export function createConfigSync({ fetch, canWrite, editing, hasLocal, current, 
   return {
     push,
     pull,
+    /** An answer with the household's configuration in it, such as an earlier version that was put back. */
+    take,
+    /** The version this browser last saw. */
+    revision: () => server.revision,
     /** True once the backend keeps the configuration (sign-in is on). */
     on: () => server.on,
     /** True while an edit is on its way, or only here because its save failed. */
