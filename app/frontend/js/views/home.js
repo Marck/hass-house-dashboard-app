@@ -218,7 +218,7 @@ function homeHead(c) {
   }
 
   return `<div class="page-head"><div>${pageTitle(c)}<p class="lead">${lead.join(' ')}</p>${facts}</div></div>
-    ${d.live && needsHousehold(s) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
+    ${!people || (d.live && needsHousehold(s)) ? '' : `<ul class="people" aria-label="${t('home.people')}">${people}</ul>`}
     ${chips ? `<div class="chips home-chips">${chips}</div>` : ''}`;
 }
 
