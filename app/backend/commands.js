@@ -26,6 +26,7 @@
 //   lock(caller, { action: 'unlock', method: 'hold' } | { action: 'unlock', pin } | { action: 'household', pin }
 //                | { action: 'active' } | { action: 'lock', device? })   a person may lock any tablet (device: its id)
 //   rights(caller, deviceId, rights)           a person with a sign-in within 10 minutes
+//   rooms(caller, deviceId, rooms)             the same: the rooms it may use, or null for the whole house
 //   pin(caller, deviceId, 'unlock' | 'household', pin or null)   same
 //   settings(caller, deviceId, { method, idle })                same
 //   stop(caller) / resume(caller)              a person; resume needs a recent sign-in
@@ -35,6 +36,7 @@
 // calls fn(deviceId, level) when a tablet's window opens, changes or closes.
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { PRIVATE_DOMAINS } from './ha.js';
+import { inRoom } from '../frontend/js/place.js';
 import { opaqueSub, signedInRecently } from './sessions.js';
 
 export const HOUSEHOLD_IDLE_MS = 5 * 60_000;
@@ -44,6 +46,8 @@ export const CATEGORIES = Object.freeze(['lights', 'music', 'climate', 'switches
 export const DEFAULT_RIGHTS = Object.freeze({ lights: true, music: true });
 export const IDLE_MINUTES = Object.freeze([1, 2, 5, 10]); // as the child lock's own setting (lock.js)
 export const PIN_WAIT_AFTER = 5;
+const ROOMS_MAX = 100;
+const ROOM_ID = /^[\w-]{1,64}$/;
 export const PIN_STOP_AFTER = 20;
 const PIN_WAIT_MS = 30_000;
 const PIN_WAIT_MAX_MS = 15 * 60_000;
@@ -252,6 +256,7 @@ export function createCommands({
       method: t.method === 'pin' ? 'pin' : 'hold',
       idle: IDLE_MINUTES.includes(t.idle) ? t.idle : 2,
       rights: plain(t.rights) ? t.rights : { ...DEFAULT_RIGHTS },
+      rooms: Array.isArray(t.rooms) ? t.rooms : null, // null: the whole house
       salt: typeof t.salt === 'string' ? t.salt : null,
       unlock: typeof t.unlock === 'string' ? t.unlock : null,
       household: typeof t.household === 'string' ? t.household : null,
@@ -444,9 +449,19 @@ export function createCommands({
   }
 
   /** The entity as it is now. An answer when it may not be commanded. */
+  /** A device with chosen rooms switches what is in them and nothing else, so nothing that has no room either. */
+  function inItsRooms(deviceId, id) {
+    const { rooms } = record(deviceId);
+    if (!rooms) return true;
+    const all = (household() || {}).rooms || {};
+    const area = ha.areaOf(id);
+    return rooms.some((room) => Object.hasOwn(all, room) && inRoom(all[room], id, area));
+  }
+
   function checkEntity(caller, id, spec) {
     // What a tablet may not see it may not switch either, and is not told about.
     if (!privateData(caller) && isPrivate(id)) return { refused: answer(409, 'unknown entity') };
+    if (tablet(caller) && !inItsRooms(caller.id, id)) return { refused: answer(403, 'not allowed on this tablet') };
     if (only && !only.has(id)) return { refused: NOT_OPENED };
     const info = ha.entity(id);
     const st = ha.rawState(id);
@@ -494,6 +509,7 @@ export function createCommands({
       const lvl = level(caller.id);
       if (lvl === 'locked') return answer(403, 'locked');
       if (record(caller.id).rights[spec.category] !== true) return answer(403, 'not allowed on this tablet');
+      if (spec.group && record(caller.id).rooms) return answer(403, 'not allowed on this tablet'); // the whole house is more than its rooms
       if (spec.class === ELEVATED && lvl !== 'household') return answer(403, 'household PIN needed');
       use(caller.id);
     }
@@ -627,6 +643,17 @@ export function createCommands({
       return OK;
     },
 
+    async rooms(caller, deviceId, rooms) {
+      const refused = personChange(caller, deviceId);
+      if (refused) return refused;
+      const good = rooms === null || (Array.isArray(rooms) && rooms.length <= ROOMS_MAX && rooms.every((id) => typeof id === 'string' && ROOM_ID.test(id)));
+      if (!good) return answer(400, 'rooms are a list of room ids, or null for the whole house');
+      keep(deviceId, { rooms: rooms && [...new Set(rooms)] });
+      end(deviceId);
+      log.info(`rooms: tablet ${deviceId} changed by person ${opaqueSub(caller.sub)}`);
+      return OK;
+    },
+
     async pin(caller, deviceId, which, pin) {
       const refused = personChange(caller, deviceId);
       if (refused) return refused;
@@ -683,7 +710,7 @@ export function createCommands({
       const settingsOf = (id) => {
         const t = record(id);
         return {
-          level: level(id), method: t.method, idle: t.idle, rights: { ...t.rights },
+          level: level(id), method: t.method, idle: t.idle, rights: { ...t.rights }, rooms: t.rooms,
           pins: { unlock: Boolean(t.unlock), household: Boolean(t.household) }, pinsOff: t.pinsOff,
         };
       };

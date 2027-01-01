@@ -171,6 +171,7 @@ const COMMAND_ROUTES = {
   'POST /api/command': (c, who, b) => c.run(who, b),
   'POST /api/lock': (c, who, b) => c.lock(who, b),
   'PUT /api/tablet/rights': (c, who, b) => c.rights(who, b.device, b.rights),
+  'PUT /api/tablet/rooms': (c, who, b) => c.rooms(who, b.device, b.rooms),
   'PUT /api/tablet/pin': (c, who, b) => c.pin(who, b.device, b.which, b.pin),
   'PUT /api/tablet/lock': (c, who, b) => c.settings(who, b.device, b.lock),
   'POST /api/commands/stop': (c, who) => c.stop(who),
@@ -184,7 +185,7 @@ const THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
 // Browsers keep to https for a year once they saw this over https (sign-in needs https, see auth.js).
 const HSTS = 'max-age=31536000';
 
-export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
+export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, history = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
   // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
   if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
@@ -292,6 +293,13 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
       const forecast = ha.forecast();
       if (!forecast) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       return send(res, 200, TYPES['.json'], JSON.stringify(forecast), { 'Cache-Control': 'no-store' });
+    }
+    // A day of the air in a room (history.js), for the sensors this caller sees already.
+    if (ha && history && pathname === '/api/ha/history') {
+      const all = ha.states();
+      const answer = all && await history.read(url.searchParams.getAll('id').slice(0, 20), full ? all : commands.filterStates(who, all), full);
+      if (!answer) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      return send(res, 200, TYPES['.json'], JSON.stringify(answer), { 'Cache-Control': 'no-store' });
     }
     // The helpers to choose from in the household's settings, which only a person can change.
     if (ha && pathname === '/api/ha/helpers') {

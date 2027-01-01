@@ -25,7 +25,7 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
-import { startWith, signInPage, goesBack, timeToGoBack, BACK_MS, START_VIEWS } from './start.js';
+import { startWith, signInPage, goesBack, timeToGoBack, BACK_MS, START_VIEWS, TYPE_SIZES } from './start.js';
 import { danger, dayAhead, NIGHT_CHOICES, rests } from './night.js';
 import { machineChoices, machinesNow } from './machines.js';
 import { parcelsNow } from './parcels.js';
@@ -36,6 +36,10 @@ import { bellCamera, bellChoices, bellOf, rangAt, RING_MS } from './doorbell.js'
 import { helperChoices, helpersNow } from './helpers.js';
 import { leaveCommands, leavePicked, leaving } from './leave.js';
 import { ringScreen } from './views/ring.js';
+import { addTimer, CHIME_MS, cleanTimers, leftText, moreTime, ready, stopTimer } from './timers.js';
+import { chime, openSound } from './chime.js';
+import { demoAir, readAir } from './air.js';
+import { readyScreen } from './views/timer.js';
 import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
 import { createMeasure } from './measure.js';
 import { periodIn } from './costs.js';
@@ -53,6 +57,7 @@ const DEVICE_KEY = 'hhd.device'; // child lock; belongs to this device, never ex
 const PAIRED_KEY = 'hhd.paired'; // this browser is a paired device: it keeps no household data
 const CONTACT_KEY = 'hhd.contact'; // when the backend last answered for this device
 const REST_KEY = 'hhd.rest'; // this tab showed the night screen, so a page that reloads itself stays dark (boot.js)
+const TIMERS_KEY = 'hhd.timers'; // the kitchen timers of this device (timers.js)
 const UPDATE_KEY = 'hhd.update'; // the new build this tab last reloaded for, and how often
 const SYNCED_KEY = 'hhd.synced'; // the backend has the configuration, so this browser forgets its copy once signed out (pair.js)
 const STARTS_KEY = 'hhd.starts'; // when this page was opened, and with which build (measure.js)
@@ -138,6 +143,7 @@ const s = {
   night: NIGHT_CHOICES.includes(prefs.night) ? prefs.night : null, // when the night screen shows; null follows the kind of device (nightChoice)
   paired: loadJson(PAIRED_KEY) === true, // which kind this is, until the backend says so
   attnAll: false, // the attention card with everything in it
+  type: TYPE_SIZES.includes(prefs.type) ? prefs.type : 'normal', // how large the text is on this device
   costSpan: COST_PERIODS.includes(prefs.costSpan) ? prefs.costSpan : 'day', // what the costs card counts, remembered on this device
   calWeek: 0, // the Week card's week, counted from the current one (-1 to 4)
   menu: null,
@@ -157,6 +163,10 @@ const s = {
   measured: null, // the same
   grouping: false, // the sheet for temporary speaker groups
   leaving: false, // the sheet for going out or to bed
+  timing: false, // the sheet with the kitchen timers
+  timers: cleanTimers(loadJson(TIMERS_KEY)),
+  timerForm: { name: '' },
+  staysOn: 'wakeLock' in navigator, // this browser can keep the screen on while a timer runs
   leavePick: {}, // what was ticked or unticked there by hand
   undo: null, // the commands that put the last tap for several devices back, while the toast offers it
   favForm: { name: '', url: '' }, // the favourite being typed in the settings
@@ -189,6 +199,7 @@ let i18n = createI18n(s.lang);
 let lastSheet = null;
 let pageAt = null; // where the page behind the open sheet was: { view, y }
 let focusNext = null;
+let airOf = null; // the room whose day of air was asked for (loadAir)
 let scrollNext = null; // a selector the next render brings into view
 let sheetTop = false; // the next render starts the open sheet at its top
 let sheetScroll = 0; // how far the sheet was scrolled, also while a PIN pad is in its place
@@ -213,7 +224,7 @@ let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
 let drawn = prefs.drawn; // the theme last shown: the next visit starts with it (boot.js), before the sun is known
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), drawn }));
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), ...(s.type === 'normal' ? {} : { type: s.type }), drawn }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -273,10 +284,11 @@ const sheetKey = () => {
   if (s.settings) return 'settings';
   if (s.grouping) return 'speakers';
   if (s.leaving) return 'leave';
+  if (s.timing) return 'timer';
   return s.room ? `${s.room}${s.roomCfg ? '/config' : ''}` : null;
 };
 // Which control gets the focus back when a sheet closes.
-const OPENERS = { settings: 'settings::', pin: 'unlock::', speakers: 'music-group::', leave: 'leave::' };
+const OPENERS = { settings: 'settings::', pin: 'unlock::', speakers: 'music-group::', leave: 'leave::', timer: 'timer::' };
 
 /** What the browser on this device can do. Shown in the settings, since a tablet has no console. */
 function diagnostics() {
@@ -343,6 +355,7 @@ function render({ patch = false } = {}) {
   const theme = resolveTheme(s.theme, s.sun);
   html.setAttribute('lang', s.lang);
   html.setAttribute('data-theme', theme);
+  html.setAttribute('data-type', s.type);
   html.classList.toggle('has-sheet', Boolean(sheet));
   html.classList.toggle('is-locked', s.locked);
   html.classList.toggle('has-lock', s.lock.enabled);
@@ -461,8 +474,10 @@ function route({ background = false } = {}) {
   if (!s.grouping) s.musicPick = [];
   s.leaving = sub === 'leave' && s.view === 'home';
   if (!s.leaving) s.leavePick = {};
+  s.timing = sub === 'timer' && s.view === 'home';
   s.room = sub && sub !== 'settings' && ROOM_VIEWS.includes(s.view) && d.rooms[sub] ? sub : null;
   s.roomCfg = Boolean(s.room && match[3]) && !s.locked;
+  if (s.room !== airOf) loadAir();
   s.diag = s.settings ? diagnostics() : null;
   if (!s.settings) s.pinNew = '';
   if (s.room) s.floor = d.rooms[s.room].floor;
@@ -572,7 +587,7 @@ function restNote(on) {
 
 /** The night screen comes and goes (night.js), and its clock moves on. Never while the page starts: its first picture is the house. */
 function nightCheck() {
-  if (!booted) return;
+  if (!booted || readyShown) return;
   const on = rests(s, { usedAt, alarm: danger(attention(d)) });
   if (!on) {
     if (resting) wake();
@@ -618,6 +633,75 @@ document.addEventListener('visibilitychange', () => {
   nightCheck();
 });
 
+/** Something that lies over the whole page, and the way back. */
+function showOver(name, draw) {
+  attempt(name, () => { ringEl.innerHTML = draw(); }, () => { ringEl.textContent = ''; });
+  ringEl.hidden = false;
+  root.inert = true;
+  root.setAttribute('aria-hidden', 'true');
+  const button = ringEl.querySelector('.ring-close');
+  if (button) button.focus({ preventScroll: true });
+}
+function hideOver() {
+  ringEl.hidden = true;
+  ringEl.textContent = '';
+  root.inert = false;
+  root.removeAttribute('aria-hidden');
+}
+
+// ----- Kitchen timers (timers.js) -----
+let readyShown = ''; // which timers the screen says are ready
+let ticking = 0;
+let soundUntil = 0;
+let sounded = 0;
+let awake = null; // the browser's promise to keep the screen on
+/** Every second while a timer runs: count down in place, and say it when one is ready. Somebody at the door goes first. */
+function tickTimers() {
+  const now = Date.now();
+  for (const el of document.querySelectorAll('[data-timer]')) {
+    const timer = s.timers.find(({ id }) => String(id) === el.dataset.timer);
+    if (timer) el.textContent = leftText(timer.end, now);
+  }
+  const done = ready(s.timers, now);
+  const key = done.map(({ id, end }) => `${id}:${end}`).join();
+  if (key && key !== readyShown && !ring) {
+    if (resting) wake();
+    usedAt = now;
+    if (done.some(({ end }) => now - end < CHIME_MS)) soundUntil = now + CHIME_MS;
+    readyShown = key;
+    showOver('screen/timer', () => readyScreen(context(s, d, i18n, cfg), done));
+  } else if (!key && readyShown) {
+    readyShown = '';
+    hideOver();
+    nightCheck();
+  }
+  if (key && now < soundUntil && now - sounded >= 1800) {
+    sounded = now;
+    chime();
+  }
+  if (s.timers.length) stayAwake();
+}
+function setTimers(list) {
+  s.timers = list;
+  saveJson(TIMERS_KEY, JSON.stringify(list));
+  window.clearInterval(ticking);
+  ticking = list.length ? window.setInterval(tickTimers, 1000) : 0;
+  if (!list.length && awake && awake.release) awake.release();
+  if (list.length && awake === 'no') awake = null;
+  tickTimers();
+}
+/** The screen stays on while a timer runs, where the browser can. The browser lets go when the page is hidden. */
+function stayAwake() {
+  if (awake || !s.staysOn || document.visibilityState !== 'visible') return;
+  awake = 'asked';
+  // eslint-disable-next-line compat/compat -- Safari has it from 16.4; staysOn says whether this one does
+  navigator.wakeLock.request('screen').then((lock) => {
+    awake = lock;
+    lock.addEventListener('release', () => { awake = null; });
+    if (!s.timers.length) lock.release();
+  }, () => { awake = 'no'; });
+}
+
 // ----- Somebody rings (doorbell.js) -----
 let ring = null; // { at, camera, test, used, shown }
 let ringTimer = 0;
@@ -627,12 +711,7 @@ function ringNow(at, test = false) {
   if (resting) wake();
   usedAt = Date.now();
   ring = { at, test, camera: bellCamera(d, cfg, bellOf(d.bellStates || {}, cfg)), used, shown: usedAt };
-  attempt('screen/ring', () => { ringEl.innerHTML = ringScreen(context(s, d, i18n, cfg), ring); }, () => { ringEl.textContent = ''; });
-  ringEl.hidden = false;
-  root.inert = true;
-  root.setAttribute('aria-hidden', 'true');
-  const button = ringEl.querySelector('.ring-close');
-  if (button) button.focus({ preventScroll: true });
+  showOver('screen/ring', () => ringScreen(context(s, d, i18n, cfg), ring));
   window.clearTimeout(ringTimer);
   ringTimer = window.setTimeout(closeRing, RING_MS);
 }
@@ -643,10 +722,9 @@ function closeRing(byHand = false) {
   else if (usedAt === ring.shown) usedAt = ring.used;
   ring = null;
   window.clearTimeout(ringTimer);
-  ringEl.hidden = true;
-  ringEl.textContent = '';
-  root.inert = false;
-  root.removeAttribute('aria-hidden');
+  hideOver();
+  readyShown = '';
+  tickTimers(); // a timer that was ready meanwhile
   nightCheck();
 }
 /** Called with the states this screen knew and the ones that just came. */
@@ -1013,6 +1091,25 @@ const actions = {
   'fav-remove'(id) {
     if (confirmed(`fav:${id}`) && edit.removeFavourite(cfg, id)) commit();
   },
+  timer: () => go('#/home/timer'),
+  'timer-add'(min) {
+    openSound();
+    setTimers(addTimer(s.timers, Number(min), s.timerForm.name));
+    s.timerForm = { name: '' };
+  },
+  'timer-more'(arg) {
+    openSound();
+    const [id, min] = arg.split(':').map(Number);
+    setTimers(moreTime(s.timers, id, min));
+  },
+  'timer-stop'(id) {
+    setTimers(stopTimer(s.timers, Number(id)));
+  },
+  /** Seen: what is ready goes, what still runs stays. */
+  'timer-ok'() {
+    const done = ready(s.timers).map(({ id }) => id);
+    setTimers(s.timers.filter(({ id }) => !done.includes(id)));
+  },
   'ring-close'() {
     closeRing(true);
     return false;
@@ -1240,6 +1337,11 @@ const actions = {
     s.back = !goesBack(s);
     savePrefs();
   },
+  'type-size'(size) {
+    if (!TYPE_SIZES.includes(size)) return;
+    s.type = size;
+    savePrefs();
+  },
   'night-choice'(choice) {
     if (!NIGHT_CHOICES.includes(choice)) return;
     s.night = choice;
@@ -1353,6 +1455,21 @@ const actions = {
     if (!tab || !TABLET_RIGHTS.includes(key)) return false;
     const rights = { ...tab.rights, [key]: !tab.rights[key] };
     tabletSave('PUT', '/api/tablet/rights', { device: id, rights }, { rights });
+    return false;
+  },
+  /** Limiting it starts with every room, so nothing stops by surprise: a person takes out what it should not use. */
+  'tablet-rooms'(id, where) {
+    const tab = s.tablet && s.tablet.tablets && s.tablet.tablets[id];
+    if (!tab || (where === 'some') === Array.isArray(tab.rooms)) return false;
+    const rooms = where === 'some' ? Object.keys(d.rooms) : null;
+    tabletSave('PUT', '/api/tablet/rooms', { device: id, rooms }, { rooms });
+    return false;
+  },
+  'tablet-room'(id, room) {
+    const tab = s.tablet && s.tablet.tablets && s.tablet.tablets[id];
+    if (!tab || !Array.isArray(tab.rooms)) return false;
+    const rooms = tab.rooms.includes(room) ? tab.rooms.filter((x) => x !== room) : [...tab.rooms, room];
+    tabletSave('PUT', '/api/tablet/rooms', { device: id, rooms }, { rooms });
     return false;
   },
   'tablet-method'(id, method) {
@@ -1722,7 +1839,7 @@ ringEl.addEventListener('click', tapped);
 // Range inputs update only the parts that change, so a drag is never interrupted.
 // The fields of a form (TYPED) are kept as they are typed and never re-rendered on their
 // own: a render on blur would move the focus while the next field is typed in.
-const TYPED = { 'pair-code': ['pairForm', 'code'], 'pair-name': ['pairForm', 'name'], 'fav-name': ['favForm', 'name'], 'fav-url': ['favForm', 'url'] };
+const TYPED = { 'pair-code': ['pairForm', 'code'], 'pair-name': ['pairForm', 'name'], 'fav-name': ['favForm', 'name'], 'fav-url': ['favForm', 'url'], 'timer-name': ['timerForm', 'name'] };
 
 root.addEventListener('input', (event) => {
   const el = event.target;
@@ -1875,8 +1992,11 @@ document.addEventListener('keydown', (event) => {
   }
   const open = sheetKey();
   if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && holdButton(event)) startHold(holdButton(event));
-  if (ring) {
-    if (event.key === 'Escape') closeRing(true);
+  if (ring || readyShown) {
+    if (event.key === 'Escape') {
+      if (ring) closeRing(true);
+      else actions['timer-ok']();
+    }
     return;
   }
   const pad = s.pin6 ? 'pin6' : (s.pinPad ? 'pin' : null);
@@ -2305,6 +2425,24 @@ function loadNight() {
 }
 window.setInterval(() => { if (resting) loadNight(); }, 15 * 60_000);
 
+/** A day of the air in the room that is open (backend: history.js), again every five minutes while it is. */
+function loadAir() {
+  airOf = s.room;
+  const air = (s.room && d.rooms[s.room] && d.rooms[s.room].air) || [];
+  if (!air.length) return;
+  if (!liveState.on) {
+    d.airLines = demoAir(air);
+    return;
+  }
+  ask(`/api/ha/history?${air.map(({ id }) => `id=${encodeURIComponent(id)}`).join('&')}`, (body) => {
+    const lines = readAir(body);
+    if (!lines) return false;
+    d.airLines = { ...d.airLines, ...lines };
+    renderSoon();
+    return true;
+  }, 'air');
+}
+
 /** The network map (network-live.js), every minute: devices come and go slowly. */
 function loadNetwork() {
   if (privateWaits()) return; // a tablet without its household window would only get 403 (step 10)
@@ -2450,7 +2588,7 @@ const followRelease = createUpdate({
     editing: Boolean(s.settings || s.roomCfg || s.edit || s.planEdit || s.houseEdit || s.onboard),
     unlocked: s.lock.enabled && !s.locked,
     unsaved: sync.unsaved(),
-    busy: quiet() > 0,
+    busy: quiet() > 0 || s.timers.length > 0, // a page that loads again has no sound until somebody taps
   }),
   store: {
     read() {
@@ -2470,6 +2608,7 @@ const followRelease = createUpdate({
 
 function boot() {
   booted = true;
+  if (s.timers.length) setTimers(s.timers); // one that ran before this page was loaded again
   s.layout = currentLayout();
   s.roomy = roomyNow();
   loadWeek(); // from here on the calendars are the household's own
@@ -2510,13 +2649,15 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
     setInterval(loadNetwork, 60_000);
     d.calendars = []; // the demo's calendars never show in a live house
     d.waste = []; // nor what it says is collected; before the first answer, which may come before the house itself
-    Object.assign(d, { forecast: null, sunLeft: null, machines: [], parcels: null, demoFavs: [], demoHelpers: [], helpers: [] });
+    Object.assign(d, { forecast: null, airLines: {}, sunLeft: null, machines: [], parcels: null, demoFavs: [], demoHelpers: [], helpers: [] });
     loadCalendars();
     setInterval(loadWeek, 60_000);
     loadWaste();
     setInterval(loadWaste, 15 * 60_000);
     loadForecast();
     setInterval(loadForecast, 15 * 60_000);
+    loadAir();
+    setInterval(loadAir, 5 * 60_000);
     // The clock and "motion recently" move on in a quiet house too.
     setInterval(() => { if (liveState.ready) liveSchedule(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadWeek(); });

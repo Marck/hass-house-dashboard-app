@@ -60,7 +60,7 @@ function buildRegistry(seed) {
     (a.scenes || []).forEach((id) => { entities[id] = { kind: 'scene', area: areaId }; });
     if (a.door) entities[`door_${num}`] = { kind: 'door', area: areaId, door: a.door };
     if (a.history) entities[`motion_${num}`] = { kind: 'motion', area: areaId, motion: a.motion || null, history: a.history };
-    if (a.temp !== undefined) entities[`temp_${num}`] = { kind: 'temp', area: areaId, temp: a.temp };
+    ['temp', 'humidity', 'co2'].filter((kind) => a[kind] !== undefined).forEach((kind) => { entities[`${kind}_${num}`] = { kind, area: areaId, [kind]: a[kind] }; });
   });
   return { areas, devices, entities };
 }
@@ -184,15 +184,15 @@ export function createFixture() {
     // Stand-in for the Home Assistant area, device and entity registries.
     ha: buildRegistry({
       area_01: {
-        nameKey: 'room.living', temp: 21, motion: 'now', history: motionHistory(11, 2), door: { nameKey: 'door.patio', open: false, battery: 42 },
+        nameKey: 'room.living', temp: 21, humidity: 47, co2: 640, motion: 'now', history: motionHistory(11, 2), door: { nameKey: 'door.patio', open: false, battery: 42 },
         climate: ['climate_01', 'climate_02'], lights: ['light_01', 'light_02', 'light_03'], switches: ['switch_01'], speakers: ['media_01'], scenes: ['scene_01'],
       },
       area_02: { nameKey: 'room.kitchen', temp: 20, motion: null, history: motionHistory(12, 0), lights: ['light_04', 'light_05'], switches: ['switch_02'], speakers: ['media_02'] },
       area_03: { nameKey: 'room.dining', temp: 18, motion: 'now', history: motionHistory(13, 3), door: { nameKey: 'door.side', open: true, battery: 88 }, lights: ['light_06'], speakers: ['media_08'] },
       area_04: { nameKey: 'room.hall', motion: null, history: motionHistory(14, 0), lights: ['light_07'] },
-      area_05: { nameKey: 'room.bath', temp: 19, motion: 'now', history: motionHistory(15, 1), lights: ['light_08'], climate: ['climate_03'], speakers: ['media_07'] },
+      area_05: { nameKey: 'room.bath', temp: 19, humidity: 63, motion: 'now', history: motionHistory(15, 1), lights: ['light_08'], climate: ['climate_03'], speakers: ['media_07'] },
       area_06: { nameKey: 'area.laundry', switches: ['switch_03'] },
-      area_07: { nameKey: 'room.bedroom1', temp: 19, motion: null, history: motionHistory(17, 0), lights: ['light_09', 'light_10'], climate: ['climate_04'], speakers: ['media_03'] },
+      area_07: { nameKey: 'room.bedroom1', temp: 19, humidity: 52, co2: 1260, motion: null, history: motionHistory(17, 0), lights: ['light_09', 'light_10'], climate: ['climate_04'], speakers: ['media_03'] },
       area_08: { nameKey: 'room.bedroom2', temp: 19, motion: null, history: motionHistory(18, 0), lights: ['light_11'] },
       area_09: { nameKey: 'room.office', temp: 20, motion: 'recent', history: motionHistory(19, 0), lights: ['light_12'], switches: ['switch_04'], speakers: ['media_04'], scenes: ['scene_02'] },
       area_10: { nameKey: 'room.landing', temp: 20, lights: ['light_13'] },

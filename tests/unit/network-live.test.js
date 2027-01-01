@@ -45,7 +45,7 @@ const SPEED = { down: 512.25, up: 50, ping: 12, at: NOW / 1000 - 600 };
 const S0 = {
   theme: { mode: 'auto', manual: 'light' }, sun: 'above', netWidth: 1000, view: 'network', room: null, roomCfg: false, settings: false,
   floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', device: null, evPeriod: 'day', menu: null, edit: false, planEdit: false,
-  confirm: null, locked: false, pinPad: false, pinEntry: '', diag: null, grouping: false, musicSel: null, musicPick: [], onboard: null,
+  confirm: null, locked: false, pinPad: false, pinEntry: '', diag: null, grouping: false, musicSel: null, musicPick: [], timers: [], onboard: null,
   lock: defaultLock(), access: defaultAccess(),
 };
 

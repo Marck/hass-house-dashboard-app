@@ -51,6 +51,7 @@
       document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0e1413');
     }
     if (prefs.lang === 'nl' || prefs.lang === 'en') root.setAttribute('lang', prefs.lang);
+    if (prefs.type === 'large' || prefs.type === 'largest') root.setAttribute('data-type', prefs.type);
   } catch (err) {
     // Storage is unavailable or corrupt; the defaults in the markup apply.
   }

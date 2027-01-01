@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFixture } from '../../app/frontend/js/fixtures/synthetic.js';
-import { areaByName, buildLive } from '../../app/frontend/js/live.js';
+import { buildLive } from '../../app/frontend/js/live.js';
+import { areaByName } from '../../app/frontend/js/place.js';
 import { toCommand } from '../../app/frontend/js/command.js';
 import { defaultConfig } from '../../app/frontend/js/config.js';
 import { applyConfig, chosenScenes, roomEntities } from '../../app/frontend/js/model.js';

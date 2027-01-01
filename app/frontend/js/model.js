@@ -74,7 +74,11 @@ export function applyConfig(d, cfg) {
       const doors = refs('door').map((ref) => d.ha.entities[ref].door).filter(Boolean);
       const door = doors.find((x) => x.open) || doors.find((x) => x.unknown) || doors[0];
       const motion = roomMotion(d, shown);
-      const temp = refs('temp').filter((ref) => !coldInside(ref, d.ha.entities[ref])).map((ref) => d.ha.entities[ref])[0];
+      const tempRef = refs('temp').filter((ref) => !coldInside(ref, d.ha.entities[ref]))[0];
+      const temp = d.ha.entities[tempRef];
+      // One sensor of each kind: the room's own temperature, and the first one that measures the rest.
+      const air = [['temp', tempRef], ...['humidity', 'co2'].map((kind) => [kind, refs(kind).find((ref) => Number.isFinite(d.ha.entities[ref][kind]))])]
+        .map(([kind, ref]) => ({ id: ref, kind, value: ref && d.ha.entities[ref][kind] })).filter(({ value }) => Number.isFinite(value));
       all[id] = {
         icon: 'door',
         size: [3, 3],
@@ -93,6 +97,7 @@ export function applyConfig(d, cfg) {
         motion: motion.state,
         history: motion.history,
         temp: temp ? temp.temp : undefined,
+        air,
         missingAreas: found.missingAreas,
         missingEntities: found.missingEntities,
       };
@@ -169,7 +174,7 @@ export const BATTERY_LOW = 20; // percent
 export const OPEN_LONG_S = 30 * 60;
 export const GONE_LONG_S = 15 * 60;
 const URGENT = ['alarm', 'problem', 'open', 'battery', 'gone'];
-const FIXED_KINDS = ['light', 'switch', 'climate', 'door', 'motion', 'temp']; // a speaker, a camera or a scene comes and goes
+const FIXED_KINDS = ['light', 'switch', 'climate', 'door', 'motion', 'temp', 'humidity', 'co2']; // a speaker, a camera or a scene comes and goes
 
 /**
  * What needs a look, the most urgent first: a danger or a problem a sensor reports, a door or window open for long, a

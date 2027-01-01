@@ -204,7 +204,7 @@ test('ids are escaped too, also where Home Assistant makes them itself', () => {
 
 test('an empty room only asks for an area when it has none', () => {
   const { d, cfg, c } = setup({ state: { room: 'room_01' } });
-  Object.assign(d.rooms.room_01, { lights: [], switches: [], climate: [], cameras: [], scenes: [], speakers: [], motion: null, history: null, missingAreas: [], missingEntities: [] });
+  Object.assign(d.rooms.room_01, { lights: [], switches: [], climate: [], cameras: [], scenes: [], speakers: [], motion: null, history: null, air: [], missingAreas: [], missingEntities: [] });
   cfg.rooms.room_01.areas = [];
   assert.match(roomSheet(c, 'room_01'), /Link a Home Assistant area/);
   cfg.rooms.room_01.areas = ['area_x'];

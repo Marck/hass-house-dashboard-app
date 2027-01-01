@@ -7,7 +7,8 @@ import { applyConfig, homeSummary, shownFloor } from '../../app/frontend/js/mode
 import { defaultLock } from '../../app/frontend/js/lock.js';
 import { defaultAccess } from '../../app/frontend/js/onboard.js';
 import { context } from '../../app/frontend/js/views/app.js';
-import { ageMotion, buildLive, applyStates, pickTarget, removeStates, kindOf, sunFrom, sunTimes, isOutside, personOf, roomIcon, shortName } from '../../app/frontend/js/live.js';
+import { ageMotion, buildLive, applyStates, pickTarget, removeStates, kindOf, sunFrom, sunTimes, isOutside, personOf, roomIcon } from '../../app/frontend/js/live.js';
+import { shortName } from '../../app/frontend/js/place.js';
 import { LAYOUTS, render, viewAll } from './helpers.js';
 import { resolveTheme } from '../../app/frontend/js/theme.js';
 
@@ -107,7 +108,7 @@ test('names from Home Assistant are shown as text, escaped, in every layout and 
           theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout, netWidth: 1000, view: 'home', room: null, roomCfg: false,
           settings: false, floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', device: null, evPeriod: 'day', menu: null,
           edit: false, planEdit: false, confirm: null, locked: false, pinPad: false, pinEntry: '', diag: null,
-          grouping: false, musicSel: null, musicPick: [], onboard: null, lang, lock: defaultLock(), access: defaultAccess(), ...state,
+          grouping: false, musicSel: null, musicPick: [], timers: [], onboard: null, lang, lock: defaultLock(), access: defaultAccess(), ...state,
         };
         const html = viewAll(context(s, d, createI18n(lang), cfg));
         assert.ok(!html.includes('<img'), `unescaped name: ${lang} ${layout} ${JSON.stringify(state)}`);
@@ -117,13 +118,13 @@ test('names from Home Assistant are shown as text, escaped, in every layout and 
       }
     }
   }
-  const home = viewAll(context({ ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'en', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
+  const home = viewAll(context({ ...JSON.parse('{}'), theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], timers: [], lang: 'en', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
   assert.ok(home.includes('Living room') && !home.includes('demo data'), 'nothing made up is left on the home screen');
 });
 
 test('the evening card and the watering card never show made-up data in a real house', () => {
   const { d, cfg } = live();
-  const home = () => viewAll(context({ theme: { mode: 'dark', manual: 'dark' }, sun: 'below', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', lang: 'en', locked: false, edit: false, planEdit: false, menu: null, onboard: null, settings: false, room: null, lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
+  const home = () => viewAll(context({ theme: { mode: 'dark', manual: 'dark' }, sun: 'below', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', timers: [], lang: 'en', locked: false, edit: false, planEdit: false, menu: null, onboard: null, settings: false, room: null, lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
   assert.ok(!/data-action="zone"|slot-irrigation/.test(home()), 'no watering without a device');
   assert.ok(!home().includes('Sun sets') && !home().includes('string-lights'), 'no sunset before Home Assistant gave one');
   assert.ok(!/data-arg="(outside-on|evening)"/.test(home()), 'no button for lights outside when there are none');
@@ -170,7 +171,7 @@ test('every mode Home Assistant has for a climate device draws its room, with on
   for (const mode of ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only', 'unavailable', 'something_new']) {
     const { d, cfg } = live();
     applyStates(d, { 'climate.heat': { s: mode, a: { hvac_modes: ['off', 'cool', 'fan_only', 'heat_cool'], fan_modes: ['auto', `Level ${EVIL}`], fan_mode: 'auto', current_temperature: 19, temperature: 21, min_temp: 7, max_temp: 30 }, lc: NOW } });
-    const html = viewAll(context({ theme: { mode: 'dark', manual: 'dark' }, sun: 'below', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', lang: 'en', locked: false, edit: false, planEdit: false, menu: null, onboard: null, settings: false, room: 'living', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
+    const html = viewAll(context({ theme: { mode: 'dark', manual: 'dark' }, sun: 'below', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', timers: [], lang: 'en', locked: false, edit: false, planEdit: false, menu: null, onboard: null, settings: false, room: 'living', lock: defaultLock(), access: defaultAccess() }, d, createI18n('en'), cfg));
     assert.ok(!html.includes('<img') && !/undefined|\[ac\./.test(html), mode);
     const offered = [...html.matchAll(/data-action="ac-mode" data-arg="climate.heat" data-val="([a-z_]+)"/g)].map((m) => m[1]);
     assert.deepEqual(offered, ['cool', 'fan', 'heat_cool'], mode);
@@ -206,7 +207,7 @@ const ODD_ATTRS = [{}, null, { current_temperature: null, temperature: null }, {
 test('no state or attribute Home Assistant can send breaks a screen or shows as 0, NaN or Infinity', () => {
   const s0 = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', netWidth: 1000, view: 'home', room: null, roomCfg: false, settings: false, floor: 'ground',
     netTab: 'network', netView: 'all', site: 'site_01', device: null, evPeriod: 'day', menu: null, edit: false, planEdit: false, confirm: null, locked: false,
-    pinPad: false, pinEntry: '', diag: null, grouping: false, musicSel: null, musicPick: [], onboard: null, lock: defaultLock(), access: defaultAccess() };
+    pinPad: false, pinEntry: '', diag: null, grouping: false, musicSel: null, musicPick: [], timers: [], onboard: null, lock: defaultLock(), access: defaultAccess() };
   const ids = Object.keys(STATES);
   for (const value of ODD) {
     for (const attrs of ODD_ATTRS) {
@@ -246,7 +247,7 @@ test('people show their zone only: home, away, another zone or unknown, no batte
     ['person.a', 'home', undefined], ['person.b', 'away', undefined], ['person.c', 'zone', `Work ${EVIL}`], ['person.d', 'unknown', undefined],
   ]);
   assert.ok(d.people.every((p) => p.battery === undefined));
-  const html = viewAll(context({ theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lang: 'nl', lock: defaultLock(), access: defaultAccess() }, d, createI18n('nl'), cfg));
+  const html = viewAll(context({ theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], timers: [], lang: 'nl', lock: defaultLock(), access: defaultAccess() }, d, createI18n('nl'), cfg));
   const people = html.slice(html.indexOf('<ul class="people"'), html.indexOf('</ul>', html.indexOf('<ul class="people"')));
   for (const word of ['thuis', 'onderweg', 'Work', 'onbekend', 'is-home', 'is-away', 'is-zone', 'is-unknown']) assert.ok(people.includes(word), word);
   assert.ok(!people.includes('person-batt') && !people.includes('<img'));
@@ -261,7 +262,7 @@ test('live: no car and no watering card, no settings for them and no offer of on
   const { d, cfg } = live();
   cfg.cards.energy = [...new Set([...cfg.cards.energy, 'ev'])];
   cfg.ev.map.power = 'sensor-02'; // a choice from the demo
-  const state = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_1', lock: { enabled: false }, access: defaultAccess(), night: {} };
+  const state = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', layout: 'desktop', floor: 'ground', netTab: 'network', netView: 'all', timers: [], site: 'site_1', lock: { enabled: false }, access: defaultAccess(), night: {} };
   const draw = (more) => viewAll(context({ ...state, ...more }, d, createI18n('en'), cfg));
   for (const edit of [false, true]) {
     assert.ok(!draw({ view: 'energy', edit }).includes('id="card-ev"'));
@@ -313,7 +314,7 @@ test('"motion recently" ends 10 minutes after the movement stopped, also without
 test('a live house without door sensors shows no doors: no chip, no door phrase, no legend entry, no door icons', () => {
   const registry = JSON.parse(JSON.stringify(REGISTRY));
   registry.entities = registry.entities.filter((e) => e.id !== 'binary_sensor.door');
-  const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lock: defaultLock(), access: defaultAccess() };
+  const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], timers: [], lock: defaultLock(), access: defaultAccess() };
   for (const [reg, doors] of [[registry, false], [REGISTRY, true]]) {
     const d = createFixture();
     buildLive(d, reg, JSON.parse(JSON.stringify(STATES)));
@@ -358,7 +359,7 @@ test('a room groups a device\'s entities under the device name, every layout and
   buildLive(d, registry, states);
   const cfg = defaultConfig(d);
   applyConfig(d, cfg);
-  const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', room: 'living', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], lock: defaultLock(), access: defaultAccess() };
+  const base = { theme: { mode: 'auto', manual: 'light' }, sun: 'above', view: 'home', room: 'living', floor: 'ground', netTab: 'network', netView: 'all', site: 'site_01', evPeriod: 'day', musicPick: [], timers: [], lock: defaultLock(), access: defaultAccess() };
   for (const lang of ['en', 'nl']) {
     for (const layout of LAYOUTS) {
       const html = viewAll(context({ ...base, layout, lang }, d, createI18n(lang), cfg));

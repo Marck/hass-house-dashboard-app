@@ -45,6 +45,7 @@ const MATRIX = [
   ['GET', `/api/ha/calendar?week=${thisMonday()}`, { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/calendar', { none: 401, device: 405, person: 405 }],
   ['GET', '/api/ha/forecast', { none: 401, device: 200, person: 200 }],
+  ['GET', '/api/ha/history?id=sensor.x', { none: 401, device: 200, person: 200 }], // only sensors in the states this caller gets
   ['GET', '/api/ha/helpers', { none: 401, device: 403, person: 200 }], // only for the household's settings
   ['GET', '/api/ha/waste', { none: 401, device: 200, person: 200 }], // the one calendar that is not private
   ['GET', '/api/config', { none: 401, device: 200, person: 200 }],
@@ -56,6 +57,7 @@ const MATRIX = [
   ['POST', '/api/command', { none: 401, device: 503, person: 503 }, { command: 'light.turn_on', entity: 'light.x' }],
   ['POST', '/api/lock', { none: 401, device: 200, person: 400 }, { action: 'unlock', method: 'hold' }],
   ['PUT', '/api/tablet/rights', { none: 401, device: 403, person: 403 }, { device: 'd1', rights: { lights: true } }],
+  ['PUT', '/api/tablet/rooms', { none: 401, device: 403, person: 403 }, { device: 'd1', rooms: ['room_01'] }],
   ['PUT', '/api/tablet/pin', { none: 401, device: 403, person: 403 }, { device: 'd1', which: 'household', pin: '123456' }],
   ['PUT', '/api/tablet/lock', { none: 401, device: 403, person: 403 }, { device: 'd1', lock: { idle: 5 } }],
   ['GET', '/api/tablet', { none: 401, device: 200, person: 200 }],
@@ -72,7 +74,7 @@ test('authorization matrix: every API route, every caller', async () => {
     session: (req) => CALLERS[req.headers['x-caller']] || null,
   };
   const configStore = createConfigStore({ store: jsonFile(join(dir, 'config.json')) });
-  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, avatars, cameras, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, history: { read: async () => ({ step: 1, series: {} }) }, avatars, cameras, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const call = (method, path, caller, body) => new Promise((done) => {
     const req = request({ host: '127.0.0.1', port: server.address().port, path, method, headers: { 'x-caller': caller, 'content-type': 'application/json' } }, (res) => { res.resume(); res.on('end', () => done(res.statusCode)); });

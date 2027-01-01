@@ -86,6 +86,20 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Timers, the air in a room, rights per room and larger text, 2027-01-01
+
+For v0.38.0, against a made-up live house, with a clock in the browser that can jump ahead.
+
+| Check | Result |
+|---|---|
+| Two timers, with and without a name, in Chrome | Count down in place, survive a reload, and say it over the whole screen with a sound for a minute. Somebody at the door goes first, then the timer is back. A finished timer wakes the night screen |
+| The day of a room, as a person and as a paired device | Lines with a gap where nothing was measured. The paired device gets no CO2 line without the household view |
+| A device limited to rooms, sent commands by hand | Refused outside its rooms, for what has no room, and for "everything off"; several lights at once switch only its own, and it says so |
+| The Safari 15.0 engine: a timer from start to end, the day of a room, the largest text, and 115 screens and buttons | Works, no script errors |
+| Every screen at 320 px, and at 390 and 820 px with the largest text | Nothing sticks out at the normal size. At the largest, one button text is 4 px wider than its button on a phone |
+
+Not checked: the sound on a real tablet or phone.
+
 ## Leaving, undo, the doorbell, favourites and helpers, 2027-01-01
 
 For v0.37.0, against a made-up live house with a doorbell, a camera beside it, on/off helpers and speakers that take an address.

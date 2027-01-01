@@ -18,6 +18,8 @@ export const signInPage = (me) => (me === undefined || (me && me.signedIn) ? nul
 
 /** The screens a device can start with, and after how long without a touch it goes back there. */
 export const START_VIEWS = ['home', 'energy', 'network'];
+/** How large the text is on this device: the factors are in tokens.css, boot.js sets them before the first paint. */
+export const TYPE_SIZES = ['normal', 'large', 'largest'];
 export const BACK_MS = 10 * 60_000;
 /** A paired device goes back unless it was told not to; somebody's own phone only when it was told to. */
 export const goesBack = (s) => (typeof s.back === 'boolean' ? s.back : Boolean(s.me && s.me.kind === 'device'));

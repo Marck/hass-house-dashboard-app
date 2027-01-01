@@ -5,9 +5,10 @@ import { rainAhead, comingHours } from '../weather.js';
 import { weatherText } from './parts.js';
 import { rainText } from './weather.js';
 import { ymd } from './calendar.js';
+import { timeLeft } from './timer.js';
 
 export function nightScreen(c, now = Date.now()) {
-  const { d, cfg, t, tx, f } = c;
+  const { s, d, cfg, t, tx, f } = c;
   const at = new Date(now);
   const inside = insideTemp(d.rooms);
   const outside = weatherText(c);
@@ -22,6 +23,7 @@ export function nightScreen(c, now = Date.now()) {
   const start = first && new Date(first.at);
   const waste = cfg.calendar && cfg.calendar.waste === null ? [] : (d.waste || []).filter((w) => w.date === ymd(day)).map((w) => (w.titleKey ? tx(w.titleKey) : w.title));
   const lines = [
+    ...[...s.timers].sort((a, b) => a.end - b.end).map((x) => `${x.name ? esc(x.name) : t('timer.title')} ${timeLeft(x)}`),
     rain && rain.kind !== 'dry' ? rainText(c, now) : '',
     first ? `${t(`night.${when}`)} <b>${f.time(start.getHours(), start.getMinutes())}</b> ${first.title ? esc(first.title) : t('cal.private')}` : '',
     waste.length ? t(`tonight.waste.${when}`, { what: waste.join(', ') }) : '',
