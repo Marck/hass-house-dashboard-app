@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { isMediaAddress as backendAddress } from '../../app/backend/commands.js';
 import { toCommand } from '../../app/frontend/js/command.js';
 import { edit, FAVS_MAX, isMediaAddress, normalizeConfig, serializeConfig } from '../../app/frontend/js/config.js';
-import { bellCamera, bellChoices, bellOf, rangAt } from '../../app/frontend/js/doorbell.js';
+import { bellBeside, bellCamera, bellChoices, bellOf, rangAt } from '../../app/frontend/js/doorbell.js';
 import { helperChoices, helpersNow } from '../../app/frontend/js/helpers.js';
 import { createI18n } from '../../app/frontend/js/i18n/index.js';
 import { context } from '../../app/frontend/js/views/app.js';
@@ -24,6 +24,19 @@ test('the doorbell: the one Home Assistant calls so, unless the household chose 
   assert.equal(bellOf(states, { doorbell: { bell: 'binary_sensor.visitor' } }), 'binary_sensor.visitor');
   assert.equal(bellOf(states, { doorbell: { bell: null } }), null);
   assert.equal(bellOf({ 'event.button': states['event.button'] }, {}), null, 'a button is no doorbell');
+});
+
+test('another choice than the doorbell Home Assistant names: the settings say so, because then nothing may ring', () => {
+  const states = { 'event.front': ring(at(0)), 'event.old_message': { s: 'unknown', a: {} } };
+  assert.equal(bellBeside(states, { doorbell: { bell: 'event.old_message' } }), 'event.front');
+  for (const doorbell of [undefined, {}, { bell: null }, { bell: 'event.front' }]) assert.equal(bellBeside(states, { doorbell }), null);
+  assert.equal(bellBeside({ 'event.old_message': states['event.old_message'] }, { doorbell: { bell: 'event.old_message' } }), null, 'there is no other');
+  const { d, cfg, s } = setup({ lang: 'en' });
+  Object.assign(d, { bellStates: states, bellChoices: [{ id: 'event.front', name: HOSTILE }, { id: 'event.old_message', name: 'Message' }] });
+  const shown = (doorbell) => bellSettings(context(s, d, createI18n('en'), { ...cfg, doorbell }));
+  assert.match(shown({ bell: 'event.old_message' }), /is-warn">Home Assistant calls .* the doorbell/);
+  assert.ok(!shown({ bell: 'event.old_message' }).includes(HOSTILE));
+  assert.doesNotMatch(shown({}), /is-warn">Home Assistant calls/);
 });
 
 test('a ring: a new moment that is now; not a restart, an old one, the same one again or another kind of event', () => {

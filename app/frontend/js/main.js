@@ -25,19 +25,19 @@ import {
 } from './lock.js';
 import { createConfigSync } from './sync.js';
 import { BUILD } from './build-info.js';
-import { startWith, signInPage, goesBack, timeToGoBack, BACK_MS, START_VIEWS, TYPE_SIZES } from './start.js';
+import { startWith, signInPage, goesBack, ringsAloud, timeToGoBack, BACK_MS, START_VIEWS, TYPE_SIZES } from './start.js';
 import { danger, dayAhead, NIGHT_CHOICES, rests } from './night.js';
 import { machineChoices, machinesNow } from './machines.js';
 import { parcelsNow } from './parcels.js';
 import { sunLeft } from './sunleft.js';
 import { readForecast } from './weather.js';
 import { nightScreen } from './views/night.js';
-import { bellCamera, bellChoices, bellOf, rangAt, RING_MS } from './doorbell.js';
+import { bellCamera, bellChoices, bellOf, rangAt, RING_GAP_MS, RING_MS, RING_TIMES } from './doorbell.js';
 import { helperChoices, helpersNow } from './helpers.js';
 import { leaveCommands, leavePicked, leaving } from './leave.js';
 import { ringScreen } from './views/ring.js';
 import { addTimer, CHIME_MS, cleanTimers, leftText, moreTime, ready, stopTimer } from './timers.js';
-import { chime, openSound } from './chime.js';
+import { chime, dingDong, openSound } from './chime.js';
 import { demoAir, readAir } from './air.js';
 import { readyScreen } from './views/timer.js';
 import { buildId, createUpdate, unused, CHECK_MS } from './update.js';
@@ -142,6 +142,7 @@ const s = {
   start: START_VIEWS.includes(prefs.start) ? prefs.start : 'home', // this device's start screen
   back: typeof prefs.back === 'boolean' ? prefs.back : null, // back to it after a while; null follows the kind of device (goesBack)
   night: NIGHT_CHOICES.includes(prefs.night) ? prefs.night : null, // when the night screen shows; null follows the kind of device (nightChoice)
+  ringSound: typeof prefs.ringSound === 'boolean' ? prefs.ringSound : null, // ring aloud when somebody is at the door; null follows the kind of device (ringsAloud)
   paired: loadJson(PAIRED_KEY) === true, // which kind this is, until the backend says so
   attnAll: false, // the attention card with everything in it
   type: TYPE_SIZES.includes(prefs.type) ? prefs.type : 'normal', // how large the text is on this device
@@ -228,7 +229,7 @@ let soonTimer = 0;
 let suppressClick = false; // the click that ends a pull is not a tap
 
 let drawn = prefs.drawn; // the theme last shown: the next visit starts with it (boot.js), before the sun is known
-const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), ...(s.type === 'normal' ? {} : { type: s.type }), drawn }));
+const savePrefs = () => saveJson(PREFS_KEY, JSON.stringify({ lang: s.lang, mode: s.theme.mode, manual: s.theme.manual, costSpan: s.costSpan, start: s.start, ...(s.back === null ? {} : { back: s.back }), ...(s.night === null ? {} : { night: s.night }), ...(s.ringSound === null ? {} : { ringSound: s.ringSound }), ...(s.type === 'normal' ? {} : { type: s.type }), drawn }));
 const saveDevice = () => saveJson(DEVICE_KEY, JSON.stringify({ lock: s.lock }));
 let setupState = s.onboard ? 'started' : 'done';
 const saveSetup = (state) => {
@@ -718,6 +719,13 @@ function stayAwake() {
 // ----- Somebody rings (doorbell.js) -----
 let ring = null; // { at, camera, test, used, shown }
 let ringTimer = 0;
+let ringSounds = 0;
+/** Ding dong, a few times, until the door is closed on the screen. */
+function soundRing(times) {
+  if (!ring || !times) return;
+  dingDong();
+  ringSounds = window.setTimeout(soundRing, RING_GAP_MS, times - 1);
+}
 /** The door over everything else, for a minute or until somebody closes it. It wakes the night screen, which comes back by itself. */
 function ringNow(at, test = false) {
   const used = ring ? ring.used : usedAt;
@@ -727,6 +735,8 @@ function ringNow(at, test = false) {
   showOver('screen/ring', () => ringScreen(context(s, d, i18n, cfg), ring));
   window.clearTimeout(ringTimer);
   ringTimer = window.setTimeout(closeRing, RING_MS);
+  window.clearTimeout(ringSounds);
+  if (ringsAloud(s)) soundRing(RING_TIMES);
 }
 function closeRing(byHand = false) {
   if (!ring) return;
@@ -735,6 +745,7 @@ function closeRing(byHand = false) {
   else if (usedAt === ring.shown) usedAt = ring.used;
   ring = null;
   window.clearTimeout(ringTimer);
+  window.clearTimeout(ringSounds);
   hideOver();
   readyShown = '';
   tickTimers(); // a timer that was ready meanwhile
@@ -1378,6 +1389,14 @@ const actions = {
   'start-back'() {
     s.back = !goesBack(s);
     savePrefs();
+  },
+  /** Turned on, it sounds at once: then somebody hears that this device can. */
+  'ring-sound'() {
+    s.ringSound = !ringsAloud(s);
+    savePrefs();
+    if (!s.ringSound) return;
+    openSound();
+    dingDong();
   },
   'type-size'(size) {
     if (!TYPE_SIZES.includes(size)) return;
@@ -2038,6 +2057,8 @@ document.addEventListener('pointerdown', () => {
   resetIdle();
   document.documentElement.classList.remove('is-night'); // a page that starts dark (boot.js) and has no house to show yet
 }, true);
+// A browser plays nothing before somebody touched the page: on a device that rings aloud every touch opens the way.
+['touchend', 'click'].forEach((type) => document.addEventListener(type, () => { if (ringsAloud(s)) openSound(); }, { capture: true, passive: true }));
 // The focus ring is for the keyboard: a touch hides it, a key brings it back (typing in a text field does not).
 document.addEventListener('pointerdown', () => document.documentElement.classList.add('by-touch'), true);
 document.addEventListener('keydown', (event) => {

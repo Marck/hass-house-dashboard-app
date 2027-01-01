@@ -23,5 +23,7 @@ export const TYPE_SIZES = ['normal', 'large', 'largest'];
 export const BACK_MS = 10 * 60_000;
 /** A paired device goes back unless it was told not to; somebody's own phone only when it was told to. */
 export const goesBack = (s) => (typeof s.back === 'boolean' ? s.back : Boolean(s.me && s.me.kind === 'device'));
+/** Whether this device rings aloud when somebody is at the door; null follows the kind of device: a phone has its own notification. */
+export const ringsAloud = (s) => (typeof s.ringSound === 'boolean' ? s.ringSound : Boolean(s.me && s.me.kind === 'device'));
 /** Whether it is time: once per touch, and never in the first-run setup, where somebody is halfway. */
 export const timeToGoBack = (s, { usedAt, backAt = 0, now = Date.now() }) => goesBack(s) && !s.onboard && backAt < usedAt && now - usedAt >= BACK_MS;

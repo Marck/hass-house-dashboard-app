@@ -86,9 +86,22 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## The sound of the doorbell, 2027-01-01
+
+For v0.43.0. The real backend with a made-up house that has a doorbell with two events and a camera, in Safari 15's engine, with a stand-in for the sound that, like a tablet, starts only after a touch.
+
+| Checked | Result |
+|---|---|
+| Another event chosen than the doorbell's own | Nothing rings, and the settings say that another one is the doorbell |
+| A paired device that may not see the camera | No ring |
+| A paired device that may | The door with its picture. No sound before the first touch; after it ding dong at once and again after 4 seconds, and quiet when the door is closed |
+| The sound turned off, and a phone | The door, and quiet. Turned on, it sounds at once |
+
+Not checked: the sound of a real tablet.
+
 ## The top of the page after a reload, 2027-01-01
 
-For v0.42.1. On a tablet with Safari 15 the top 512 pixels could stay empty after a reload, in 8 of 10 reloads, until somebody scrolled. It does not show in the Safari 15 engine on a computer, so only a real tablet can confirm the fix: reload ten times and do not touch the screen for 3 seconds each time.
+For v0.42.1. On a tablet with Safari 15 the top 512 pixels could stay empty after a reload, in 8 of 10 reloads, until somebody scrolled. It does not show in the Safari 15 engine on a computer, so a real tablet confirmed the fix: ten reloads without a touch for 3 seconds each, none with an empty top.
 
 Measured in that engine: before, the page was exactly as high as the screen until the house's data came; now it is higher from its first paint.
 
