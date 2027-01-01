@@ -81,7 +81,7 @@ Calendars (the Week card): the backend reads one week of events with a GET to Ho
 3. In Home Assistant, Settings, Integrations, add CalDAV with URL `https://caldav.icloud.com`, the account's email address and the app-specific password. Its calendars appear as `calendar.` entities.
 4. In the dashboard, a signed-in person opens Settings, Calendars, switches on the calendars to show and picks a colour for each.
 
-Waste: the evening card says what is collected today and tomorrow, from a calendar with one all-day event per collection, as the waste integrations for Home Assistant make. The dashboard takes the first calendar whose id contains afval, waste, garbage, trash, rubbish or recycl; choose another, or none, under Settings, Calendars. Every device shows it, also without a PIN, so choose a calendar with nothing else in it.
+Waste: the evening card says what is collected today and tomorrow, from a calendar with one all-day event per collection, as the waste integrations for Home Assistant make. The dashboard takes the first calendar whose id contains afval, waste, garbage, trash, rubbish or recycl; choose another, or none, under Settings, Household, Waste and parcels. Every device shows it, also without a PIN, so choose a calendar with nothing else in it.
 
 What the home screen shows without any setup, as soon as Home Assistant has it (no admin needed for any of it):
 
@@ -91,7 +91,7 @@ What the home screen shows without any setup, as soon as Home Assistant has it (
 | Appliances | A list helper (`input_select`), a sensor or a binary sensor whose id contains wash, dryer or dishwasher (or wasmachine, droger, vaatwasser) and status, state or cycle. Another one, such as the power sensor of a smart plug, can be chosen under Settings, Household, Appliances: above 10 W the appliance runs. Words it knows: on, running, washing, drying, finished, done, idle, off and the like, in English and Dutch; another word shows as it is |
 | Solar to spare | A power sensor for the grid, and one for the panels if there is one. It shows after a minute of at least 500 W going back, until it is less than 200 W |
 | Doorbell | An event with the device class `doorbell`. A doorbell that Home Assistant does not call so is chosen under Settings, Household, Doorbell: an event, or a sensor that goes on. The camera is the one of the same device, or a chosen one. Try it with the button there, then ring once: some doorbells send an event that is not a ring. A paired device shows the door only when its camera is visible to guests (the room's settings). It also rings aloud, unless that is off on the device. A browser plays nothing before somebody touched the page: after a reload, and an open screen reloads itself for a new version, touch the screen once |
-| Parcels | The count sensors of a parcel integration (unit `parcels`: incoming, awaiting pickup) and its time of the next delivery, as the ones for PostNL and DHL make. Switch it off under Settings, Household, Calendars |
+| Parcels | The count sensors of a parcel integration (unit `parcels`: incoming, awaiting pickup) and its time of the next delivery, as the ones for PostNL and DHL make. Switch it off under Settings, Household, Waste and parcels |
 
 Two more, set up by a person under Settings, Household:
 

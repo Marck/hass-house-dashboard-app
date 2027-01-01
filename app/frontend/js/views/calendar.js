@@ -96,6 +96,13 @@ export function calendarSettings(c) {
       ${toggle({ on, label: t('cal.showOf', { name }), action: 'cal-toggle', arg: cal.id })}${colours}</li>`;
   }).join('');
   const none = list.length ? '' : `<p class="muted">${t('cal.noneInHa')}</p>`;
+  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}</section>`;
+}
+
+/** What the evening card says: the waste that is collected and the parcels on their way. Nothing when there is neither. */
+export function eveningSettings(c) {
+  const { d, cfg, t } = c;
+  const list = d.calendars || [];
   // Which one says when waste is collected, for the evening card of every device.
   const waste = cfg.calendar && 'waste' in cfg.calendar ? cfg.calendar.waste : 'auto';
   const named = (id) => { const cal = list.find((x) => x.id === id); return cal ? esc(cal.nameKey ? c.tx(cal.nameKey) : cal.name) : ''; };
@@ -104,5 +111,5 @@ export function calendarSettings(c) {
     ...list.map((cal) => ({ value: cal.id, label: named(cal.id), selected: waste === cal.id }))];
   const parcels = d.parcels && d.parcels.known ? `<div class="tile ed-row"><span class="ic-box">${icon('box')}</span><span class="ed-name"><b>${t('settings.parcels')}</b><small>${t('settings.parcels.hint')}</small></span>${toggle({ on: cfg.parcels !== false, label: t('settings.parcels'), action: 'parcels-toggle' })}</div>` : '';
   const bins = list.length ? `<div class="tile ed-row ed-wrap"><span class="ic-box">${icon('trash')}</span><span class="ed-name"><b>${t('settings.waste')}</b><small>${t('settings.waste.hint')}</small></span>${select({ label: t('settings.waste'), input: 'waste-calendar', options })}</div>` : '';
-  return `<section id="set-calendars">${eyebrow(t('settings.calendars'))}<p class="muted">${t('settings.calendars.hint')}</p><ul class="ed-list">${rows}</ul>${none}${bins}${parcels}</section>`;
+  return bins || parcels ? `<section id="set-evening">${eyebrow(t('settings.evening'))}${bins}${parcels}</section>` : '';
 }

@@ -9,7 +9,7 @@ import { THEMES, themeChoice } from '../theme.js';
 import { SIGNIN_MODES, PAIR_DEMO_CODE, isLastStep, stepsOf, deviceOnly } from '../onboard.js';
 import { act, toggle, seg, eyebrow, roomNameRaw, floorName } from './parts.js';
 import { netViews } from '../config.js';
-import { START_VIEWS, TYPE_SIZES, goesBack, ringsAloud } from '../start.js';
+import { START_VIEWS, TYPE_SIZES, goesBack } from '../start.js';
 import { DARK_HOURS, NIGHT_CHOICES, nightChoice } from '../night.js';
 
 const row = (ic, title, help, control, cls = '') => `<div class="tile ed-row${cls}"><span class="ic-box">${icon(ic)}</span>
@@ -32,17 +32,19 @@ export function deviceChoices({ s, t }) {
 
 /** Where this device starts, and whether it goes back there by itself (BACK_MS, main.js). */
 export function startChoices(c) {
-  const { s, cfg, t, f } = c;
+  const { s, cfg, t } = c;
   const views = START_VIEWS.filter((view) => view !== 'network' || netViews(cfg).length);
   return `<section>${eyebrow(t('settings.start'))}
     ${seg(t('settings.start'), views.map((view) => ({ label: t(`nav.${view}`), on: s.start === view, attrs: act('start-view', view) })), 'seg-full')}
     <div class="tile ed-row"><span class="ed-name"><b>${t('settings.back')}</b><small>${t('settings.back.hint')}</small></span>
-      ${toggle({ on: goesBack(s), label: t('settings.back'), action: 'start-back' })}</div>
-    <p class="field-label">${t('settings.night')}</p>
+      ${toggle({ on: goesBack(s), label: t('settings.back'), action: 'start-back' })}</div></section>`;
+}
+
+/** When this device goes dark by itself (night.js). */
+export function nightChoices({ s, t, f }) {
+  return `<section id="set-night">${eyebrow(t('settings.night'))}
     ${seg(t('settings.night'), NIGHT_CHOICES.map((choice) => ({ label: t(`settings.night.${choice}`), on: nightChoice(s) === choice, attrs: act('night-choice', choice) })), 'seg-full')}
-    <p class="menu-note">${t('settings.night.hint', { from: f.time(DARK_HOURS.from, 0), to: f.time(DARK_HOURS.to, 0) })}</p>
-    <div class="tile ed-row"><span class="ed-name"><b>${t('settings.ringSound')}</b><small>${t('settings.ringSound.hint')}</small></span>
-      ${toggle({ on: ringsAloud(s), label: t('settings.ringSound'), action: 'ring-sound' })}</div></section>`;
+    <p class="menu-note">${t('settings.night.hint', { from: f.time(DARK_HOURS.from, 0), to: f.time(DARK_HOURS.to, 0) })}</p></section>`;
 }
 
 /** The real connection of a live backend. It is set up on the server, so there is nothing to press. */
