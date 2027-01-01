@@ -108,7 +108,7 @@ function useCost(d, cfg, slot, span) {
   if (!m) return { value: null, currency: '' };
   if (m.per !== null) return priced(m.per === perOf(d, slot) ? m.value : null, m.currency);
   // A sensor counts one span only: what this month cost says nothing about today.
-  const own = costSpan(cfg, slot);
+  const own = m.of || costSpan(cfg, slot);
   if (own !== span) return { value: null, currency: m.currency, only: own };
   // It may count what was fed back as positive or as negative.
   return { value: m.value === null ? null : (slot === 'feed' ? 0 - Math.abs(m.value) : m.value), currency: m.currency };

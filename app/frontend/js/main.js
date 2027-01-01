@@ -10,14 +10,14 @@ import { resolveTheme, themeChoice, themePref, THEMES, SUN_STATES } from './them
 import { attention, commands, applyConfig, isScript, readOnlyEntity, shownFloor } from './model.js';
 import { musicCommands, groupable, stepVolume, target, tempGroup } from './music.js';
 import { needsOnboarding, startOnboarding, isLastStep, moveStep, toggleRoom, applyOnboarding, normalizeAccess, SIGNIN_MODES, DEVICE_STEPS, deviceOnly } from './onboard.js';
-import { CARDS, COST_PERIODS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside } from './config.js';
+import { CARDS, COST_PERIODS, defaultConfig, normalizeConfig, parseConfig, serializeConfig, edit, netViews, entityOption, homePlace, planBeside, planItems } from './config.js';
 import { appView, context } from './views/app.js';
 import { markBlocked } from './views/lock.js';
 import { SETTINGS_TABS, SETTINGS_AT } from './views/editor.js';
 import { climateVisual, climateStatus } from './views/room.js';
 import { EV_PERIODS } from './views/ev.js';
 import { roomNameRaw } from './views/parts.js';
-import { planFree } from './views/plangrid.js';
+import { lampStepped, planFree } from './views/plangrid.js';
 import { enableDrag } from './drag.js';
 import {
   LOCK_SCOPES, LOCK_METHODS, LOCK_IDLE_MINUTES, HOLD_MS, PIN_LENGTH, PIN_TRIES, PIN_WAIT_MS,
@@ -146,11 +146,13 @@ const s = {
   attnAll: false, // the attention card with everything in it
   type: TYPE_SIZES.includes(prefs.type) ? prefs.type : 'normal', // how large the text is on this device
   costSpan: COST_PERIODS.includes(prefs.costSpan) ? prefs.costSpan : 'day', // what the costs card counts, remembered on this device
+  costBar: null, // the bar on that card that says what it cost
   calWeek: 0, // the Week card's week, counted from the current one (-1 to 4)
   menu: null,
   edit: false, // card layout edit mode
   planEdit: false, // floors and rooms editor
   planItem: null, // the room or part chosen on its grid
+  planLamp: null, // the lamp chosen in that room
   houseEdit: false, // what the house on the Energy screen looks like
   roomy: true, // wide enough for cards on both sides of the floor plan
   confirm: null, // a destructive action waiting for its second tap
@@ -201,6 +203,7 @@ let lastSheet = null;
 let pageAt = null; // where the page behind the open sheet was: { view, y }
 let focusNext = null;
 let airOf = null; // the room whose day of air was asked for (loadAir)
+let costsAsked = false; // whether the energy screen asked for what the days before cost (loadCosts)
 let scrollNext = null; // a selector the next render brings into view
 let sheetTop = false; // the next render starts the open sheet at its top
 let sheetScroll = 0; // how far the sheet was scrolled, also while a PIN pad is in its place
@@ -479,6 +482,8 @@ function route({ background = false } = {}) {
   s.room = sub && sub !== 'settings' && ROOM_VIEWS.includes(s.view) && d.rooms[sub] ? sub : null;
   s.roomCfg = Boolean(s.room && match[3]) && !s.locked;
   if (s.room !== airOf) loadAir();
+  if (s.view === 'energy' && !costsAsked) loadCosts();
+  costsAsked = s.view === 'energy';
   s.diag = s.settings ? diagnostics() : null;
   if (!s.settings) s.pinNew = '';
   if (s.room) s.floor = d.rooms[s.room].floor;
@@ -1183,7 +1188,14 @@ const actions = {
   'cost-span'(arg) {
     if (!COST_PERIODS.includes(arg)) return;
     s.costSpan = arg;
+    s.costBar = null;
     savePrefs();
+    loadCosts();
+  },
+  /** One day or month of the bars, by its place; the same one again, or none, leaves it. */
+  'cost-bar'(arg) {
+    const i = arg === '' ? null : Number(arg);
+    s.costBar = Number.isInteger(i) && i !== s.costBar ? i : null;
   },
 
   // ----- Card layout -----
@@ -1224,6 +1236,26 @@ const actions = {
   },
   'plan-pick'(id) {
     s.planItem = s.planItem === id ? null : id;
+    s.planLamp = null;
+  },
+  /** A lamp of the chosen room: gets a place where its light shows now, or is chosen to move. */
+  'lamp-pick'(id) {
+    const room = d.rooms[s.planItem];
+    if (!room || !room.lights.includes(id)) return;
+    const hung = Boolean(((cfg.rooms[s.planItem] || {}).lamps || {})[id]);
+    s.planLamp = hung && s.planLamp === id ? null : id;
+    if (!hung && edit.placeLamp(cfg, s.planItem, id, [(room.lights.indexOf(id) + 1) / (room.lights.length + 1), 0.78])) commit();
+  },
+  'lamp-step'(id, dir) {
+    const at = ((cfg.rooms[s.planItem] || {}).lamps || {})[id];
+    const item = at && planItems(cfg, d, cfg.floors.find((fl) => fl.rooms.includes(s.planItem))).find((x) => x.id === s.planItem);
+    const to = item && lampStepped(at, item.pos, dir);
+    if (to && edit.placeLamp(cfg, s.planItem, id, to)) commit();
+  },
+  'lamp-off'(id) {
+    if (!edit.placeLamp(cfg, s.planItem, id, null)) return;
+    s.planLamp = null;
+    commit();
   },
   'plan-step'(id, step) {
     if (edit.stepItem(cfg, d, id, step)) commit();
@@ -1934,6 +1966,13 @@ enableDrag(root, {
     render();
   },
   planFree: (id, pos) => planFree(cfg, d, id, pos),
+  lamp(id, at) {
+    if (!s.planEdit || s.locked || !edit.placeLamp(cfg, s.planItem, id, at)) return false;
+    s.planLamp = id;
+    commit();
+    render();
+    return true;
+  },
   plan(id, pos) {
     if (!(s.planEdit || s.houseEdit) || s.locked) return false;
     s.planItem = id;
@@ -2307,7 +2346,7 @@ function liveMessage(key) {
 
 // What a step of taking in data leaves when it fails: nothing. The cards that need it say so; old values, or the
 // demo's, would look like the house as it is.
-const NO_ENERGY = { energy: null, utilities: null, used: null, costs: null, energySensors: {}, money: {} };
+const NO_ENERGY = { energy: null, utilities: null, used: null, costs: null, costOf: null, energySensors: {}, money: {} };
 const NO_ROOMS = { floors: [], rooms: {} };
 
 /** The energy screen from the live states and the backend's totals (energy-live.js). */
@@ -2352,6 +2391,18 @@ function loadEnergy() {
     if (liveState.ready) liveSchedule();
     return true;
   });
+}
+
+/** What the days and months before cost, for the bars on the costs card, while the energy screen shows. */
+function loadCosts() {
+  if (!liveState.on || s.view !== 'energy') return;
+  const span = s.costSpan;
+  ask(`/api/ha/costs?span=${span}`, (body) => {
+    if (!body || body.span !== span) return false;
+    d.costHistory = { ...d.costHistory, ...body };
+    renderSoon();
+    return true;
+  }, 'costs');
 }
 
 /** The calendars Home Assistant has, for the settings (live only; the demo has its own). */
@@ -2679,7 +2730,7 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
     setInterval(loadNetwork, 60_000);
     d.calendars = []; // the demo's calendars never show in a live house
     d.waste = []; // nor what it says is collected; before the first answer, which may come before the house itself
-    Object.assign(d, { forecast: null, airLines: {}, sunLeft: null, machines: [], parcels: null, demoFavs: [], demoHelpers: [], helpers: [] });
+    Object.assign(d, { costHistory: null, forecast: null, airLines: {}, sunLeft: null, machines: [], parcels: null, demoFavs: [], demoHelpers: [], helpers: [] });
     loadCalendars();
     setInterval(loadWeek, 60_000);
     loadWaste();
@@ -2688,6 +2739,8 @@ const askInfo = () => window.fetch('/api/info', { credentials: 'same-origin', ca
     setInterval(loadForecast, 15 * 60_000);
     loadAir();
     setInterval(loadAir, 5 * 60_000);
+    loadCosts();
+    setInterval(loadCosts, 10 * 60_000);
     // The clock and "motion recently" move on in a quiet house too.
     setInterval(() => { if (liveState.ready) liveSchedule(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadWeek(); });

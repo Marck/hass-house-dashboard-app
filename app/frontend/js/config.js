@@ -123,10 +123,22 @@ const defaultCosts = () => ({
   fee: { amount: null, per: 'kwh', entity: null },
 });
 
+/** A place in a room's drawing: parts of its width and depth, each 0 to 1. */
+const spot = (v) => {
+  const at = Array.isArray(v) ? v.slice(0, 2) : [];
+  return at.length === 2 && at.every((x) => typeof x === 'number' && x >= 0 && x <= 1) ? at.map((x) => Math.round(x * 100) / 100) : null;
+};
+const LAMPS_MAX = 60;
+/** The lamps of a room with a place of their own on the floor plan: { entity id: [across, down] }, or nothing. */
+function normalizeLamps(raw) {
+  const all = Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([id, at]) => isId(id) && spot(at)).slice(0, LAMPS_MAX);
+  return all.length ? { lamps: Object.fromEntries(all.map(([id, at]) => [id, spot(at)])) } : {};
+}
+
 export function defaultConfig(d) {
   const rooms = {};
   Object.keys(d.roomDefs).forEach((id) => {
-    rooms[id] = { label: '', areas: [...d.roomDefs[id].areas], include: [...(d.roomDefs[id].include || [])], exclude: [] };
+    rooms[id] = { label: '', areas: [...d.roomDefs[id].areas], include: [...(d.roomDefs[id].include || [])], exclude: [], ...normalizeLamps(d.roomDefs[id].lamps) };
   });
   const cards = {};
   Object.keys(CARDS).forEach((view) => {
@@ -263,7 +275,7 @@ export function normalizeConfig(raw, d) {
       const label = cleanLabel(r.label);
       if (!label && !d.roomDefs[id]) return false; // a custom room needs a name
       const pos = gridPos(r.pos);
-      rooms[id] = { label, areas: ids(r.areas), include: ids(r.include), exclude: ids(r.exclude), ...(ROOM_LOOKS.includes(r.look) ? { look: r.look } : {}), ...(pos ? { pos } : {}) };
+      rooms[id] = { label, areas: ids(r.areas), include: ids(r.include), exclude: ids(r.exclude), ...(ROOM_LOOKS.includes(r.look) ? { look: r.look } : {}), ...(pos ? { pos } : {}), ...normalizeLamps(r.lamps) };
       return true;
     });
   });
@@ -701,6 +713,21 @@ export const edit = {
     if (!fl) return false;
     fl.parts = fl.parts.filter((p) => p.id !== id);
     if (!fl.parts.length) delete fl.parts;
+    return true;
+  },
+  /** Hangs a lamp on its own place in the room's drawing (spot above), nearest to it inside the room; without one it is taken away. */
+  placeLamp(cfg, roomId, lampId, at) {
+    const room = cfg.rooms[roomId];
+    const old = room && room.lamps ? room.lamps[lampId] : null;
+    if (!room || (!at && !old)) return false;
+    if (!at) {
+      delete room.lamps[lampId];
+      if (!Object.keys(room.lamps).length) delete room.lamps;
+      return true;
+    }
+    const to = isId(lampId) ? spot(at.map((v) => Math.max(0, Math.min(1, v)))) : null;
+    if (!to || (old && old.join() === to.join())) return false;
+    room.lamps = { ...room.lamps, [lampId]: to };
     return true;
   },
   /** How a room is drawn, and with that whether it is outside. '' is by its name. */

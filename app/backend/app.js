@@ -187,7 +187,7 @@ const THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
 // Browsers keep to https for a year once they saw this over https (sign-in needs https, see auth.js).
 const HSTS = 'max-age=31536000';
 
-export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, history = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
+export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, history = null, costHistory = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
   // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
   if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
@@ -349,6 +349,14 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
       const snap = energy.snapshot();
       if (!snap) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       return send(res, 200, TYPES['.json'], JSON.stringify(snap), { 'Cache-Control': 'no-store' });
+    }
+    // What the days and months before cost, for the costs card (cost-history.js): as private as the totals above.
+    if (energy && costHistory && pathname === '/api/ha/costs') {
+      const span = url.searchParams.get('span');
+      if (!['day', 'month', 'year'].includes(span)) return send(res, 400, TYPES['.json'], '{"error":"span"}', { 'Cache-Control': 'no-store' });
+      const body = await costHistory.read(span);
+      if (!body) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
+      return send(res, 200, TYPES['.json'], JSON.stringify({ span, ...body }), { 'Cache-Control': 'no-store' });
     }
     if (pathname.startsWith('/api/')) return send(res, 404, TYPES['.json'], '{"error":"not found"}');
 

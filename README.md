@@ -6,7 +6,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 
 ## Features
 
-- **Home:** people, status chips, a floor plan per floor with lights, motion, doors and warnings, and cards for lights and climate, music and the evening, which also says what waste is collected tomorrow and which parcels are on their way.
+- **Home:** people, status chips, a floor plan per floor with lights, motion, doors and warnings, and lamps on their own place that a tap switches, and cards for lights and climate, music and the evening, which also says what waste is collected tomorrow and which parcels are on their way.
 - **Weather:** when it starts or stops raining, the next twelve hours and the coming days.
 - **Appliances:** what the washing machine, dryer and dishwasher do, and when solar power goes back to the grid: a good moment to start one.
 - **Night screen:** a device nobody touches goes dark at night and shows only the clock, the temperatures and what matters tomorrow. A tap brings the dashboard back; smoke, gas or a leak does too.
@@ -18,7 +18,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
 - **Music:** one card for every speaker that plays, with tabs or a list, speaker groups, temporary groups and a stop casting button per target. Favourite stations have a button of their own.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
-- **Energy:** property overview, battery, daily balance with the use at night, what today, this month or this year cost, consumption, and in the demo an EV charging card.
+- **Energy:** property overview, battery, daily balance with the use at night, what today, this month or this year cost, with bars per day or month beside last year, consumption, and in the demo an EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
 - **Yours to arrange:** floors, rooms, the areas and entities behind each room, the shape of each floor with its terrace, stairs, garden and more (linked to a Home Assistant area or just drawn), the place of every card, and the house on the energy screen, all from the UI.
 - **For any screen in the house:** a tablet on the wall or the table, a computer or a phone. It works from Safari 15 on; a phone gets a layout without the large artwork.
@@ -74,7 +74,7 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | Language button, top right | Switches between EN and NL at once |
 | Theme button | Light, Dark or Automatic (dark while the sun is down). On a phone, language and theme are in the settings |
 | Edit layout, left of the language button | Move cards by dragging or with buttons, also to another column or row; hide and restore cards; reset the layout (a second tap confirms); open the data sources |
-| Edit, in the floor plan card | Add, rename, reorder and remove floors and rooms; move rooms between floors; arrange a floor seen from above: drag and resize rooms, and add a terrace, balcony, garden, pool, stairs, hallway, carport or shed. Link such a part to a Home Assistant area and it becomes that room, with its devices; choose per room what it looks like and with that whether it is outside |
+| Edit, in the floor plan card | Add, rename, reorder and remove floors and rooms; move rooms between floors; arrange a floor seen from above: drag and resize rooms, and add a terrace, balcony, garden, pool, stairs, hallway, carport or shed. Hang the lamps of the chosen room on their own place, and a tap on the floor plan switches them; a lamp without a place stays a small dot. Link a part to a Home Assistant area and it becomes that room, with its devices; choose per room what it looks like and with that whether it is outside |
 | Edit house, on the energy screen | Arrange the plot seen from above: drag the house and everything around it to its place and resize it; add gardens (front, back or both), terraces, paths, a pool, trees, hedges, an extension, sheds, a carport and solar panels on the ground; name them; choose which roofs have solar panels and which gardens have watering; choose floors and roof, and turn the drawing. A garden, terrace, path, pool, extension, shed or carport can open a room: it then lights up when a lamp there is on |
 | Room settings, in a room | Name, floor, linked Home Assistant areas, and which entities the room shows |
 | Settings, the gear at the top right | Three tabs. This device: language, theme, the size of the text, the start screen, whether it goes back there after 10 minutes without a touch and the night screen (both on by default on a paired device), and child lock. Household and Maintenance: which calendars the Week card shows and their colours, which calendar says when waste is collected, whether parcels show, which appliances the home screen has, which scenes and helpers have a button, the doorbell and its camera, the UniFi and Zigbee network sources, which speakers, speaker groups and favourite stations the music card has, export and import, diagnostics, how fast the device is, and the version and commit that is running |
@@ -92,6 +92,8 @@ The `uv` script also prints an address for a tablet or phone on the same network
 
 The card shows **Today**, **This month** or **This year**, always until now, with the dates beside its title. Each device remembers its choice. A line that Home Assistant has not counted for the whole period says from which day it has ("from 12 Mar").
 
+Below the amounts are bars: under Today the last 31 days, under This month the last 13 months, and under This year each month of it, with last year's in grey beside it. Tap one, or use the arrows, for its amount. They are counted from Home Assistant's own long-term statistics, so they go back as far as those do; a day or month of which a part is missing has no bar.
+
 Under Settings, Household, Costs, every item takes its amount from Home Assistant or from what you type:
 
 | Item | Choices |
@@ -101,13 +103,13 @@ Under Settings, Household, Costs, every item takes its amount from Home Assistan
 | Supply charges, grid charges, water standing charge, energy tax reduction | A helper or sensor, or typed: per day, month or year |
 
 - **Automatic** uses the prices in Home Assistant's Energy settings (Settings, Dashboards, Energy), also when they change during the day. This is the best choice when they are there.
-- **A price** is multiplied by what was used in the period, always as the price is now. Only Automatic knows what it was before.
+- **A price** is multiplied by what was used in the period, always as the price is now. Only Automatic knows what it was before, so with a price the bars of the past are at today's price too. The fixed costs always are.
 - **A sensor with an amount** needs a currency as its unit and counts one period: a day, a month or a year, starting at 0 again each time. The dashboard takes the period from its name ("Monthly gas cost"), and you can change it. Under the other two periods the card says so and shows no total.
 - **A helper** is a number helper (Settings, Devices and services, Helpers) with a currency (EUR) or a price (EUR/kWh, EUR/m³, EUR/month) as its unit. When the unit does not name the period, the dashboard takes it from the name ("per month", "per jaar"); check it in the settings, which show the amount as it counts.
 
 The card shows once electricity, gas, water or what was fed back has an amount. The dashboard holds no rates of its own, so none can become outdated.
 
-Prices as on a Dutch bill: per kWh and m³ enter what you really pay, including energy tax and VAT (water: including tap water tax and VAT). For the return to the grid, enter the compensation per kWh. While net metering applies (until 1 January 2027), a returned kWh is worth the full price, as long as you return less than you use in a year.
+Prices as on a Dutch bill: per kWh and m³ enter what you really pay, including energy tax and VAT (water: including tap water tax and VAT). For the return to the grid, enter the compensation per kWh. Net metering, which made a returned kWh worth the full price, ended on 1 January 2027.
 
 Feed-in costs get their own line and can be more than the compensation. Leave them empty when the price in Home Assistant already has them taken off. The fixed costs count for every day of the period, today included; the energy tax reduction goes off the total.
 

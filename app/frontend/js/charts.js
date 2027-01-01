@@ -97,6 +97,47 @@ export function outageBars(values, labels) {
   return `<svg class="chart chart-bars" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${bars}</svg><div class="chart-days" aria-hidden="true">${days}</div>`;
 }
 
+const STEPS = [1, 2, 3, 4, 5, 6, 8, 10];
+/** The round number a scale ends on: 0, or the first of 1, 2, 3 ... 10, 20, 30 ... that `v` fits under. */
+export function roundTop(v) {
+  if (!(v > 0)) return 0;
+  const ten = 10 ** Math.floor(Math.log10(v));
+  return STEPS.find((step) => step * ten >= v * 0.9999) * ten;
+}
+
+/**
+ * Columns that stand on zero, or hang below it. `bars`: [{ value, part, before: { value, part } }], a value is null for
+ * none; `part` is one that is not whole. `on` is the chosen one. `tap(i)`: the attributes of the strip over column i,
+ * as wide as its place and as high as the chart.
+ */
+export function columns(bars, { on = null, label = '', tap = () => '' } = {}) {
+  const w = 360;
+  const h = 112;
+  const all = bars.flatMap((b) => [b, b.before]).filter((b) => b && Number.isFinite(b.value)).map((b) => b.value);
+  const top = roundTop(Math.max(0, ...all));
+  const low = 0 - Math.max(0, ...all.map((v) => 0 - v));
+  const y = (v) => 1 + ((top - v) / (top - low || 1)) * (h - 2);
+  const slot = w / bars.length;
+  const pair = bars.some((b) => b.before);
+  const wide = Math.min(18, pair ? (slot - 6) / 2 : slot - Math.max(2, slot * 0.28));
+  // Round where the value ends, flat on zero.
+  const column = (b, x, cls) => {
+    if (!b || !Number.isFinite(b.value) || !b.value) return '';
+    const end = y(b.value);
+    const r = Math.min(3, wide / 2, Math.abs(end - y(0)));
+    const inside = end + (b.value > 0 ? r : 0 - r);
+    return `<path class="col${cls}${b.part ? ' is-part' : ''}" d="M${x.toFixed(1)} ${y(0).toFixed(1)}V${inside.toFixed(1)}Q${x.toFixed(1)} ${end.toFixed(1)} ${(x + r).toFixed(1)} ${end.toFixed(1)}H${(x + wide - r).toFixed(1)}Q${(x + wide).toFixed(1)} ${end.toFixed(1)} ${(x + wide).toFixed(1)} ${inside.toFixed(1)}V${y(0).toFixed(1)}Z"/>`;
+  };
+  const marks = bars.map((b, i) => {
+    const mid = (i + 0.5) * slot;
+    const chosen = i === on ? ' is-on' : '';
+    return pair ? column(b.before, mid - wide - 1, ` is-before${chosen}`) + column(b, mid + 1, chosen) : column(b, mid - wide / 2, chosen);
+  }).join('');
+  const strips = bars.map((b, i) => `<rect class="col-tap" x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${h}" ${tap(i)}/>`).join('');
+  return `<svg class="chart chart-cols" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}" focusable="false">
+    <line class="col-top" x1="0" x2="${w}" y1="${y(top).toFixed(1)}" y2="${y(top).toFixed(1)}"/>${marks}<line class="col-zero" x1="0" x2="${w}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>${strips}</svg>`;
+}
+
 /** Horizontal meter, used for data volume and consumer shares. */
 export function meter(value, max, cls = '') {
   const pct = clamp((value / max) * 100, 0, 100);

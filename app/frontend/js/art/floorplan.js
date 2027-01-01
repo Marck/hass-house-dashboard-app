@@ -2,8 +2,8 @@
 // configured rooms (see planlayout.js); it is a schematic, not a real home layout.
 import { esc, pts } from '../util.js';
 import { icon } from '../icons.js';
-import { act, roomName, floorNameRaw } from '../views/parts.js';
-import { roomSummary, lightState } from '../model.js';
+import { act, roomName, roomNameRaw, floorNameRaw } from '../views/parts.js';
+import { roomSummary, lightState, readOnlyEntity } from '../model.js';
 import { playingRooms } from '../music.js';
 import { backToFront, liesLow, overlaps } from '../plan.js';
 import { iso, groundEllipse, percent } from './iso.js';
@@ -11,6 +11,8 @@ import { iso, groundEllipse, percent } from './iso.js';
 const W = 1000;
 /** Room above the floor for the pins that float over it. */
 const PIN_SPACE = 74;
+/** About how far above its room the round of such a pin is. */
+const PIN_DOT = 45;
 const MAX_UNIT = 60;
 /** How high a room's block is, and how far outside ground lies below its top. */
 const THICK = 0.62;
@@ -139,6 +141,25 @@ function shadow(P, items) {
   }).join(''))).join('');
 }
 
+/** As large as a finger needs, but not over the next lamp or the room's own button: nearer than that, its target is smaller. */
+const FINGER = 44;
+const LEAST = 24;
+
+/**
+ * The lamps with a place of their own, as buttons that switch them. One that this dashboard may not switch is only
+ * drawn. `bulbs`: [{ id, at: [x, y] on the drawing, state, room }], all of a floor's. `pins`: where the rooms' buttons are.
+ */
+function bulbButtons(c, bulbs, pins, H) {
+  const { d, t, tx } = c;
+  return bulbs.map((b) => {
+    const near = Math.min(...bulbs.filter((o) => o !== b).map((o) => o.at).concat(pins).map(([x, y]) => Math.hypot(x - b.at[0], y - b.at[1])));
+    const place = `data-style="left:${percent(b.at[0], W)};top:${percent(b.at[1], H)};width:max(${LEAST}px, min(${FINGER}px, ${percent(near, W)}))"`;
+    const name = esc(`${roomNameRaw(c, b.room)}, ${tx(d.lights[b.id].nameKey)}`);
+    if (readOnlyEntity(d, b.id)) return `<span class="bulb is-${b.state}" role="img" aria-label="${name}, ${t(`light.state.${b.state}`)}" ${place}><i>${icon('bulb')}</i></span>`;
+    return `<button type="button" class="bulb is-${b.state}" aria-pressed="${b.state === 'on'}" aria-label="${name}"${b.state === 'unavailable' ? ' aria-disabled="true"' : ''} ${place} ${act('light', b.id)}><i>${icon('bulb')}</i></button>`;
+  }).join('');
+}
+
 export function floorplan(c, floor) {
   const { d, s, t, f } = c;
   const rooms = floor.rooms.map((id) => ({ id, kind: 'room', pos: d.rooms[id].geom, room: d.rooms[id] }));
@@ -162,6 +183,8 @@ export function floorplan(c, floor) {
   let shapes = '';
   let outlines = '';
   let pins = '';
+  const bulbs = [];
+  const pinned = [];
 
   backToFront(items).forEach((item) => {
     const { pos: [x, y, w, depth], pos, room } = item;
@@ -210,8 +233,19 @@ export function floorplan(c, floor) {
       const [hx, hy] = [x + w * 0.3, y + depth]; // over the neighbours, so an open door is never hidden
       outlines += shape('plan-door', [P(hx, hy, z), P(hx + 0.2, hy + 0.72, z), P(hx + 0.2, hy + 0.72, z + 0.9), P(hx, hy, z + 0.9)]);
     }
+    const own = (c.cfg.rooms[item.id] || {}).lamps || {};
     room.lights.forEach((lid, i, all) => {
-      if (lightState(d, lid) !== 'on') return;
+      const state = lightState(d, lid);
+      if (own[lid]) {
+        const [u, v] = own[lid];
+        const at = P(x + w * u, y + depth * v, roof ? SHED_ROOF[0] + (SHED_ROOF[1] - SHED_ROOF[0]) * v : z);
+        bulbs.push({ id: lid, at, state, room: item.id });
+        if (state !== 'on') return;
+        const [rx, ry] = groundEllipse(0.55, unit);
+        marks += `<ellipse class="plan-glow" cx="${at[0].toFixed(1)}" cy="${at[1].toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"/>`;
+        return;
+      }
+      if (state !== 'on') return;
       const [lx, ly] = P(x + (w * (i + 1)) / (all.length + 1), y + depth * 0.78, roof ? SHED_ROOF[1] + 0.1 : z);
       marks += `<circle class="plan-lamp" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5"/>`;
     });
@@ -226,6 +260,7 @@ export function floorplan(c, floor) {
     shapes += `<g class="${classes.join(' ')}" data-action="room" data-arg="${esc(item.id)}">${ground}${marks}</g>`;
     if (sum.attention) outlines += shape('plan-attn', roof ? [P(x, y, SHED_ROOF[0]), P(x + w, y, SHED_ROOF[0]), P(x + w, y + depth, SHED_ROOF[1]), P(x, y + depth, SHED_ROOF[1])] : top(z));
 
+    pinned.push([cx, cy], ...(small ? [] : [[cx, cy - PIN_DOT]]));
     const name = roomName(c, item.id);
     const temp = room.temp === undefined ? '' : f.temp(room.temp, 0);
     const status = roomStatusText(c, item.id);
@@ -237,6 +272,6 @@ export function floorplan(c, floor) {
 
   return `<div class="plan-art">
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('plan.artLabel', { floor: floorNameRaw(c, floor) })}">${GRADIENTS}${shadow(P, items.filter((i) => i.kind !== 'stairs'))}${shapes}${outlines}</svg>
-    ${pins}
+    ${pins}${bulbButtons(c, bulbs, pinned, H)}
   </div>`;
 }

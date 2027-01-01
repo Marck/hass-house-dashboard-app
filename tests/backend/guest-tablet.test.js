@@ -191,18 +191,18 @@ test('a tablet learns of a script only when a person made a button of it', async
   }
 });
 
-test('a room does not tell a tablet which private entities a person put in it or left out', async () => {
+test('a room does not tell a tablet which private entities a person put in it, left out or gave a place', async () => {
   const h = await house();
   try {
     const rooms = {
-      room_a: { label: 'A', areas: ['a'], include: ['camera.nursery', 'light.lamp', 'script.report'], exclude: ['lock.front', 'light.other'] },
+      room_a: { label: 'A', areas: ['a'], include: ['camera.nursery', 'light.lamp', 'script.report'], exclude: ['lock.front', 'light.other'], lamps: { 'light.nursery_indicator': [0, 0], 'light.lamp': [0.5, 1] } },
       room_b: { label: 'B', areas: [], include: ['light.other'], exclude: [] },
     };
     const config = { version: 1, floors: [], rooms };
     assert.equal((await h.ask('PUT', '/api/config', 'person', { revision: 0, config })).status, 200);
     const seen = await h.ask('GET', '/api/config', 'tablet');
     assert.deepEqual(named(seen.text, PRIVATE), []);
-    assert.deepEqual(seen.body.config.rooms, { room_a: { label: 'A', areas: ['a'], include: ['light.lamp'], exclude: ['light.other'] }, room_b: rooms.room_b });
+    assert.deepEqual(seen.body.config.rooms, { room_a: { label: 'A', areas: ['a'], include: ['light.lamp'], exclude: ['light.other'], lamps: { 'light.lamp': [0.5, 1] } }, room_b: rooms.room_b });
     assert.equal(seen.body.view, 'guest');
     assert.deepEqual((await h.ask('GET', '/api/config', 'person')).body.config, config, 'a person gets all of it');
   } finally {

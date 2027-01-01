@@ -165,7 +165,7 @@ test("today's totals come from Home Assistant with fixed parameters, and are ser
   }
 });
 
-test('a statistic that began this year gives its first day, asked once a day; without those days there is no month or year', async () => {
+test('a statistic that began this year or last gives its first day, asked once a day; without those days there is no month or year', async () => {
   const day = (y, m, d) => Date.UTC(y, m, d) - 3_600_000; // midnight in a zone one hour ahead of UTC
   const FIRST = { 'sensor.gas_total': day(2026, 2, 12), 'sensor.gas_cost': day(2026, 9, 7), 'sensor.water_total': day(2024, 5, 1), 'sensor.import_t1': day(2026, 0, 1), 'sensor.import_t2': day(2025, 11, 20) };
   const asked = [];
@@ -192,10 +192,10 @@ test('a statistic that began this year gives its first day, asked once a day; wi
     return { energy, snap: energy.snapshot() };
   };
   const { energy, snap } = await load();
-  assert.deepEqual(snap.since, { 'sensor.gas_total': FIRST['sensor.gas_total'], 'sensor.gas_cost': FIRST['sensor.gas_cost'], 'sensor.import_t1': FIRST['sensor.import_t1'] }, 'not what began before this year');
+  assert.deepEqual(snap.since, { 'sensor.gas_total': FIRST['sensor.gas_total'], 'sensor.gas_cost': FIRST['sensor.gas_cost'], 'sensor.import_t1': FIRST['sensor.import_t1'], 'sensor.import_t2': FIRST['sensor.import_t2'] }, 'not what began before last year');
   assert.deepEqual(asked[0].statistic_ids.slice().sort(), costIds({ ...shapePrefs(PREFS), costs: snap.costs }).sort());
-  assert.equal(asked[0].start_time, '2025-12-01T00:00:00.000Z', 'from before the year began in any time zone');
-  assert.deepEqual(asked.slice(1).map((p) => [p.period, p.statistic_ids.length]), Array(3).fill(['day', 1]));
+  assert.equal(asked[0].start_time, '2024-12-01T00:00:00.000Z', 'from before last year began in any time zone');
+  assert.deepEqual(asked.slice(1).map((p) => [p.period, p.statistic_ids.length]), Array(4).fill(['day', 1]));
   assert.ok(asked.slice(1).every((p) => Date.parse(p.end_time) - Date.parse(p.start_time) === 32 * 86_400_000));
 
   // The next load asks again only for what had nothing yet.
@@ -227,7 +227,8 @@ test('a statistic that began this year gives its first day, asked once a day; wi
   const next = energy.snapshot();
   energy.start();
   await until(() => energy.snapshot() !== next);
-  assert.deepEqual(energy.snapshot().since, {}, 'all of them began before 2027');
+  assert.deepEqual(energy.snapshot().since, { 'sensor.gas_total': FIRST['sensor.gas_total'], 'sensor.gas_cost': day(2026, 4, 3), 'sensor.import_t1': FIRST['sensor.import_t1'] }, 'last year has bars of its own, the year before has not');
+  assert.equal(asked.findLast((p) => p.period === 'month').start_time, '2025-12-01T00:00:00.000Z');
   energy.stop();
 
   broken = true;

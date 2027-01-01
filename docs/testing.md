@@ -86,6 +86,23 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Costs as bars, and lamps on the floor plan, 2027-01-01
+
+For v0.40.0, against a made-up live house with statistics per day and month that begin halfway last year.
+
+| Check | Result |
+|---|---|
+| The bars of the three spans, at five sizes, light and dark, in Chrome | Nothing sticks out. A tap chooses a bar and the arrows step through them; a month that was not counted from its start has no bar |
+| A lamp: hung, dragged, dragged far outside its room, moved with the buttons, then switched on the plan | Stays inside its room; one command per tap. On a locked device it is dimmed, and a tap sends nothing |
+| The same by touch in the Safari 15.0 engine | Works, no script errors |
+| A lamp dragged by touch, in Chrome at 1180 and 390 px | Follows the finger; the page does not scroll along |
+| The floor editor at 320 px with the largest text | Nothing sticks out, every button at least 44 px |
+| Every screen at 320 px, and at 390 px with the largest text | Nothing sticks out or is cut off |
+
+A lamp close to another lamp or to its room's own button gets a smaller target than 44 px, and never less than 24 px: otherwise they would cover each other.
+
+Not checked: dragging with a finger on a real tablet.
+
 ## Earlier settings, and when something is away, 2027-01-01
 
 For v0.39.0, against a made-up live house. Between the browser and the server stood a door that could be shut, answer 503 as an ingress with nobody behind it, or stay silent.

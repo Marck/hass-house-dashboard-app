@@ -1,7 +1,8 @@
 // Screen C: energy and property overview.
 import { icon } from '../icons.js';
 import { anchors, chipStyle, propertyArt } from '../art/property.js';
-import { sparkline, socChart, rings, meter, batteryArt } from '../charts.js';
+import { sparkline, socChart, rings, meter, batteryArt, columns, roundTop } from '../charts.js';
+import { costBars } from '../cost-bars.js';
 import { costsIn, givenCost, spanDays, spanStart, usedIn } from '../costs.js';
 import { COST_PERIODS } from '../config.js';
 import { esc } from '../util.js';
@@ -251,6 +252,46 @@ function costUse({ d, cfg, t, tn, f }, item, span, now) {
   return [same && f.unit(used.value, used.unit, used.unit === 'm³' ? 2 : 1), since && t('costs.since', { date: f.date(since, 'short') }), item.now && t('costs.priceNow')].filter(Boolean).join(', ');
 }
 
+/** The days or months before as bars, under the amount (cost-bars.js). Tap one, or step to it, and it says what it cost. */
+function costChart(c, span, now, currency) {
+  const { s, d, cfg, t, f } = c;
+  const got = costBars(d, cfg, span, now);
+  if (!got) return '';
+  const { bars, mean, past } = got;
+  const money = (b) => (b.value === null ? t('state.unavailable') : `<b>${f.money(b.value, currency)}</b>${b.since ? ` ${t('costs.since', { date: f.date(b.since, 'short') })}` : ''}`);
+  const on = bars[s.costBar] ? s.costBar : null;
+  const name = ({ at, running }) => {
+    if (span === 'day') return running ? t('costs.span.day') : `${f.weekday(at.getDay())} ${f.date(at, 'short')}`;
+    return span === 'month' ? `${f.month(at)} ${at.getFullYear()}` : f.month(at);
+  };
+  const say = () => {
+    if (on !== null) {
+      const { ahead, before } = bars[on];
+      const last = before ? `${t('costs.bars.before')} ${money(before)}` : '';
+      return `${name(bars[on])}${ahead ? '' : `: ${money(bars[on])}`}${last && `, ${last}`}`;
+    }
+    if (mean !== null) return f.rich('costs.bars.mean', { money: f.money(mean, currency) });
+    return past ? `${f.rich('costs.bars.past', { money: f.money(past.value, currency) })} (${spanText(c, span, past.end)})` : t('costs.bars.tap');
+  };
+  // The buttons pass by what is not known, and the running one: that is the amount above.
+  const stops = bars.flatMap((b, i) => ((b.value !== null && !b.running) || (b.before && b.before.value !== null) ? [i] : []));
+  const back = stops.filter((i) => on === null || i < on).pop();
+  const next = on === null ? undefined : stops.find((i) => i > on);
+  const step = (to, off, key, name) => `<button type="button" class="icon-btn is-small" aria-label="${t(key)}" ${act('cost-bar', to === undefined ? '' : String(to))}${off ? ' disabled' : ''}>${icon(name)}</button>`;
+  const label = t(`costs.bars.${span}`);
+  const drawn = bars.map((b) => ({ value: b.value, part: Boolean(b.running || b.since), before: b.before && { value: b.before.value, part: Boolean(b.before.since) } }));
+  const top = roundTop(Math.max(0, ...drawn.flatMap((b) => [b.value, b.before ? b.before.value : null]).filter(Number.isFinite)));
+  const under = span === 'day'
+    ? `<div class="col-ends" aria-hidden="true"><span>${f.date(bars[0].at, 'short')}</span><span>${f.date(bars[15].at, 'short')}</span><span>${t('costs.span.day')}</span></div>`
+    : `<div class="chart-days" aria-hidden="true">${bars.map((b) => `<span>${f.month(b.at, 'narrow')}</span>`).join('')}</div>`;
+  const years = span === 'year' ? `<span class="col-key"><i class="is-before"></i>${now.getFullYear() - 1}<i></i>${now.getFullYear()}</span>` : '';
+  return `<div class="cost-bars">
+    <p class="col-head"><span>${label}</span>${years}${top ? `<span>${f.money(top, currency, Number.isInteger(top) ? 0 : 2)}</span>` : ''}</p>
+    ${columns(drawn, { on, label: `${t('costs.title')}, ${label}`, tap: (i) => act('cost-bar', String(i)) })}${under}
+    <div class="col-step">${step(back, back === undefined, 'costs.bars.back', 'back')}<p aria-live="polite">${say()}</p>${step(next, on === null, 'costs.bars.next', 'chevron')}</div>
+  </div>`;
+}
+
 /** What today, this month or this year cost. Only with an amount from Home Assistant; while the layout is edited it says how to get one. */
 function costsCard(c) {
   const { s, d, cfg, t, f } = c;
@@ -268,6 +309,7 @@ function costsCard(c) {
     ${seg(t('costs.span'), spans, 'seg-full')}
     ${costs.total === null ? '' : `<p class="big">${money(costs.total)}</p>`}
     <ul class="balance-list">${rows.join('')}</ul>
+    ${costChart(c, span, now, costs.currency)}
     ${costs.rows.some((r) => r.since) ? `<p class="muted">${t('costs.partly')}</p>` : ''}
     ${costs.rows.every((r) => r.slot !== 'fixed') ? `<p class="muted">${t('costs.useOnly')}</p>` : ''}
   </section>`;
