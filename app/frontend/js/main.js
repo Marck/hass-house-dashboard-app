@@ -186,7 +186,7 @@ const s = {
   pin6: null, // the 6-digit pad: { mode: 'household' | 'unlock' | 'set', device, which, entry, first }
   tabletOpen: null, // the tablet whose lock and rights a person has open in the settings
   camTick: 0, // camera snapshots on screen are fetched again each time this changes
-  facesGone: [], // people whose picture did not come; asked for again after a while
+  picturesGone: [], // addresses of people's pictures and covers that did not come; asked for again after a while
 };
 s.locked = s.lock.enabled;
 const d = createFixture();
@@ -1091,7 +1091,7 @@ const actions = {
   },
   fav(favId, id) {
     const fav = cfg.music.favs.find((x) => x.id === favId);
-    if (fav && d.speakers[id]) Object.assign(d.speakers[id], { state: 'playing', titleKey: { text: fav.name }, artistKey: null, art: null });
+    if (fav && d.speakers[id]) Object.assign(d.speakers[id], { state: 'playing', titleKey: { text: fav.name }, artistKey: null, art: null, cover: null });
   },
   'fav-add'() {
     const wrong = edit.addFavourite(cfg, s.favForm.name, s.favForm.url);
@@ -2004,22 +2004,22 @@ window.setInterval(() => {
   s.camTick += 1;
   images.forEach((img) => { img.src = img.src.replace(/([?&]t=)\d+/, `$1${s.camTick}`); });
 }, CAMERA_REFRESH_MS);
-// A person whose picture does not come (Home Assistant restarts) shows the icon until it does.
-const FACE_RETRY_MS = 60_000;
-function faceGone(id) {
-  if (s.facesGone.includes(id)) return;
-  s.facesGone = [...s.facesGone, id];
+// A person's picture or a cover that does not come (Home Assistant restarts) leaves the icon until it does.
+const PICTURE_RETRY_MS = 60_000;
+function pictureGone(src) {
+  if (s.picturesGone.includes(src)) return;
+  s.picturesGone = [...s.picturesGone, src];
   renderSoon();
   window.setTimeout(() => {
-    s.facesGone = s.facesGone.filter((other) => other !== id);
+    s.picturesGone = s.picturesGone.filter((other) => other !== src);
     renderSoon();
-  }, FACE_RETRY_MS);
+  }, PICTURE_RETRY_MS);
 }
 // A snapshot that fails (camera off, private again) shows "camera off" instead of a broken image.
 document.addEventListener('error', (event) => {
   const img = event.target;
   if (img && img.matches && img.matches('img[data-cam]')) img.parentNode.classList.add('is-off');
-  if (img && img.matches && img.matches('.avatar img')) faceGone(img.src.split('/').pop());
+  if (img && img.matches && img.matches('.avatar img, .cover img')) pictureGone(img.getAttribute('src'));
 }, true);
 document.addEventListener('load', (event) => {
   const img = event.target;

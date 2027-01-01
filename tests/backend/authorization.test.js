@@ -28,6 +28,7 @@ const ha = {
 const calendars = { week: async (ids, monday) => ({ week: monday.toISOString().slice(0, 10), events: [], unavailable: [] }) };
 const thisMonday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const avatars = { get: async () => ({ type: 'image/png', body: Buffer.from([1]), etag: '"e"' }) };
+const covers = avatars;
 const cameras = { get: async () => ({ type: 'image/jpeg', body: Buffer.from([1]) }) };
 
 // Every route the backend answers under /api, with what each caller gets.
@@ -41,6 +42,7 @@ const MATRIX = [
   ['GET', '/api/ha/network', { none: 401, device: 403, person: 200 }],
   ['GET', '/api/ha/avatar/person.p', { none: 401, device: 403, person: 200 }],
   ['GET', '/api/ha/camera/camera.c', { none: 401, device: 403, person: 200 }],
+  ['GET', '/api/ha/cover/media_player.x', { none: 401, device: 200, person: 200 }], // as the title of the song, in the states
   ['GET', '/api/ha/calendars', { none: 401, device: 403, person: 200 }],
   ['GET', `/api/ha/calendar?week=${thisMonday()}`, { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/calendar', { none: 401, device: 405, person: 405 }],
@@ -77,7 +79,7 @@ test('authorization matrix: every API route, every caller', async () => {
     session: (req) => CALLERS[req.headers['x-caller']] || null,
   };
   const configStore = createConfigStore({ store: jsonFile(join(dir, 'config.json')) });
-  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, history: { read: async () => ({ step: 1, series: {} }) }, energy: { snapshot: () => null }, costHistory: { read: async () => ({ days: {} }) }, avatars, cameras, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, history: { read: async () => ({ step: 1, series: {} }) }, energy: { snapshot: () => null }, costHistory: { read: async () => ({ days: {} }) }, avatars, covers, cameras, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const call = (method, path, caller, body) => new Promise((done) => {
     const req = request({ host: '127.0.0.1', port: server.address().port, path, method, headers: { 'x-caller': caller, 'content-type': 'application/json' } }, (res) => { res.resume(); res.on('end', () => done(res.statusCode)); });

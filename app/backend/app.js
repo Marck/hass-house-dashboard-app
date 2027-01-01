@@ -187,7 +187,20 @@ const THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
 // Browsers keep to https for a year once they saw this over https (sign-in needs https, see auth.js).
 const HSTS = 'max-age=31536000';
 
-export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, history = null, costHistory = null, avatars = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
+/** A picture from picture.js, or 404 without one. */
+function sendPicture(req, res, image) {
+  if (!image) return send(res, 404, TYPES['.json'], '{"error":"no picture"}', { 'Cache-Control': 'no-store' });
+  // Revalidated on every use, behind the sign-in check: a removed device stops
+  // showing a picture at once instead of keeping a cached copy.
+  const cache = { 'Cache-Control': 'private, no-cache', ETag: image.etag };
+  if (String(req.headers['if-none-match'] || '').split(',').map((v) => v.trim()).includes(image.etag)) {
+    res.writeHead(304, { ...HEADERS, ...cache });
+    return res.end();
+  }
+  return send(res, 200, image.type, image.body, cache);
+}
+
+export function createHandler({ mode, root, hsts = false, auth = null, ha = null, energy = null, history = null, costHistory = null, avatars = null, covers = null, cameras = null, calendars = null, configStore = null, commands = null, log = console }) {
   // With sign-in there is always a lock: without a store it lives in memory, with commands off (fail closed).
   if (auth && !commands) commands = createCommands({ ha, enabled: false, log });
   // The frontend names its own build (Settings, About); this says what the server runs.
@@ -324,16 +337,12 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
     }
     if (ha && avatars && pathname.startsWith('/api/ha/avatar/')) {
       const path = ha.personPicture(pathname.slice('/api/ha/avatar/'.length));
-      const image = path ? await avatars.get(path) : null;
-      if (!image) return send(res, 404, TYPES['.json'], '{"error":"no picture"}', { 'Cache-Control': 'no-store' });
-      // Revalidated on every use, behind the sign-in check above: a removed device
-      // stops showing a picture at once instead of keeping a cached copy.
-      const cache = { 'Cache-Control': 'private, no-cache', ETag: image.etag };
-      if (String(req.headers['if-none-match'] || '').split(',').map((v) => v.trim()).includes(image.etag)) {
-        res.writeHead(304, { ...HEADERS, ...cache });
-        return res.end();
-      }
-      return send(res, 200, image.type, image.body, cache);
+      return sendPicture(req, res, path ? await avatars.get(path) : null);
+    }
+    // The cover of what a speaker plays: for everyone who gets that speaker's state, which has the title.
+    if (ha && covers && pathname.startsWith('/api/ha/cover/')) {
+      const id = pathname.slice('/api/ha/cover/'.length);
+      return sendPicture(req, res, full || !commands.isPrivate(id) ? await covers.get(id) : null);
     }
     if (ha && pathname === '/api/ha/network') {
       const network = ha.network();

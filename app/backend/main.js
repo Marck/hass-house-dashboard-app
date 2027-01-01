@@ -25,6 +25,7 @@ import { createHistory } from './history.js';
 import { createCostHistory } from './cost-history.js';
 import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
+import { createCovers } from './cover.js';
 import { createCalendars } from './calendar.js';
 import { createConfigStore, machineIds, mappedIds, chosenIds } from './config-store.js';
 import { createConfigHistory } from './config-history.js';
@@ -36,6 +37,7 @@ let ha = null;
 let energy = null;
 let avatars = null;
 let cameras = null;
+let covers = null;
 let calendars = null;
 let configStore = null;
 let commands = null;
@@ -58,6 +60,7 @@ try {
     energy = createEnergy({ ha, onIds: () => ha.resend() });
     avatars = createAvatars(haConfig);
     cameras = createCameras(haConfig);
+    covers = createCovers({ ...haConfig, mark: ha.playerCover });
     calendars = createCalendars(haConfig);
   }
   if (sign.mode === 'hass' && config.mode !== 'live') throw new Error('AUTH_MODE=hass needs DASHBOARD_MODE=live');
@@ -93,7 +96,7 @@ const costStats = () => {
   return snap && [...new Set([...costIds(snap), ...own.filter((id) => typeof id === 'string' && id.startsWith('sensor.'))])];
 };
 
-const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, costHistory: ha ? createCostHistory({ ha, ids: costStats }) : null, history: ha ? createHistory({ ha }) : null, avatars, cameras, calendars, configStore, commands }));
+const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, costHistory: ha ? createCostHistory({ ha, ids: costStats }) : null, history: ha ? createHistory({ ha }) : null, avatars, covers, cameras, calendars, configStore, commands }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {

@@ -7,7 +7,7 @@ import { createServer, request } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startFakeHa, TOKEN } from './fake-ha.js';
+import { startFakeHa, STATES, TOKEN } from './fake-ha.js';
 import { createHandler } from '../../app/backend/app.js';
 import { createHa, haSettings } from '../../app/backend/ha.js';
 import { createConfigStore } from '../../app/backend/config-store.js';
@@ -23,7 +23,8 @@ const CALLERS = {
 };
 
 async function world() {
-  const fake = await startFakeHa();
+  const cover = '/api/media_player_proxy/media_player.one?token=player-token-not-real&cache=0123';
+  const fake = await startFakeHa({ states: { ...STATES, 'media_player.one': { s: 'playing', a: { media_title: 'Song', entity_picture: cover }, lc: 1 }, 'media_player.two': { s: 'playing', a: { entity_picture: 'https://covers.example.invalid/two' }, lc: 1 } } });
   const dir = mkdtempSync(join(tmpdir(), 'leak-'));
   const ha = createHa({ ...haSettings({ HASS_URL: `http://127.0.0.1:${fake.port}`, HASS_TOKEN: TOKEN }), log: quiet });
   const configStore = createConfigStore({ store: jsonFile(join(dir, 'config.json')) });
@@ -56,7 +57,7 @@ test('no credential, context or Home Assistant address in any answer or stream e
   const w = await world();
   try {
     assert.ok(w.ha.states(), 'states loaded from the fake Home Assistant');
-    const leaks = [TOKEN, 'cam-token-not-real', 'user-not-real', 'ctx1', 'ctx2', `127.0.0.1:${w.fake.port}`, 'camera_proxy', 'access_token', 'entity_picture'];
+    const leaks = [TOKEN, 'cam-token-not-real', 'user-not-real', 'ctx1', 'ctx2', `127.0.0.1:${w.fake.port}`, 'camera_proxy', 'access_token', 'entity_picture', 'media_player_proxy', 'player-token-not-real', 'covers.example.invalid'];
     const routes = ['/api/info', '/api/me', '/api/ha', '/api/ha/states', '/api/ha/registry', '/api/ha/network', '/api/ha/calendars', '/api/ha/waste', '/api/ha/forecast', '/api/ha/helpers', '/healthz/data', '/api/config', '/api/tablet', '/api/ha/stream'];
     let answered = 0;
     for (const caller of Object.keys(CALLERS)) {

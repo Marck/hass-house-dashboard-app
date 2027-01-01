@@ -35,11 +35,13 @@ function media(c, p) {
   return { title: t(p.titleKey || 'music.noTitle'), artist: cfg.music.show.includes('artist') && p.artistKey ? t(p.artistKey) : '' };
 }
 
+/** The cover of what it plays. The icon stays behind it while it loads, and shows when there is none or it does not come. */
 function cover(c, tg, cls = '') {
   if (!c.cfg.music.show.includes('artwork')) return '';
   const p = tg.player;
   const art = isActive(p) && p.art ? ` art-${p.art}` : ' is-empty';
-  return `<span class="cover${cls}${art}">${icon(tg.kind === 'speaker' ? 'music' : 'speakers')}</span>`;
+  const img = isActive(p) && p.cover && !(c.s.picturesGone || []).includes(p.cover) ? `<img src="${esc(p.cover)}" alt="" width="84" height="84" decoding="async">` : '';
+  return `<span class="cover${cls}${art}">${icon(tg.kind === 'speaker' ? 'music' : 'speakers')}${img}</span>`;
 }
 
 /** Name, room and playback state of a target on one line. */
