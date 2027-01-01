@@ -3,6 +3,9 @@ import { nameText } from './util.js';
 
 /** How long the picture of the door stays by itself. */
 export const RING_MS = 60_000;
+/** The sound: this many times, this far apart. */
+export const RING_TIMES = 3;
+export const RING_GAP_MS = 4000;
 // A ring older than this is not shown: Home Assistant restarted, or this device was away for a while.
 const FRESH_MS = 2 * 60_000;
 const BELL = /(door_?bell|deurbel|visitor|bezoeker|_ring(ing)?$|ding)/;
@@ -13,6 +16,12 @@ const own = (cfg, key) => (cfg.doorbell || {})[key];
 export function bellOf(states, cfg) {
   if (own(cfg, 'bell') !== undefined) return own(cfg, 'bell');
   return Object.keys(states).filter((id) => id.startsWith('event.') && states[id].a && states[id].a.device_class === 'doorbell').sort()[0] || null;
+}
+
+/** What Home Assistant calls a doorbell while the household chose something else: that may be why nothing rings. */
+export function bellBeside(states, cfg) {
+  const found = own(cfg, 'bell') ? bellOf(states, {}) : null;
+  return found && found !== own(cfg, 'bell') ? found : null;
 }
 
 /** The camera at the door: the household's choice, or the one of the doorbell's own device. Null when this screen may not see it. */

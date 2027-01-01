@@ -1,7 +1,7 @@
 // Somebody rings: the door over everything else, and in the settings which doorbell and which camera that are.
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { bellCamera, bellOf } from '../doorbell.js';
+import { bellBeside, bellCamera, bellOf } from '../doorbell.js';
 import { act, eyebrow, select, showId } from './parts.js';
 
 /** `ring`: { at (ms), camera, test }. */
@@ -28,7 +28,9 @@ export function bellSettings(c) {
   const camera = bellCamera(d, cfg, bell);
   const cams = [{ value: 'auto', label: t('ring.cameraAuto'), selected: own.camera === undefined }, { value: '', label: t('ring.cameraNone'), selected: own.camera === null }]
     .concat(cameras.map((id) => ({ value: id, label: esc(tx(d.cameras[id].nameKey)), selected: id === own.camera })));
-  const found = own.bell === undefined ? `<p class="muted">${bell ? t('ring.found', { name: (choices.find((x) => x.id === bell) || {}).name || bell }) : t('ring.notFound')}</p>` : '';
+  const nameOf = (id) => (choices.find((x) => x.id === id) || {}).name || id;
+  const beside = bellBeside(d.bellStates || {}, cfg);
+  const found = beside ? `<p class="menu-note is-warn">${t('ring.beside', { name: nameOf(beside) })}</p>` : own.bell === undefined ? `<p class="muted">${bell ? t('ring.found', { name: nameOf(bell) }) : t('ring.notFound')}</p>` : '';
   return `<section id="set-bell">${eyebrow(t('ring.setTitle'))}<p class="muted">${t('ring.hint')}</p>
     <label class="field ed-gap"><span>${t('ring.bell')}</span>${select({ label: t('ring.bell'), input: 'bell', options: bells })}</label>${found}
     <label class="field ed-gap"><span>${t('ring.camera')}</span>${select({ label: t('ring.camera'), input: 'bell-camera', options: cams })}</label>
