@@ -2,7 +2,8 @@
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { bellBeside, bellCamera, bellOf } from '../doorbell.js';
-import { act, eyebrow, select, showId } from './parts.js';
+import { ringsAloud } from '../start.js';
+import { act, eyebrow, select, showId, toggle } from './parts.js';
 
 /** `ring`: { at (ms), camera, test }. */
 export function ringScreen({ s, d, t, tx, f }, ring) {
@@ -11,6 +12,13 @@ export function ringScreen({ s, d, t, tx, f }, ring) {
   const picture = !cam ? '' : `<div class="ring-cam"><img src="/api/ha/camera/${esc(ring.camera)}?w=1280&amp;t=${s.camTick}" alt="${t('ring.picture', { name: tx(cam.nameKey) })}" data-cam="${esc(ring.camera)}"><p>${t('ring.noPicture')}</p></div>`;
   return `<div class="ring-in"><p class="ring-title">${icon('bell')}<b id="ring-title">${t(ring.test ? 'ring.test' : 'ring.title')}</b><span>${f.time(at.getHours(), at.getMinutes())}</span></p>
     ${picture}<button type="button" class="btn btn-solid ring-close" data-action="ring-close">${icon('close')}<span>${t('common.close')}</span></button></div>`;
+}
+
+/** Settings, This device: whether it rings aloud. */
+export function bellSound({ s, t }) {
+  return `<section id="set-bell-sound">${eyebrow(t('ring.setTitle'))}
+    <div class="tile ed-row"><span class="ed-name"><b>${t('settings.ringSound')}</b><small>${t('settings.ringSound.hint')}</small></span>
+      ${toggle({ on: ringsAloud(s), label: t('settings.ringSound'), action: 'ring-sound' })}</div></section>`;
 }
 
 /** Settings: what tells that somebody rings, and the camera that shows the door. */

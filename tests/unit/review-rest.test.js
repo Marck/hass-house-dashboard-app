@@ -126,3 +126,21 @@ test('the speaker tabs wrap instead of scrolling out of view', () => {
   assert.match(render(), /class="seg seg-wrap music-tabs"/);
   assert.doesNotMatch(css.match(/\.music-tabs \{[^}]*\}/)[0], /nowrap|overflow/);
 });
+
+test('every setting is under a heading that says what it is', () => {
+  const clean = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim();
+  const headings = (tab, lang) => {
+    const html = render({ lang, state: { settings: true, settingsTab: tab } });
+    const sections = html.slice(html.indexOf('id="sheet-title"')).split('<section').slice(1);
+    return sections.map((section) => {
+      const [, title, rest] = section.match(/^[^>]*>\s*(<div class="eyebrow[\s\S]*?<\/div>|<h3[\s\S]*?<\/h3>)([\s\S]*)/) || [];
+      assert.ok(title, `${tab}: a section without a heading: ${section.slice(0, 90)}`);
+      assert.ok(clean(rest), clean(title));
+      return clean(title);
+    });
+  };
+  assert.deepEqual(headings('device', 'en').slice(0, 4), ['Language and display', 'Start screen', 'Night screen', 'Doorbell']);
+  assert.deepEqual(headings('device', 'nl').slice(0, 4), ['Taal en weergave', 'Startscherm', 'Nachtscherm', 'Deurbel']);
+  assert.ok(headings('household', 'en').includes('Waste and parcels'));
+  assert.ok(headings('care', 'en').length);
+});

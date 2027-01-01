@@ -60,6 +60,14 @@ test('a paired device rings aloud, a phone only when it was told to; and it stop
   assert.equal(ringsAloud({ me: { kind: 'device' }, ringSound: false }), false);
   assert.match(render({ state: { settings: true, ringSound: true } }), /aria-checked="true" aria-label="Doorbell sound" data-action="ring-sound"/);
   assert.match(render({ state: { settings: true, ringSound: null } }), /aria-checked="false" aria-label="Doorbell sound" data-action="ring-sound"/);
+  // Under a heading of its own, on this device's tab: in the start screen's section nobody finds it.
+  for (const [lang, title] of [['en', 'Doorbell'], ['nl', 'Deurbel']]) {
+    const html = render({ lang, state: { settings: true } });
+    const section = html.slice(html.indexOf('<section id="set-bell-sound">')).split('</section>')[0];
+    assert.match(section, new RegExp(`>${title}<`), lang);
+    assert.equal(html.split('data-action="ring-sound"').length, 2, 'once');
+    assert.ok(section.includes('data-action="ring-sound"'));
+  }
   assert.ok(RING_TIMES > 1 && RING_TIMES * RING_GAP_MS < RING_MS, 'several times, and quiet before the door leaves the screen');
   const close = main.slice(main.indexOf('function closeRing'), main.indexOf('/** Called with the states'));
   assert.match(close, /window\.clearTimeout\(ringSounds\)/);
