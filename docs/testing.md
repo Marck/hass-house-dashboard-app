@@ -86,6 +86,20 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Earlier settings, and when something is away, 2027-01-01
+
+For v0.39.0, against a made-up live house. Between the browser and the server stood a door that could be shut, answer 503 as an ingress with nobody behind it, or stay silent.
+
+| Check | Result |
+|---|---|
+| A setting changed, put back, and that taken back too, in Chrome | Works; asks for a second tap; a reset is kept at once, also shortly after another change |
+| The server gone while the page loads again: as a person and as a paired device, in Chrome and the Safari 15.0 engine | The dashboard's own page within a second, after 15 seconds when there is no answer at all. Back by itself within 5 seconds after the server |
+| An ingress that answers 503 | The same page; trying again by hand stays there |
+| Home Assistant gone, then a page opened | Home and Energy show the same as live, with "Offline since"; live again 4 seconds after Home Assistant. A page that was open says it within a minute |
+| Loading the dashboard with and without the service worker, in the Safari 15.0 engine | No slower: about half a second both ways |
+
+Not checked: a real tablet that loads the page again during an outage.
+
 ## Timers, the air in a room, rights per room and larger text, 2027-01-01
 
 For v0.38.0, against a made-up live house, with a clock in the browser that can jump ahead.

@@ -31,6 +31,13 @@ export default [
     rules: { 'no-var': 'off' },
   },
   {
+    // The service worker: the same browsers, another set of globals.
+    files: ['app/frontend/sw.js'],
+    ...compat.configs['flat/recommended'],
+    languageOptions: { ecmaVersion: 2021, sourceType: 'script', globals: globals.serviceworker },
+    rules: { ...compat.configs['flat/recommended'].rules, 'no-unused-vars': unused, eqeqeq: 'error', 'no-var': 'error', 'prefer-const': 'error', ...NO_EVAL },
+  },
+  {
     files: ['tests/**/*.js', 'scripts/**/*.mjs', 'eslint.config.js', 'app/backend/**/*.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: globals.node },
     rules: { 'no-unused-vars': unused, eqeqeq: 'error', 'prefer-const': 'error', ...NO_EVAL },

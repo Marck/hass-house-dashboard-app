@@ -59,7 +59,8 @@ test('one data state, the same words everywhere: demo data never says live, and 
   })));
   check(() => {}, ['is-warn', /^Demo, /]);
   check((d) => { d.live = true; }, ['is-ok', /^Live, /]);
-  check((d, s) => { d.live = true; s.downAt = { h: 9, m: 5 }; }, ['is-off', /^Offline since .*9:05/]);
+  check((d, s) => { d.live = true; s.downAt = new Date(new Date().setHours(9, 5)); }, ['is-off', /^Offline since 0?9:05/]);
+  check((d, s) => { d.live = true; s.downAt = new Date(2026, 2, 3, 9, 5); }, ['is-off', /^Offline since .*2026.*9:05/]);
 });
 
 test('while locked, exactly the controls that refuse a tap are marked', () => {

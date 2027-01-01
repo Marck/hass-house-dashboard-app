@@ -127,7 +127,9 @@ function stream(req, res, ha, allowed, view = null, caller = null) {
   const keepId = (id) => Object.hasOwn(filter({ [id]: true }), id);
   const sendAll = () => {
     const all = ha.states();
+    const last = all ? null : ha.last();
     if (all) write('states', filter(all));
+    else if (last) write('last', { at: last.at, states: filter(last.states) }); // Home Assistant is away: as it was, and since when
   };
   sendAll();
   const stopHa = ha.onChange((change) => {

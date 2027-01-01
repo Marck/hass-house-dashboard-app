@@ -5,10 +5,12 @@
 // Only a signed-in person may change it; a paired device reads it.
 import { readJson } from './auth.js';
 import { opaqueSub } from './sessions.js';
+import { changedParts } from './config-history.js';
 
 export const CONFIG_MAX_BYTES = 200_000;
 // Private parts (people and calendars name people): a tablet gets them only with its household window open.
 const PRIVATE_PARTS = ['people', 'calendar'];
+const MANY = 3; // parts that change in one save; an edit by hand changes one or two
 
 /** The rooms without the private entities a person added to one or left out of it by hand; the same object when there are none. */
 function guestRooms(rooms, isPrivate) {
@@ -57,16 +59,49 @@ const json = (res, status, value) => {
 };
 
 /** `store` is a jsonFile(). Writes carry the revision they were based on, so a stale device cannot overwrite a newer edit. */
-export function createConfigStore({ store, onSave = () => {}, isPrivate = () => false, log = console }) {
+/** `history` is from createConfigHistory(): without it nothing can be put back. */
+export function createConfigStore({ store, history = null, onSave = () => {}, isPrivate = () => false, log = console }) {
   const loaded = store.read();
   let state = loaded && Number.isInteger(loaded.revision) && loaded.config && typeof loaded.config === 'object'
     ? { revision: loaded.revision, config: loaded.config } : { revision: 0, config: null };
+
+  function save(config, who, how, always = false) {
+    try {
+      // A reset or an import changes many parts at once: what it replaces is kept, also in the middle of a burst.
+      if (history) history.keep(state, { always: always || changedParts(state.config, config).length >= MANY });
+    } catch (error) {
+      log.warn(`settings: the earlier version could not be kept (${error.code || error.message})`); // the save itself goes on
+    }
+    const next = { revision: state.revision + 1, config };
+    store.write(next);
+    state = next;
+    onSave(state.config);
+    log.info(`settings: ${how} by person ${opaqueSub(who.sub)}, revision ${state.revision}`);
+  }
+
+  /** /api/config/history: the earlier versions, and putting one back. What it replaces becomes an earlier version itself. */
+  async function earlier(req, res, who, foreign) {
+    if (who.kind !== 'person') return json(res, 403, { error: 'a person must be signed in' });
+    if (req.method === 'GET') return json(res, 200, { versions: history ? history.list(state.config) : [] });
+    if (req.method !== 'POST') return json(res, 405, { error: 'method' });
+    if (foreign(req)) return json(res, 403, { error: 'forbidden' });
+    const body = await readJson(req, 200);
+    const config = history && body && Number.isInteger(body.revision) ? history.get(body.revision) : null;
+    if (!config) return json(res, 404, { error: 'no such version' });
+    if (body.current !== state.revision) return json(res, 409, { error: 'changed meanwhile', revision: state.revision });
+    save(config, who, `version ${body.revision} put back`, true);
+    return json(res, 200, { revision: state.revision, config });
+  }
 
   /**
    * Handles /api/config. Returns true when answered. `foreign` refuses cross-site writes.
    * `full`: the caller may see private data (a person, or a tablet with its household window open).
    */
   async function handle(req, res, url, who, foreign, full = who.kind === 'person') {
+    if (url.pathname === '/api/config/history') {
+      await earlier(req, res, who, foreign);
+      return true;
+    }
     if (url.pathname !== '/api/config') return false;
     if (req.method === 'GET') return json(res, 200, viewOf(state, full, isPrivate)), true;
     if (req.method !== 'PUT') return json(res, 405, { error: 'method' }), true;
@@ -78,11 +113,7 @@ export function createConfigStore({ store, onSave = () => {}, isPrivate = () => 
       return json(res, 400, { error: 'config' }), true;
     }
     if (body.revision !== state.revision) return json(res, 409, viewOf(state, full, isPrivate)), true;
-    const next = { revision: state.revision + 1, config };
-    store.write(next);
-    state = next;
-    onSave(state.config);
-    log.info(`settings: saved by person ${opaqueSub(who.sub)}, revision ${state.revision}`);
+    save(config, who, 'saved');
     return json(res, 200, { revision: state.revision }), true;
   }
 

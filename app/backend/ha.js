@@ -337,6 +337,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   const followWeather = () => { if (state === 'connected' && !fresh) forecast.follow(); };
   let subId = null;
   let fresh = false; // the next state message of this subscription is the full list
+  let lostAt = null; // when its data stopped arriving, as long as it does not
   let pending = null; // { reset, set: Set, remove: Set } until the next batch
   let batchTimer = null;
   let loadedAt = null;
@@ -520,6 +521,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
 
   const snapshot = () => remember(cleanAll(states, withheldNow(), neededIds(), odd));
   const arriving = () => state === 'connected' && !fresh && Boolean(loadedAt);
+  /** Home Assistant is away, and what it said last still stands. Not when it refuses the token: somebody may have taken that back. */
+  const stands = () => Boolean(lostAt && registry) && !arriving() && !['auth_failed', 'stopped'].includes(state);
 
   /** The registry as a browser gets it: not even the names of hidden entities, except the ones the dashboard needs. */
   function shownRegistry() {
@@ -539,6 +542,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
   function onStates(event) {
     if (fresh) {
       fresh = false;
+      lostAt = null;
       states.clear();
       for (const [id, st] of Object.entries(event.a || {})) { states.set(id, st); noteClass(id, st); }
       statesSeen = true;
@@ -595,6 +599,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     if (!ws) return;
     const old = ws;
     ws = null;
+    if (arriving()) lostAt = now();
     forecast.lost();
     clearTimers();
     try {
@@ -748,6 +753,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     },
     /** Every state, without credentials or context. */
     states: () => (arriving() ? snapshot() : null),
+    /** While Home Assistant is away: how the house was, and when that stopped being current. Else null. */
+    last: () => (stands() ? { at: lostAt, states: snapshot() } : null),
     /** Whether Home Assistant's data arrives now (/healthz/data). */
     arriving,
     /**
@@ -755,8 +762,8 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
      * One that is hidden there is left out, unless the household has `chosen` it.
      */
     calendars: (chosen = []) => (calendarList ? calendarList.filter((c) => !hiddenIds.has(c.id) || chosen.includes(c.id)).map((c) => ({ ...c })) : null),
-    /** The hours and days ahead (forecast.js), or null while Home Assistant's data does not arrive. */
-    forecast: () => (arriving() ? forecast.get() : null),
+    /** The hours and days ahead (forecast.js), or null before Home Assistant's first data. They hold while it is away for a while. */
+    forecast: () => (arriving() || stands() ? forecast.get() : null),
     /**
      * The helpers and events a person can choose from in the settings, or null while they are not known: id and name
      * only, and of an event the camera of the same device, which is most likely the one at the door.
@@ -775,7 +782,7 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
       return st ? avatarPath(st.a && st.a.entity_picture) : null;
     },
     /** The UniFi and Zigbee map (network.js): opaque ids, no addresses. */
-    network: () => (state === 'connected' && !fresh && netRegistry ? buildNetwork(netRegistry, states, now()) : null),
+    network: () => (((state === 'connected' && !fresh) || stands()) && netRegistry ? buildNetwork(netRegistry, states, now()) : null),
     /** Read commands still waiting for an answer (tests: nothing may be left behind). */
     pendingCommands: () => waiting.size,
     /** Send every state again (for example after the household hid or showed a person). */

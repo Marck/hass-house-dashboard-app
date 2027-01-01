@@ -137,6 +137,21 @@ test('a refused token is reported, not retried at once, and not logged', async (
   assert.ok(lines.every((l) => !l.includes('wrong-token')));
 });
 
+test('once the token is taken back, nothing it gave is handed out any more', async () => {
+  let given = TOKEN;
+  const ha = createHa({ url: fake.url, token: () => given, log: quiet().log, timers: fast });
+  ha.start();
+  try {
+    await until(() => ha.states());
+    given = 'wrong-token';
+    fake.dropAll();
+    await until(() => ha.status().state === 'auth_failed');
+    assert.deepEqual([ha.states(), ha.last(), ha.forecast(), ha.network()], [null, null, null, null]);
+  } finally {
+    ha.stop();
+  }
+});
+
 test('a phone\'s sensors are marked, so its battery is not reported to the household', () => {
   const r = shapeRegistry({ entities: [
     { entity_id: 'sensor.phone_battery', original_name: 'Battery', platform: 'mobile_app' }, { entity_id: 'sensor.door_battery', original_name: 'Battery', platform: 'mqtt' },
@@ -334,6 +349,46 @@ test('/api/ha/stream sends every state, then the changes', async () => {
   server.close();
   assert.ok(!text.includes('cam-token-not-real'));
   assert.match(text, /event: change\ndata: \{"set":\{"switch\.one"/);
+});
+
+test('while Home Assistant is away a page that opens gets the house as it was, and since when', async () => {
+  const own = await startFakeHa();
+  const ha = createHa({ url: own.url, token: () => TOKEN, log: quiet().log, timers: fast });
+  const server = createServer(createHandler({ mode: 'live', root: dir, ha }));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const open = (got) => {
+    const req = request({ host: '127.0.0.1', port: server.address().port, path: '/api/ha/stream' }, (res) => res.on('data', (c) => { got.text += c; }));
+    req.on('error', () => {});
+    req.end();
+    return req;
+  };
+  const got = { text: '' };
+  let req = null;
+  assert.equal(ha.last(), null, 'nothing is known yet');
+  assert.equal(ha.forecast(), null);
+  ha.start();
+  try {
+    await until(() => ha.states());
+    assert.equal(ha.last(), null, 'not while its data arrives');
+    const before = ha.states();
+    const at = Date.now();
+    await own.close();
+    await until(() => !ha.arriving());
+    assert.deepEqual(ha.last().states, before);
+    assert.ok(ha.last().at >= at && ha.last().at <= Date.now());
+    assert.ok(ha.registry(), 'the rooms and names are still there');
+    assert.ok(ha.forecast(), 'and the weather ahead');
+    assert.ok(ha.network(), 'and the network');
+    req = open(got);
+    await until(() => got.text.includes('event: last'));
+    assert.deepEqual(JSON.parse(got.text.split('data: ')[1].split('\n')[0]), { at: ha.last().at, states: before });
+    assert.ok(!got.text.includes('event: states'));
+  } finally {
+    if (req) req.destroy();
+    ha.stop();
+    server.close();
+  }
+  assert.equal(ha.last(), null, 'not once it was stopped');
 });
 
 test('/api/ha/stream ends as soon as its session is gone', async () => {

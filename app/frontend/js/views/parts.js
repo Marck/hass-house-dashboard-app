@@ -65,8 +65,11 @@ export function lockControl(c) {
  * neither does a live screen whose connection is gone (s.downAt, main.js).
  */
 export function dataState({ s, d, t, f }) {
-  const [dot, key, at] = !d.live ? ['is-warn', 'data.demo', d.now] : s.downAt ? ['is-off', 'data.offline', s.downAt] : ['is-ok', 'data.live', d.now];
-  return `<span class="data-state"><i class="dot ${dot}"></i>${t(key, { time: f.time(at.h, at.m) })}</span>`;
+  const [dot, key] = !d.live ? ['is-warn', 'data.demo'] : s.downAt ? ['is-off', 'data.offline'] : ['is-ok', 'data.live'];
+  const at = s.downAt;
+  const today = !at || at.toDateString() === new Date().toDateString();
+  const time = key !== 'data.offline' ? f.time(d.now.h, d.now.m) : today ? f.time(at.getHours(), at.getMinutes()) : f.stamp(at);
+  return `<span class="data-state"><i class="dot ${dot}"></i>${t(key, { time })}</span>`;
 }
 
 const TITLES = { home: 'home.title', energy: 'energy.title', network: 'net.title' };
