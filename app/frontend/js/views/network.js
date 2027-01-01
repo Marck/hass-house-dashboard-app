@@ -23,7 +23,7 @@ function deviceCard(c, m, v, style) {
   // The state comes first, so a narrow card never cuts it off; the id is in the details.
   const tag = v.tagKey && v.online ? `<span class="tag">${t(v.tagKey)}</span>` : '';
   const sub = `${v.online ? '' : `<b class="dev-off">${t('net.offline')}</b>`}${tag}${v.online || !v.tagKey ? `<span>${t(mixed(m) ? `net.src.${v.src}` : `net.band.${v.band}`)}</span>` : ''}`;
-  const label = [t(v.nameKey), t(`net.src.${v.src}`), t(`net.band.${v.band}`), t(v.online ? 'net.online' : 'net.offline')].join(', ');
+  const label = [t(v.nameKey), v.tagKey ? t(v.tagKey) : '', t(`net.src.${v.src}`), t(`net.band.${v.band}`), t(v.online ? 'net.online' : 'net.offline')].filter(Boolean).join(', ');
   return `<button type="button" class="dev band-${v.band}${v.online ? '' : ' is-offline'}${s.device === v.id ? ' is-selected' : ''}"${style ? ` data-style="${style}"` : ''}
     aria-pressed="${s.device === v.id}" aria-label="${label}" ${act('device', v.id)}>
     <span class="ic-box">${icon(v.icon)}</span><span class="dev-text"><b${/\s/.test(t(v.nameKey)) ? '' : ' class="is-word"'}>${t(v.nameKey)}</b><small>${sub}</small></span></button>`;

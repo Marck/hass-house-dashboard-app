@@ -16,6 +16,8 @@ function tokens(selector) {
 
 const light = tokens(':root');
 const dark = { ...light, ...tokens(':root[data-theme="dark"]') };
+/** What "increase contrast" on the device changes: [light, dark]. */
+const more = css.slice(css.indexOf('@media (prefers-contrast: more)')).split('\n}')[0].split('data-theme').map((part) => Object.fromEntries([...part.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map(([, name, hex]) => [name, hex])));
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -37,6 +39,8 @@ const SURFACES = ['bg', 'surface', 'tile', 'raised'];
 const TEXT_PAIRS = [
   ...['text', 'text-2', 'text-3'].flatMap((fg) => SURFACES.map((bg) => [fg, bg])),
   ...ACCENTS.flatMap((name) => [[name, 'surface'], [name, 'tile'], [name, 'raised'], [name, `${name}-soft`]]),
+  // On a card or sheet with a tint.
+  ['text-3', 'glow'], ['text-3', 'teal-soft'], ['text-3', 'purple-soft'], ['text-3', 'red-soft'],
   ['text', 'teal-soft'], ['text', 'amber-soft'], ['text-2', 'amber-soft'], ['orange', 'amber-soft'],
   ['gold-text', 'gold-a'], ['gold-text', 'gold-b'], ['solid-text', 'solid'],
   ['bg', 'text'], // toast
@@ -57,6 +61,26 @@ for (const [name, theme] of [['light', light], ['dark', dark]]) {
     SURFACES.forEach((bg) => assert.ok(ratio(theme.focus, theme[bg]) >= 3, `focus on ${bg}: ${ratio(theme.focus, theme[bg]).toFixed(2)}`));
   });
 }
+
+test('a white icon stands out on its coloured box (3:1), and a dark one on amber', () => {
+  for (const theme of [light, dark]) {
+    for (const name of ['teal-box', 'teal-deep', 'purple-deep', 'orange-box', 'blue-fill', 'red-fill', 'purple-fill']) assert.ok(ratio('#ffffff', theme[name]) >= 3, `${name} ${theme[name]}: ${ratio('#ffffff', theme[name]).toFixed(2)}`);
+    assert.ok(ratio(theme['gold-text'], theme['amber-fill']) >= 3);
+  }
+});
+
+test('with increased contrast, muted text reaches 7:1 and lines 3:1, in both themes', () => {
+  assert.equal(more.length, 2);
+  [light, dark].forEach((theme, i) => {
+    assert.deepEqual(Object.keys(more[i]), ['text-2', 'text-3', 'line', 'line-strong']);
+    SURFACES.forEach((bg) => {
+      for (const fg of ['text-2', 'text-3']) assert.ok(ratio(more[i][fg], theme[bg]) >= 7, `${fg} on ${bg}: ${ratio(more[i][fg], theme[bg]).toFixed(2)}`);
+      assert.ok(ratio(more[i]['line-strong'], theme[bg]) >= 3, `line-strong on ${bg}: ${ratio(more[i]['line-strong'], theme[bg]).toFixed(2)}`);
+    });
+    // An icon on a box in the colour of a line.
+    assert.ok(ratio(more[i]['text-2'], more[i].line) >= 3);
+  });
+});
 
 test('both themes define the same tokens', () => {
   const darkOnly = tokens(':root[data-theme="dark"]');

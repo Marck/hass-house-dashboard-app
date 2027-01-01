@@ -33,7 +33,7 @@ The views are string renderers, so the tests render the whole UI in Node.
 | `scenes.test.js` | A scene or script reaches the browser without when it last ran, is a button only once a person chose it (one tap), and shows in its room; a running script waits for its end; which speakers a room plays, through their group or on their own |
 | `review-high.test.js` | The design review's other high findings: the status before the artwork on Energy, no state word on a button, one data state (demo, live, offline since), exactly the blocked controls marked while locked, the setup's buttons |
 | `start.test.js` | What an opening screen shows: the house, the demo only when the server is one, the sign-in, or that it tries again; the weather in words; the energy tiles; every control that is drawn does something, and a live screen has no word of the demo |
-| `contrast.test.js` | WCAG AA contrast of text pairs in both themes |
+| `contrast.test.js` | WCAG AA contrast of text pairs and icons in both themes, and with increased contrast |
 | `lock.test.js` | Child lock: what each level blocks, unknown actions are blocked, every action the app emits is classified, PIN handling, the locked top bar, the lock is not in the exported configuration; diagnostics; build information |
 
 For checks on a real device, see [device-testing.md](device-testing.md).
@@ -86,6 +86,20 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Readable and usable for everybody, 2027-01-01
+
+For v0.41.0. A program went through every screen and sheet it could reach, in Chrome, and measured each of them: the contrast of every text with what is behind it, and the names and roles in the browser's own accessibility tree. Icons were measured on the main screens and in the rooms.
+
+| Check | Result |
+|---|---|
+| 763 states: demo, a made-up live house and a paired device, light and dark, Dutch and English, at 390 and 1180 px | Before: muted text on a tinted card 4.3:1, lamps on a locked device 2.3:1, white icons on orange and teal 2.5 to 2.7:1. After: every text at least 4.5:1, every icon 3:1, except for controls that cannot be used now |
+| Names | Every control, picture and dialog has one; no name that points nowhere, no double id. Buttons that shared their name with another one now say what they belong to |
+| By keyboard: the home screen, four sheets, the doorbell | Every stop shows where the focus is; a sheet keeps it inside, Escape closes it, and it goes back to where it was. The doorbell did not give it back: repaired |
+| "Increase contrast" on | Muted text 7:1, lines and switches 3:1, in both themes |
+| Every screen at 320 px with the largest text | Nothing sticks out or is cut off |
+
+Two sensors with the same name in Home Assistant still have the same name in the settings of a room. Not checked: VoiceOver itself, on a real device.
+
 ## Costs as bars, and lamps on the floor plan, 2027-01-01
 
 For v0.40.0, against a made-up live house with statistics per day and month that begin halfway last year.
@@ -97,7 +111,7 @@ For v0.40.0, against a made-up live house with statistics per day and month that
 | The same by touch in the Safari 15.0 engine | Works, no script errors |
 | A lamp dragged by touch, in Chrome at 1180 and 390 px | Follows the finger; the page does not scroll along |
 | The floor editor at 320 px with the largest text | Nothing sticks out, every button at least 44 px |
-| Every screen at 320 px, and at 390 px with the largest text | Nothing sticks out or is cut off |
+| Every screen at 320 px, and at 390 px with the largest text | Nothing sticks out. Two tabs of the settings and one title were cut off by 2 to 6 px with the largest text, repaired in v0.41.0 |
 
 A lamp close to another lamp or to its room's own button gets a smaller target than 44 px, and never less than 24 px: otherwise they would cover each other.
 

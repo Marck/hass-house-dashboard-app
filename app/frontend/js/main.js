@@ -324,6 +324,12 @@ function diagnostics() {
   };
 }
 
+/** A control by its name for the focus. A room's sheet can have the same one as the card behind it. */
+const find = (id) => {
+  const same = `[data-fid="${window.CSS.escape(id)}"]`;
+  return root.querySelector(`.sheet ${same}`) || root.querySelector(same);
+};
+
 /**
  * Draw the app. patch (background updates) keeps every node that did not
  * change (morph.js); a tap draws afresh, so a sheet opens at its top.
@@ -371,11 +377,6 @@ function render({ patch = false } = {}) {
     savePrefs();
   }
 
-  // A room's sheet can have the same control as the card behind it.
-  const find = (id) => {
-    const same = `[data-fid="${window.CSS.escape(id)}"]`;
-    return (sheet && root.querySelector(`.sheet ${same}`)) || root.querySelector(same);
-  };
   const nextScroller = root.querySelector('[data-scroll]');
   if (nextScroller && sheet === lastSheet) nextScroller.scrollTop = sheetTop ? 0 : sheetScroll;
   sheetTop = false;
@@ -639,8 +640,11 @@ document.addEventListener('visibilitychange', () => {
   nightCheck();
 });
 
-/** Something that lies over the whole page, and the way back. */
+/** Something that lies over the whole page, and the way back: to the control that had the focus. */
+let underOver = null;
 function showOver(name, draw) {
+  const active = document.activeElement;
+  if (ringEl.hidden) underOver = active && root.contains(active) ? active.getAttribute('data-fid') : null;
   attempt(name, () => { ringEl.innerHTML = draw(); }, () => { ringEl.textContent = ''; });
   ringEl.hidden = false;
   root.inert = true;
@@ -653,6 +657,9 @@ function hideOver() {
   ringEl.textContent = '';
   root.inert = false;
   root.removeAttribute('aria-hidden');
+  const back = underOver && find(underOver);
+  underOver = null;
+  if (back) back.focus({ preventScroll: true });
 }
 
 // ----- Kitchen timers (timers.js) -----

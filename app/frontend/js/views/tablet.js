@@ -98,9 +98,9 @@ export function tabletPanel(c, id) {
     label: t(`tablet.method.${m}`), on: tab.method === m, attrs: `${act('tablet-method', id, m)}${off || (m === 'pin' && !tab.pins.unlock) ? ' disabled' : ''}`,
   })));
   const idle = seg(t('tablet.idle'), TABLET_IDLE.map((n) => ({ label: t('tablet.minutes', { n }), on: tab.idle === n, attrs: `${act('tablet-idle', id, String(n))}${off ? ' disabled' : ''}` })));
+  const pinButton = (name, which, label) => `<button type="button" class="btn" aria-label="${t(`tablet.pin.${which}`)}: ${label}" ${act(name, id, which)}${off ? ' disabled' : ''}><span>${label}</span></button>`;
   const pinRow = (which) => row('lock', t(`tablet.pin.${which}`), t(tab.pins[which] ? 'tablet.pin.set' : 'tablet.pin.none'),
-    `<span class="btn-row"><button type="button" class="btn" ${act('tablet-pin', id, which)}${off ? ' disabled' : ''}><span>${t(tab.pins[which] ? 'tablet.pin.change' : 'tablet.pin.add')}</span></button>
-      ${tab.pins[which] ? `<button type="button" class="btn" ${act('tablet-pin-remove', id, which)}${off ? ' disabled' : ''}><span>${t('tablet.pin.remove')}</span></button>` : ''}</span>`, ' ed-wrap');
+    `<span class="btn-row">${pinButton('tablet-pin', which, t(tab.pins[which] ? 'tablet.pin.change' : 'tablet.pin.add'))}${tab.pins[which] ? pinButton('tablet-pin-remove', which, t('tablet.pin.remove')) : ''}</span>`, ' ed-wrap');
   // Its PINs went off after too many tries, and it unlocks with one: only a person can open it again.
   const shut = tab.method === 'pin' && !tab.pins.unlock;
   return `<div class="tablet-panel">${signInAgain(c, 'tablet.recent')}

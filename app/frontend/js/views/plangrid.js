@@ -77,7 +77,10 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
     const [x, y, w, h] = item.pos;
     const on = item === chosen;
     const [across, down] = nameSpot(items, item);
-    return `<button type="button" class="ed-item is-${item.look || item.kind}${standsOn(item) ? ' is-up' : ''}${on ? ' is-on' : ''}" aria-pressed="${on}" data-item="${esc(item.id)}" data-pos="${item.pos.join()}" data-drag="plan"
+    // Two trees are told apart by where they stand; without the picture by a number.
+    const same = items.filter((i) => i.name === item.name);
+    const label = same.length > 1 ? ` aria-label="${esc(item.name)} ${same.indexOf(item) + 1}"` : '';
+    return `<button type="button" class="ed-item is-${item.look || item.kind}${standsOn(item) ? ' is-up' : ''}${on ? ' is-on' : ''}" aria-pressed="${on}"${label} data-item="${esc(item.id)}" data-pos="${item.pos.join()}" data-drag="plan"
       data-style="left:${pct(x + margin, cols)};top:${pct(y + margin, rows)};width:${pct(w, cols)};height:${pct(h, rows)};justify-content:${FLEX[across]};align-items:${FLEX[down]}" ${act('plan-pick', item.id)}><span>${esc(item.name)}</span>${on && !item.fixed ? '<i class="ed-corner" data-drag="size" aria-hidden="true"></i>' : ''}</button>`;
   }).join('');
 
@@ -97,7 +100,7 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
     <p class="muted">${hint}</p>
     <div class="ed-grid" data-grid="${which}" data-cols="${cols}" data-rows="${rows}" data-margin="${margin}" data-style="aspect-ratio:${cols} / ${rows};background-size:${(100 / cols).toFixed(3)}% ${(100 / rows).toFixed(3)}%">${cells}${hung.marks}</div>
     ${tools}${hung.tools}
-    <p class="field-label">${t('edit.addPart')}</p><div class="btn-row">${add}</div>
+    <p class="field-label">${t('edit.addPart')}</p><div class="btn-row" role="group" aria-label="${t('edit.addPart')}">${add}</div>
     ${full ? `<p class="muted">${t('edit.partsFull')}</p>` : ''}</section>`;
 }
 

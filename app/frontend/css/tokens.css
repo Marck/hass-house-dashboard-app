@@ -14,7 +14,7 @@
   --raised: #ffffff;
   --text: #1c2523;
   --text-2: #4d5a57;
-  --text-3: #5f6c68;
+  --text-3: #5b6864;
   --line: #d5dedb;
   --line-strong: #b9c6c2;
   --focus: #1f5fd0;
@@ -22,12 +22,16 @@
   --teal: #1b6e61;
   --teal-fill: #4fb3a1;
   --teal-soft: #d6ede7;
+  --teal-box: #47a191; /* behind a white icon, 3:1 */
+  --teal-deep: #1b6e61;
   --purple: #5548be;
   --purple-fill: #7f73dd;
   --purple-soft: #e5e2f8;
+  --purple-deep: #5548be;
   --orange: #a8421a;
   --orange-fill: #ef7d45;
   --orange-soft: #fbe5d8;
+  --orange-box: #e17641;
   --amber: #7d5708;
   --amber-fill: #e2b04e;
   --amber-soft: #f5ead2;
@@ -107,12 +111,16 @@
   --teal: #74d3c0;
   --teal-fill: #3f9f8e;
   --teal-soft: #17352f;
+  --teal-box: #3f9f8e;
+  --teal-deep: #2b7567;
   --purple: #b9b1f7;
   --purple-fill: #8a7fe6;
   --purple-soft: #2a2750;
+  --purple-deep: #5f54c4;
   --orange: #f7a57a;
   --orange-fill: #e2703a;
   --orange-soft: #3d2418;
+  --orange-box: #e2703a;
   --amber: #ebc16a;
   --amber-fill: #c9952f;
   --amber-soft: #3a2f16;
@@ -171,6 +179,12 @@
   --art-deck: #5d4a35;
   --art-bloom: #b2695a;
   --art-car: #44697b;
+}
+
+/* "Increase contrast" in the device's own settings: no pale text, and lines that stand out. */
+@media (prefers-contrast: more) {
+  :root { --text-2: #33403c; --text-3: #434f4b; --line: #93a19d; --line-strong: #6d7b77; }
+  :root[data-theme="dark"] { --text-2: #d9e2df; --text-3: #c3cecb; --line: #5d6b67; --line-strong: #8a9894; }
 }
 
 :root[data-type="large"] { --type: 1.15; }

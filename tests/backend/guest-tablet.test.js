@@ -83,7 +83,8 @@ async function house({ only = null } = {}) {
     ha, household: () => configStore.get().config || {}, enabled: true, only, devices: () => [{ id: 'd1' }], now: () => clock, log, settleMs: 0,
     call: async (domain, service, data, entity) => { calls.push(`${domain}.${service} ${entity}`); return { context: 'c' }; },
   });
-  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, configStore, commands, log }));
+  const costHistory = { read: async () => ({ days: Object.fromEntries(ALL.map((id) => [id, { 1000: 1.5 }])) }) }; // of every entity there is
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, configStore, commands, log, costHistory, energy: { snapshot: () => ({}) } }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const options = (method, path, caller) => ({ host: '127.0.0.1', port: server.address().port, path, method, headers: { 'x-caller': caller } });
   const ask = (method, path, caller, json) => new Promise((done) => {
@@ -205,6 +206,17 @@ test('a room does not tell a tablet which private entities a person put in it, l
     assert.deepEqual(seen.body.config.rooms, { room_a: { label: 'A', areas: ['a'], include: ['light.lamp'], exclude: ['light.other'], lamps: { 'light.lamp': [0.5, 1] } }, room_b: rooms.room_b });
     assert.equal(seen.body.view, 'guest');
     assert.deepEqual((await h.ask('GET', '/api/config', 'person')).body.config, config, 'a person gets all of it');
+  } finally {
+    h.close();
+  }
+});
+
+test('what the days cost reaches a tablet only for entities it gets the state of', async () => {
+  const h = await house();
+  try {
+    const days = async (caller) => Object.keys((await h.ask('GET', '/api/ha/costs?span=day', caller)).body.days).sort();
+    assert.deepEqual(await days('tablet'), [...VISIBLE].sort());
+    assert.deepEqual(await days('person'), [...ALL].sort());
   } finally {
     h.close();
   }
