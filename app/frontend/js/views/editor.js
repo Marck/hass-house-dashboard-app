@@ -55,7 +55,7 @@ export function planEditor(c) {
         ${iconBtn('floor-move', fl.id, 'down', 'down', t('edit.moveDown', { name }), fi === d.floors.length - 1)}
         ${iconBtn('floor-remove', fl.id, '', 'trash', t('edit.removeFloor', { name }))}</header>
       ${rooms ? `<ul class="ed-list">${rooms}</ul>` : `<p class="muted">${t('edit.noRooms')}</p>`}
-      <button type="button" class="btn btn-dashed" ${act('room-add', fl.id)}>${icon('plus')}<span>${t('edit.addRoom')}</span></button>
+      <button type="button" class="btn btn-dashed" aria-label="${t('edit.addRoom')}: ${esc(name)}" ${act('room-add', fl.id)}>${icon('plus')}<span>${t('edit.addRoom')}</span></button>
     </section>`;
   }).join('');
   return `<div class="editor" role="group" aria-label="${t('edit.title')}">

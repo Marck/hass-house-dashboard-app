@@ -350,13 +350,15 @@ export function createHandler({ mode, root, hsts = false, auth = null, ha = null
       if (!snap) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
       return send(res, 200, TYPES['.json'], JSON.stringify(snap), { 'Cache-Control': 'no-store' });
     }
-    // What the days and months before cost, for the costs card (cost-history.js): as private as the totals above.
+    // What the days and months before cost, for the costs card (cost-history.js). A caller gets those of the entities it
+    // gets the state of.
     if (energy && costHistory && pathname === '/api/ha/costs') {
       const span = url.searchParams.get('span');
       if (!['day', 'month', 'year'].includes(span)) return send(res, 400, TYPES['.json'], '{"error":"span"}', { 'Cache-Control': 'no-store' });
       const body = await costHistory.read(span);
       if (!body) return send(res, 503, TYPES['.json'], '{"error":"not loaded"}', { 'Cache-Control': 'no-store' });
-      return send(res, 200, TYPES['.json'], JSON.stringify({ span, ...body }), { 'Cache-Control': 'no-store' });
+      const mine = (part) => (full ? part : Object.fromEntries(Object.entries(part).filter(([id]) => !commands.isPrivate(id))));
+      return send(res, 200, TYPES['.json'], JSON.stringify({ span, ...Object.fromEntries(Object.entries(body).map(([name, part]) => [name, mine(part)])) }), { 'Cache-Control': 'no-store' });
     }
     if (pathname.startsWith('/api/')) return send(res, 404, TYPES['.json'], '{"error":"not found"}');
 

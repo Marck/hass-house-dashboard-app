@@ -55,12 +55,13 @@ Both drawings have to stay light for an old tablet: many small shapes of one col
 
 ## Accessibility
 
-- Text pairs meet WCAG AA (4.5:1) in both themes; `tests/unit/contrast.test.js` checks them.
-- Visible focus ring for the keyboard (a touch hides it, except on a text field), focus trap and Escape in sheets, focus returns to the control that opened a sheet.
+- Text pairs meet WCAG AA (4.5:1) in both themes, and icons 3:1; `tests/unit/contrast.test.js` checks the tokens. A white icon goes on a `-box` colour, not on a `-fill`; on amber it is dark.
+- What tells how something is never fades: on a locked device a lamp keeps its colours and gets a lock, and something that is put to rest turns grey instead of transparent.
+- "Increase contrast" of the device (`prefers-contrast`): muted text reaches 7:1, lines and the edge of a switch 3:1.
+- Visible focus ring for the keyboard (a touch hides it, except on a text field), focus trap and Escape in sheets, focus returns to the control that opened a sheet, and after the doorbell or a timer to where it was.
+- Every control has a name of its own. Two with the same words say what they belong to, or are in a group that does.
 - State is never shown by colour alone: labels, icons or line styles carry it too.
 - Animation is limited to the energy flow and stops with reduced motion.
-
-Known gap: white icons on accent fills (for example the mode icon on a climate card) are below 3:1 in places. They always sit next to a text label, so they are not the only carrier of meaning.
 
 ## Browser support
 
