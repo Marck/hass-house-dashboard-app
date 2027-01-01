@@ -86,6 +86,12 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## The top of the page after a reload, 2027-01-01
+
+For v0.42.1. On a tablet with Safari 15 the top 512 pixels could stay empty after a reload, in 8 of 10 reloads, until somebody scrolled. It does not show in the Safari 15 engine on a computer, so only a real tablet can confirm the fix: reload ten times and do not touch the screen for 3 seconds each time.
+
+Measured in that engine: before, the page was exactly as high as the screen until the house's data came; now it is higher from its first paint.
+
 ## Covers of songs, 2027-01-01
 
 For v0.42.0. The real backend with a made-up house that plays music, opened in Safari 15's engine (1024 and 390 px wide, as a person and as a paired device) and in current Chrome.

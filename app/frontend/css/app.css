@@ -2,7 +2,9 @@
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Always a little higher than the screen. Safari paints a page that fits as one tile, and changes to tiles of
+   512px half a second after it can scroll. On a tablet with Safari 15 the top then stayed empty until a scroll. */
+html { min-height: calc(100% + 1px); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: var(--font);
