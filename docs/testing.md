@@ -86,6 +86,19 @@ Again for v0.32.0, 2026-12-30, with what is new since: every screen and the sett
 
 To run it again: start the image `mcr.microsoft.com/playwright:v1.15.2-focal`, install Playwright 1.15.2 from npm in it, and open the demo with its `webkit`.
 
+## Covers of songs, 2027-01-01
+
+For v0.42.0. The real backend with a made-up house that plays music, opened in Safari 15's engine (1024 and 390 px wide, as a person and as a paired device) and in current Chrome.
+
+| Check | Result |
+|---|---|
+| The cover in the place of the icon, as large and as round, also the small one in a room | Pass |
+| The next song | Its cover comes with the title |
+| A song without a cover, or one that does not come | The speaker icon. One that did not come is asked for again after a minute |
+| Requests to anything but the dashboard itself | None |
+
+The server's side, which player's cover goes to whom, and what is kept: `tests/backend/cover.test.js`. A cover larger than 2 MB shows the icon.
+
 ## Readable and usable for everybody, 2027-01-01
 
 For v0.41.0. A program went through every screen and sheet it could reach, in Chrome, and measured each of them: the contrast of every text with what is behind it, and the names and roles in the browser's own accessibility tree. Icons were measured on the main screens and in the rooms.

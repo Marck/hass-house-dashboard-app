@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { buildNetwork, keepNetworkRegistry } from './network.js';
 import { avatarPath } from './avatar.js';
+import { coverMark } from './cover.js';
 import { createForecast } from './forecast.js';
 import { areaByName } from '../frontend/js/place.js';
 import { clearText, isAddress, isSensitive } from './sensitive.js';
@@ -121,6 +122,9 @@ export function cleanState(compressed, id = '') {
   if (id.startsWith('script.')) return { s: { unavailable: 'unavailable', on: 'running' }[compressed && compressed.s] || 'ready', a: attributes, lc: null };
   // A person's picture is served by the backend (avatar.js); the browser only learns that there is one.
   if (id.startsWith('person.') && avatarPath(raw.entity_picture)) attributes.picture = true;
+  // So is the cover of what a speaker plays (cover.js); of that one the browser learns when it changes.
+  const cover = id.startsWith('media_player.') && coverMark(raw);
+  if (cover) attributes.cover = cover;
   return { s: String(compressed && compressed.s), a: attributes, lc: Number(compressed && (compressed.lc || compressed.lu)) || null };
 }
 
@@ -780,6 +784,11 @@ export function createHa({ url, token, WebSocketImpl = globalThis.WebSocket, log
     personPicture(id) {
       const st = /^person\.[a-z0-9_]+$/.test(id) && !withheldNow().has(id) ? states.get(id) : null; // a hidden person has no picture either
       return st ? avatarPath(st.a && st.a.entity_picture) : null;
+    },
+    /** The mark of the cover a player has now (cover.js), or null. */
+    playerCover(id) {
+      const st = withheldNow().has(id) ? null : states.get(id); // a hidden player has no cover either
+      return st ? coverMark(st.a) : null;
     },
     /** The UniFi and Zigbee map (network.js): opaque ids, no addresses. */
     network: () => (((state === 'connected' && !fresh) || stands()) && netRegistry ? buildNetwork(netRegistry, states, now()) : null),

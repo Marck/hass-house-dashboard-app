@@ -182,7 +182,7 @@ function homeHead(c) {
 
   // A live person shows their zone only; the demo also shows a phone battery.
   // A picture only for an id the backend could serve; the icon stays behind it while it loads, and shows when it does not come.
-  const face = (p) => (p.picture && /^person\.[a-z0-9_]+$/.test(p.id) && !(s.facesGone || []).includes(p.id) ? `<img src="/api/ha/avatar/${p.id}" alt="" width="48" height="48" decoding="async">` : '');
+  const face = (p) => (p.picture && /^person\.[a-z0-9_]+$/.test(p.id) && !(s.picturesGone || []).includes(`/api/ha/avatar/${p.id}`) ? `<img src="/api/ha/avatar/${p.id}" alt="" width="48" height="48" decoding="async">` : '');
   const people = d.people.filter((p) => !personHidden(c.cfg, p.id)).map((p) => `<li class="person"><span class="avatar">${icon('user')}${face(p)}<i class="dot is-${p.state}"></i></span>
     <span class="person-main"><b>${t(p.nameKey)}</b><small>${p.zoneKey ? t(p.zoneKey) : t(`person.state.${p.state}`)}</small></span>
     ${s.layout !== 'phone' && Number.isFinite(p.battery) ? `<span class="person-batt">${t('person.battery', { pct: f.pct(p.battery) })}</span>` : ''}</li>`).join('');

@@ -264,6 +264,8 @@ export function applyStates(d, states, now = Date.now() / 1000) {
       d.speakers[id] = {
         kind: e.group === true ? 'group' : 'speaker', suggested, nameKey, state: ok ? (PLAYER[st.s] || 'unavailable') : 'unavailable',
         titleKey: nameText(a.media_title) ? lit(a.media_title) : null, artistKey: nameText(a.media_artist) ? lit(a.media_artist) : null, art: null,
+        // The cover comes from the backend; the state has a mark that changes with it, so every song has its own address.
+        cover: /^media_player\.[a-z0-9_]+$/.test(id) && /^[\w-]{12}$/.test(a.cover) ? `/api/ha/cover/${id}?v=${a.cover}` : null,
         volume: ok && d.picked && d.picked[id] ? d.picked[id].target : Math.round((num(a.volume_level) || 0) * 100),
         features: Object.keys(FEATURE).filter((f) => bits & FEATURE[f]),
       };

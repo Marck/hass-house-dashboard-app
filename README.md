@@ -16,7 +16,7 @@ A custom dashboard for Home Assistant: a whole-home overview with an interactive
 - **Leaving or bedtime:** what is still open or on, and one button that turns off what is ticked. A tap that switches several devices can be undone for a few seconds.
 - **Doorbell:** when somebody rings, the door is on the screen for a minute, over the night screen too.
 - **Week:** Monday to Sunday from the calendars you choose, each in its own colour; items whose title starts with 🔒 show as Private.
-- **Music:** one card for every speaker that plays, with tabs or a list, speaker groups, temporary groups and a stop casting button per target. Favourite stations have a button of their own.
+- **Music:** one card for every speaker that plays, with the cover of the song, tabs or a list, speaker groups, temporary groups and a stop casting button per target. Favourite stations have a button of their own.
 - **Room sheet:** climate with a target temperature for AC and heating, lights, motion history, switches.
 - **Energy:** property overview, battery, daily balance with the use at night, what today, this month or this year cost, with bars per day or month beside last year, consumption, and in the demo an EV charging card.
 - **Network:** a map with All, UniFi and Zigbee views, device details and uplink diagnostics.
@@ -85,7 +85,7 @@ The `uv` script also prints an address for a tablet or phone on the same network
 | "Timer", on the home screen | Starts a kitchen timer on this device, with a name if you like. At the end the whole screen says so and it sounds for a minute. Keep the dashboard open: a device that sleeps, or is on silent, makes no sound |
 | A room | Its lights, climate, music and switches, and what its sensors measure now with the last 24 hours (Home Assistant keeps these for sensors with a state class) |
 | "Leaving or bedtime", on the home screen | Lists open doors, lamps, music, air conditioning and heating that are on, and appliances that run. Heating is not ticked by itself. "Undo" stands at the bottom for a few seconds |
-| Music card | Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
+| Music card | Shows the cover Home Assistant has for the song, or the speaker icon without one (Settings, Music, Artwork). Tabs appear when several speakers play; "Group speakers" makes a temporary group from speakers that support it; "Stop casting" stops the selected speaker or group only |
 | Lock, shown while the child lock is on and always on a paired device | Press and hold for 3 seconds, or enter the PIN, to unlock |
 
 ### Costs

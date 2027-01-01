@@ -94,6 +94,33 @@ test('each speaker of a playing group has its own volume, and moving it is a com
   assert.deepEqual(toCommand('volume', 'media_player.two', '35', d), { command: 'media_player.volume_set', entity: 'media_player.two', params: { volume_level: 0.35 } });
 });
 
+test('the cover of the song stands in place of the icon, which stays behind it for when it does not come', () => {
+  const play = (id, a) => ({ ...STATES[id], s: 'playing', a: { ...STATES[id].a, media_title: 'Song', ...a } });
+  const SRC = '/api/ha/cover/media_player.all?v=AbCdEfGhIj_-';
+  const shown = (player, { state, show, id = 'media_player.all' } = {}) => {
+    const { d, cfg } = live({ ...STATES, [id]: player }, (c) => { if (show) c.music.show = show; });
+    return LAYOUTS.map((layout) => {
+      const html = viewAll(context({ ...S0, lang: 'en', layout, ...state }, d, createI18n('en'), cfg));
+      const boxes = [...html.matchAll(/<span class="cover[ "].*?<\/span>/g)].map((m) => m[0]);
+      assert.ok(boxes.every((box) => box.includes('<svg')), `${layout}: the icon is always there`);
+      return [...new Set(boxes.flatMap((box) => [...box.matchAll(/<img src="([^"]*)" alt=""/g)].map((m) => m[1])))].join();
+    });
+  };
+  const all = (src) => LAYOUTS.map(() => src);
+  const playing = play('media_player.all', { cover: 'AbCdEfGhIj_-' });
+  assert.deepEqual(shown(playing), all(SRC));
+  assert.deepEqual(shown(play('media_player.all', { cover: 'AbCdEfGhIj_0' })), all(SRC.replace(/-$/, '0')), 'every song has its own address');
+  assert.deepEqual(shown(playing, { state: { picturesGone: [SRC] } }), all(''), 'it did not come');
+  assert.deepEqual(shown(playing, { state: { picturesGone: [SRC.replace(/-$/, '0')] } }), all(SRC), 'the one of another song did not come');
+  assert.deepEqual(shown(play('media_player.all')), all(''), 'the player has none');
+  // The first speaker is the one on the card while nothing plays.
+  const one = { ...play('media_player.one', { cover: 'AbCdEfGhIj_-' }), s: 'paused' };
+  assert.deepEqual(shown(one, { id: 'media_player.one' }), all('/api/ha/cover/media_player.one?v=AbCdEfGhIj_-'));
+  for (const s of ['off', 'idle', 'unavailable']) assert.deepEqual(shown({ ...one, s }, { id: 'media_player.one' }), all(''), s);
+  assert.deepEqual(shown(playing, { show: ['artist', 'room'] }), all(''), 'artwork is switched off in the settings');
+  for (const cover of ['', 7, `"${EVIL}`, 'https://covers.example.invalid/one']) assert.deepEqual(shown(play('media_player.all', { cover })), all(''), String(cover));
+});
+
 test('music in every layout and language: escaped, translated, no missing values, honest about Cast grouping', () => {
   const ODD = ['unavailable', 'unknown', '', 'None', 'playing', 'paused', 'buffering', 'standby', 'something_new'];
   for (const value of ODD) {

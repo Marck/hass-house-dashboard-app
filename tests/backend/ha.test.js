@@ -252,7 +252,9 @@ test('after a reconnect the browser gets every state again', async () => {
 
 test('cleanState keeps the allowed attributes and drops anything that looks like a credential', () => {
   const st = cleanState({ s: 'playing', a: { volume_level: 0.4, entity_picture: '/x?token=y', entity_picture_local: '/p?token=y', api_token: 'z', Password: 'p' }, c: 'ctx', lu: 9 }, 'media_player.x');
-  assert.deepEqual(st, { s: 'playing', a: { volume_level: 0.4 }, lc: 9 });
+  const { cover, ...a } = st.a; // the backend's own mark (cover.test.js)
+  assert.match(cover, /^[\w-]{12}$/);
+  assert.deepEqual({ ...st, a }, { s: 'playing', a: { volume_level: 0.4 }, lc: 9 });
 });
 
 // Documentation addresses (RFC 5737, RFC 3849, RFC 7042). The MAC is built at
@@ -297,7 +299,8 @@ test('the filter is an allowlist: an unknown attribute is dropped in every domai
     for (const key of allowed) raw[key] ??= 1;
     const st = cleanState({ s: 'on', a: raw }, `${domain}.one`);
     assert.ok(!('brand_new_attribute' in st.a) && !('entity_picture' in st.a), domain);
-    assert.deepEqual(Object.keys(st.a).sort(), [...allowed].sort(), `${domain} sends exactly its allowlist`);
+    const own = domain === 'media_player' ? ['cover'] : []; // made by the backend, not Home Assistant's
+    assert.deepEqual(Object.keys(st.a).sort(), [...allowed, ...own].sort(), `${domain} sends exactly its allowlist`);
   }
 });
 
@@ -308,7 +311,7 @@ test('the allowlist covers every attribute the frontend reads from a state', asy
   const NOT_STATE = new Set(['floor', 'id', 'name', 'level', 'kwh']);
   const read = new Set(files.flatMap((src) => [...src.matchAll(/(?:\.a|\ba|attributes)\??\.([a-z_]+)/g)].map((m) => m[1])).filter((k) => !NOT_STATE.has(k)));
   assert.ok(read.size >= 15 && read.has('hvac_action') && read.has('volume_level'), 'the scan found the attributes it should');
-  const allowed = new Set(['climate', 'media_player', 'light', 'person', 'sun', 'weather'].flatMap((d) => allowedAttributes(d)).concat('picture'));
+  const allowed = new Set(['climate', 'media_player', 'light', 'person', 'sun', 'weather'].flatMap((d) => allowedAttributes(d)).concat('picture', 'cover')); // the last two are the backend's own
   assert.deepEqual([...read].filter((k) => !allowed.has(k)), [], 'add a key to ALLOWED_ATTR in ha.js when the frontend starts reading it');
 });
 
