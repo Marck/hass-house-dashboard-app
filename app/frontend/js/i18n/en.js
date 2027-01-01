@@ -628,6 +628,7 @@ export default {
   'toast.fav.url': 'This address does not work: it starts with https://, http:// or media-source://.',
   'toast.fav.full': 'There is no room for more favourites.',
   'music.favs': 'Favourites',
+  'music.favWhere': 'Play on',
   'music.favOn': 'Play {fav} on {name}',
   'music.favRemove': 'Remove {name}',
   'music.fav.hint': 'A radio station or stream with its own button on the music card. The address is that of the stream itself, as a station gives it for internet radios; a paired device only gets the name.',

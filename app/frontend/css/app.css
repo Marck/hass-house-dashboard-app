@@ -1289,6 +1289,8 @@ html.is-night body { overflow: hidden; }
 .leave-calm p { color: var(--text); }
 .fav-form { display: grid; gap: 10px; margin-top: 12px; }
 .fav-form .btn { justify-self: start; }
+.fav-on { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.fav-on + .btn-row { margin-top: 10px; }
 @media (min-width: 700px) {
   .fav-form { grid-template-columns: 1fr 2fr auto; align-items: end; }
   .leave-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

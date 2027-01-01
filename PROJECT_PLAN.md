@@ -798,13 +798,13 @@ Reconciled 2026-11-23 against the code, the merged pull requests and a read-only
 | Phase 0: Preparation | Approved | Stack, repository and privacy baseline in place 2026-11-15 |
 | Phase 1: Design/mockup | Approved | The owner moved on to Phase 2 on 2026-11-15. One acceptance item stays open: touch on a real device. The owner approved the fidelity to the references on 2026-12-26 |
 | Phase 2: Local application | In progress | Approved 2026-11-17. Of 11 milestones (steps 1 to 10 and 6b), all are implemented, and step 10 (commands) is on in production since 2026-12-24; on the tablet only the live view over 24 hours is verified, on the phone nothing |
-| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.43.1, commands on. Open: the device tests (7.6) |
+| Phase 3: Cluster deployment | In production | The preview ran in the cluster from 2026-11-18; production since 2026-12-21 (owner's go), now release v0.44.0, commands on. Open: the device tests (7.6) |
 | Privacy baseline | Verified | `scripts/privacy-check.mjs` in every verify; history, CI logs and every published image checked 2026-11-23, images v0.2.0 to v0.6.0 on 2026-11-29 (`docs/security-and-privacy.md`); the live states scanned on the real instance on 2026-11-25 and 2026-11-29. Every published image tag secret-scanned again on 2026-12-20 (security review) |
 | Target-device testing | Started | The 24 hours on the tablet, v0.29.0 (2026-12-28 to 29, reported by the owner). The rest of the checklist in `docs/device-testing.md` has not been run on any device |
 
 ### Phase 2 milestone tracker
 
-Production runs release v0.43.1 (2027-01-01). Work merged after that is not in production yet.
+Production runs release v0.44.0 (2027-01-01). Work merged after that is not in production yet.
 
 | Milestone | Implemented | Tested | Verified in the cluster (preview, then production) | Verified on a device |
 |---|---|---|---|---|
@@ -1112,6 +1112,7 @@ Append an entry whenever meaningful work is completed:
 - Released v0.42.1 (2027-01-01): after a reload the top of the page could stay empty until a scroll, on a tablet with Safari 15. The page is now higher than the screen from the start.
 - Released v0.43.0 (2027-01-01, asked for by the owner): a paired device rings aloud when somebody is at the door, per device on or off, and the settings warn when another event is chosen than the doorbell's own.
 - Released v0.43.1 (2027-01-01, asked for by the owner): every setting is under a heading of its own: the sound of the doorbell, the night screen, and waste and parcels. v0.43.0 itself was not put in production.
+- Released v0.44.0 (2027-01-01, asked for by the owner): a favourite plays on the speaker or group chosen next to it, per device.
 - Released v0.41.0 (2027-01-01, owner's go), the seventh part: readable and usable for everybody.
   - Muted text on a tinted card, white icons on light orange and teal, and everything that was made paler by dimming it now meet WCAG AA. A lamp on a locked device no longer fades with its state.
   - "Increase contrast" in the device's own settings works: darker muted text, and lines and switches that stand out.
