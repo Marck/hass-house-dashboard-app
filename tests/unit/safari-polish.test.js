@@ -68,3 +68,10 @@ test('after a touch only a text field wears the focus ring; a key brings the rin
   assert.match(main, /'pointerdown', \(\) => document\.documentElement\.classList\.add\('by-touch'\), true/);
   assert.match(main, /classList\.remove\('by-touch'\)/);
 });
+
+test('the page is higher than the screen from its first paint', () => {
+  // When a page becomes scrollable later, Safari 15 can leave its top empty until somebody scrolls.
+  const [, more] = css.match(/^html \{ min-height: calc\(100% \+ (\d+)px\)/m) || [];
+  assert.ok(Number(more) > 0, 'html is always higher than the screen');
+  assert.ok(Number(more) <= 4, 'and a short page does not visibly scroll');
+});
