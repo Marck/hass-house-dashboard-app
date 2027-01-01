@@ -157,7 +157,7 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
   let snap = null;
   let timer = null;
   let stopped = false;
-  let began = { day: 0, days: new Map() }; // statistic id -> its first day in ms, or null when that is before this year
+  let began = { day: 0, days: new Map() }; // statistic id -> its first day in ms, or null when that is before last year
 
   /** What each statistic changed in this calendar day, month or year; null when Home Assistant does not know. */
   async function changes(ids, period) {
@@ -174,17 +174,17 @@ export function createEnergy({ ha, timers = globalThis, now = Date.now, log = co
   }
 
   /**
-   * The first day of the statistics that began this year: { id: ms }. A year of
+   * The first day of the statistics that began this year or last: { id: ms }. A year of
    * a meter that is there since March is not a whole year, and the card says so.
    * Asked once a day per statistic: a first day only changes when older days are
-   * added in Home Assistant. It looks back to before the year began anywhere, as
+   * added in Home Assistant. It looks back to before last year began anywhere, as
    * the time zone is only known in the browser.
    */
   async function firstDays(ids) {
     const at = now() - 14 * HOUR_MS;
     const day = Math.floor(at / DAY_MS);
     if (began.day !== day) began = { day, days: new Map() };
-    const from = Date.UTC(new Date(at).getUTCFullYear() - 1, 11, 1);
+    const from = Date.UTC(new Date(at).getUTCFullYear() - 2, 11, 1);
     const rows = (start, stats, period, end) => ha.command('recorder/statistics_during_period', { start_time: new Date(start).toISOString(), ...(end ? { end_time: new Date(end).toISOString() } : {}), statistic_ids: stats, period, types: ['change'], units: UNITS });
     const asked = ids.filter((stat) => !began.days.has(stat));
     const months = asked.length ? await rows(from, asked, 'month') : {};

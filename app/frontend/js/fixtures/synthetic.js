@@ -5,6 +5,7 @@ import { rng } from '../util.js';
 import { helpersNow } from '../helpers.js';
 import { machinesNow } from '../machines.js';
 import { parcelsNow } from '../parcels.js';
+import { demoCosts } from './costs.js';
 
 function series(seed, count, base, spread) {
   const rand = rng(seed);
@@ -163,8 +164,8 @@ export function createFixture() {
     // areas are the Home Assistant areas a room links to by default. area_90 and light_99 do
     // not exist: they demonstrate the "area missing" and "entity not found" warnings.
     roomDefs: {
-      room_01: { nameKey: 'room.living', icon: 'sofa', size: [4, 3], areas: ['area_01'] },
-      room_02: { nameKey: 'room.kitchen', icon: 'pot', size: [3, 3], areas: ['area_02'], include: ['light_99'] },
+      room_01: { nameKey: 'room.living', icon: 'sofa', size: [4, 3], areas: ['area_01'], lamps: { light_01: [0.1, 0.86], light_02: [0.9, 0.14], light_03: [0.86, 0.86] } },
+      room_02: { nameKey: 'room.kitchen', icon: 'pot', size: [3, 3], areas: ['area_02'], include: ['light_99'], lamps: { light_04: [0.12, 0.82], light_05: [0.84, 0.84] } },
       room_03: { nameKey: 'room.dining', icon: 'utensils', size: [4, 3], areas: ['area_03'] },
       room_04: { nameKey: 'room.hall', icon: 'door', size: [3, 3], areas: ['area_04'] },
       room_05: { nameKey: 'room.bath', icon: 'bath', size: [2, 2], areas: ['area_05'] },
@@ -326,6 +327,7 @@ export function createFixture() {
       month: { feed: { value: -6.1, currency: 'EUR' }, gas: { value: 62.4, currency: 'EUR' }, water: { value: 7.8, currency: 'EUR' } },
       year: { feed: { value: -145, currency: 'EUR' }, gas: { value: 793, currency: 'EUR' }, water: { value: 132, currency: 'EUR' } },
     },
+    ...demoCosts(new Date()),
     // Sensors and helpers with an amount or a price, for the costs' pickers (made up).
     money: {
       'input_number.gas_price': { name: 'Gas price', value: 1.3, currency: 'EUR', per: 'm3' },

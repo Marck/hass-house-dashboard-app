@@ -41,6 +41,7 @@ export function createI18n(lang) {
   const day = new Intl.DateTimeFormat(locale, { weekday: 'short' });
   const wholeDay = new Intl.DateTimeFormat(locale, { weekday: 'long' });
   const dates = Object.fromEntries(['long', 'short'].map((month) => [month, new Intl.DateTimeFormat(locale, { day: 'numeric', month })]));
+  const months = Object.fromEntries(['long', 'narrow'].map((month) => [month, new Intl.DateTimeFormat(locale, { month })]));
 
   // A moment that is not known is a dash: Intl throws on it, and that would take the card along.
   const moment = (format, at) => ((typeof at === 'number' || at instanceof Date) && Number.isFinite(Number(at)) ? format.format(at) : '-');
@@ -62,10 +63,10 @@ export function createI18n(lang) {
     temp: (value, digits = 1) => `${num(value, digits)}°`,
     unit: (value, unit, digits = 0) => `${num(value, digits)}\u00a0${unit}`,
     pct: (value, digits = 0) => `${num(value, digits)}%`,
-    /** An amount in the currency the entity reports; never a fixed currency. A price can need more than two `digits`. */
+    /** An amount in the currency the entity reports; never a fixed currency. A price can need more than two `digits`, a scale none. */
     money: (value, currency, digits = 2) => {
       if (!Number.isFinite(value)) return '-';
-      const options = { minimumFractionDigits: 2, maximumFractionDigits: digits };
+      const options = { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits };
       try {
         return new Intl.NumberFormat(locale, { style: 'currency', currency, ...options }).format(value);
       } catch (err) {
@@ -81,5 +82,7 @@ export function createI18n(lang) {
     stamp: (at) => moment(new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }), at),
     /** A day and its month: 24 November, or 24 Nov (`month` short). */
     date: (at, month = 'long') => moment(dates[month], at),
+    /** A month by its name, or by its first letter (`width` narrow). */
+    month: (at, width = 'long') => moment(months[width], at),
   };
 }

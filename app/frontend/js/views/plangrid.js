@@ -32,7 +32,40 @@ export const lookSelect = ({ t, cfg }, id, name) => select({
   options: [{ value: '', label: t('edit.look.auto'), selected: !cfg.rooms[id].look }].concat(ROOM_LOOKS.map((look) => ({ value: look, label: t(look === 'room' ? 'edit.look.room' : `part.${look}`), selected: cfg.rooms[id].look === look }))),
 });
 
-/** items: [{ id, kind, name, pos, fixed, remove, own, extra, link }]. link: what it is in Home Assistant, a choice. does: the actions behind the buttons. */
+/** How far a button moves a lamp, in units of the grid. */
+export const LAMP_STEP = 0.25;
+const LAMP_STEPS = { left: [-1, 0], up: [0, -1], down: [0, 1], right: [1, 0] };
+/** Where a lamp goes after a step, in parts of its room; null against the wall. */
+export function lampStepped([u, v], [, , w, h], dir) {
+  const [dx, dy] = LAMP_STEPS[dir];
+  const to = [u + (dx * LAMP_STEP) / w, v + (dy * LAMP_STEP) / h].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 100) / 100);
+  return to.join() === [u, v].join() ? null : to;
+}
+
+/** The lamps of the chosen room: on the grid to drag, and under it as buttons. lamps: [{ id, name, at }], `at` null without a place. */
+function lampParts(c, room, lamps, { cols, rows, margin }) {
+  const { s, t } = c;
+  if (!lamps.length) return { marks: '', tools: '' };
+  const [x, y, w, h] = room.pos;
+  const chosen = lamps.find((lamp) => lamp.id === s.planLamp && lamp.at);
+  const marks = lamps.filter((lamp) => lamp.at).map(({ id, name, at: [u, v] }) => {
+    const [left, top] = [x + u * w, y + v * h].map((at) => Number(at.toFixed(3)));
+    const on = chosen && chosen.id === id;
+    return `<button type="button" class="ed-lamp${on ? ' is-on' : ''}" aria-pressed="${Boolean(on)}" aria-label="${esc(name)}" data-item="${esc(id)}" data-pos="${left},${top}" data-room="${room.pos.join()}" data-drag="lamp"
+      data-style="left:${pct(left + margin, cols)};top:${pct(top + margin, rows)}" ${act('lamp-pick', id, 'grid')}><i>${icon('bulb')}</i></button>`;
+  }).join('');
+  // A plus: not on the plan yet. The others are chosen, to move or take away.
+  const chips = lamps.map(({ id, name, at }) => {
+    const on = Boolean(chosen && chosen.id === id);
+    const is = at ? `aria-pressed="${on}"` : `aria-label="${t('edit.lampAdd', { name })}"`;
+    return `<button type="button" class="btn${on ? ' is-on' : ''}" ${is} ${act('lamp-pick', id)}>${icon(at ? 'bulb' : 'plus')}<span>${esc(name)}</span></button>`;
+  }).join('');
+  const step = (dir) => `<button type="button" class="icon-btn is-small${dir === 'left' ? ' is-left' : dir === 'right' ? ' is-right' : ''}" aria-label="${t(`edit.step.${dir}`, { name: chosen.name })}"${lampStepped(chosen.at, room.pos, dir) ? '' : ' disabled'} ${act('lamp-step', chosen.id, dir)}>${icon(dir === 'down' ? 'down' : 'up')}</button>`;
+  const move = chosen ? `<div class="ed-row"><b class="ed-name">${esc(chosen.name)}</b></div><div class="btn-row"><span class="ed-steps">${Object.keys(LAMP_STEPS).map(step).join('')}</span><button type="button" class="btn" aria-label="${esc(chosen.name)}: ${t('edit.lampOff')}" ${act('lamp-off', chosen.id)}><span>${t('edit.lampOff')}</span></button></div>` : '';
+  return { marks, tools: `<div class="ed-lamps" role="group" aria-label="${t('edit.lamps')}"><p class="field-label">${t('edit.lamps')}</p><div class="btn-row">${chips}</div>${move}<p class="muted">${t('edit.lampsHint')}</p></div>` };
+}
+
+/** items: [{ id, kind, name, pos, fixed, remove, own, extra, link, lamps }]. link: what it is in Home Assistant, a choice. does: the actions behind the buttons. */
 function grid(c, { which, items, least, does, title, hint, auto, kinds, full, addTo }) {
   const { s, t } = c;
   const margin = s.layout === 'phone' ? MARGIN.phone : MARGIN.wide;
@@ -56,13 +89,14 @@ function grid(c, { which, items, least, does, title, hint, auto, kinds, full, ad
         ${chosen.kind === 'room' ? `<button type="button" class="icon-btn is-small" aria-label="${t('edit.roomSettings', { name: chosen.name })}" ${act('room-config', chosen.id)}>${icon('gear')}</button>`
     : chosen.remove ? `<button type="button" class="icon-btn is-small" aria-label="${t('edit.removePart', { name: chosen.name })}" ${act(does.remove, chosen.id)}>${icon('trash')}</button>` : ''}</div>
       <div class="btn-row"><span class="ed-steps">${['left', 'up', 'down', 'right'].map(step).join('')}</span>${chosen.fixed ? '' : ['wider', 'narrower', 'deeper', 'shallower'].map(size).join('')}${chosen.extra || ''}</div>${chosen.link || ''}</div>`;
+  const hung = chosen && chosen.lamps ? lampParts(c, chosen, chosen.lamps, { cols, rows, margin }) : { marks: '', tools: '' };
   const add = kinds.map((kind) => `<button type="button" class="btn" ${full ? 'disabled ' : ''}${act(does.add, addTo, kind)}>${icon(PART_ICONS[kind])}<span>${t(`part.${kind}`)}</span></button>`).join('');
   const armed = s.confirm === `${does.auto}:${addTo}`;
   const autoBtn = auto ? `<button type="button" class="btn${armed ? ' btn-danger is-armed' : ''}" ${act(does.auto, addTo)}><span>${t(armed ? 'edit.autoConfirm' : 'edit.auto')}</span></button>` : '';
   return `<section class="tile ed-plan"><header class="ed-row"><b class="ed-name">${title}</b>${autoBtn}</header>
     <p class="muted">${hint}</p>
-    <div class="ed-grid" data-grid="${which}" data-cols="${cols}" data-rows="${rows}" data-margin="${margin}" data-style="aspect-ratio:${cols} / ${rows};background-size:${(100 / cols).toFixed(3)}% ${(100 / rows).toFixed(3)}%">${cells}</div>
-    ${tools}
+    <div class="ed-grid" data-grid="${which}" data-cols="${cols}" data-rows="${rows}" data-margin="${margin}" data-style="aspect-ratio:${cols} / ${rows};background-size:${(100 / cols).toFixed(3)}% ${(100 / rows).toFixed(3)}%">${cells}${hung.marks}</div>
+    ${tools}${hung.tools}
     <p class="field-label">${t('edit.addPart')}</p><div class="btn-row">${add}</div>
     ${full ? `<p class="muted">${t('edit.partsFull')}</p>` : ''}</section>`;
 }
@@ -102,7 +136,9 @@ export function planGrid(c, floor) {
     const part = parts.find((p) => p.id === item.id);
     const name = part ? part.label || c.t(`part.${part.kind}`) : roomNameRaw(c, item.id);
     const link = part ? areaLink(c, part, name) : linkField(c.t('edit.look'), lookSelect(c, item.id, name), c.t('edit.lookHint'));
-    return { ...item, name, own: part ? part.label : '', remove: Boolean(part), link };
+    const at = (c.cfg.rooms[item.id] || {}).lamps || {};
+    const lamps = part ? null : c.d.rooms[item.id].lights.map((id) => ({ id, name: c.tx(c.d.lights[id].nameKey), at: at[id] || null }));
+    return { ...item, name, own: part ? part.label : '', remove: Boolean(part), link, lamps };
   });
   return grid(c, {
     which: 'floor', items, least: [9, 5], kinds: PLAN_PARTS, full: parts.length >= PARTS_MAX, addTo: fl.id, auto: ownPlan(c.cfg, fl),

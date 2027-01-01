@@ -20,8 +20,9 @@ import { createHassLogin } from './hass-login.js';
 import { createDevices, jsonFile } from './devices.js';
 import { createSessions } from './sessions.js';
 import { createHa, haSettings } from './ha.js';
-import { createEnergy } from './energy.js';
+import { costIds, createEnergy } from './energy.js';
 import { createHistory } from './history.js';
+import { createCostHistory } from './cost-history.js';
 import { createAvatars } from './avatar.js';
 import { createCameras } from './camera.js';
 import { createCalendars } from './calendar.js';
@@ -85,7 +86,14 @@ try {
   process.exit(1);
 }
 
-const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, history: ha ? createHistory({ ha }) : null, avatars, cameras, calendars, configStore, commands }));
+// What the costs are made of: Home Assistant's Energy settings, and the sensors with an amount the household chose.
+const costStats = () => {
+  const snap = energy.snapshot();
+  const own = Object.values((((configStore && configStore.get().config) || {}).costs || {}).map || {});
+  return snap && [...new Set([...costIds(snap), ...own.filter((id) => typeof id === 'string' && id.startsWith('sensor.'))])];
+};
+
+const server = createServer(createHandler({ ...config, hsts: Boolean(auth), auth, ha, energy, costHistory: ha ? createCostHistory({ ha, ids: costStats }) : null, history: ha ? createHistory({ ha }) : null, avatars, cameras, calendars, configStore, commands }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.listen(config.port, config.host, () => {

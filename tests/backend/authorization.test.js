@@ -45,6 +45,7 @@ const MATRIX = [
   ['GET', `/api/ha/calendar?week=${thisMonday()}`, { none: 401, device: 403, person: 200 }],
   ['POST', '/api/ha/calendar', { none: 401, device: 405, person: 405 }],
   ['GET', '/api/ha/forecast', { none: 401, device: 200, person: 200 }],
+  ['GET', '/api/ha/costs?span=day', { none: 401, device: 200, person: 200 }], // what the costs card shows every device already
   ['GET', '/api/ha/history?id=sensor.x', { none: 401, device: 200, person: 200 }], // only sensors in the states this caller gets
   ['GET', '/api/ha/helpers', { none: 401, device: 403, person: 200 }], // only for the household's settings
   ['GET', '/api/ha/waste', { none: 401, device: 200, person: 200 }], // the one calendar that is not private
@@ -76,7 +77,7 @@ test('authorization matrix: every API route, every caller', async () => {
     session: (req) => CALLERS[req.headers['x-caller']] || null,
   };
   const configStore = createConfigStore({ store: jsonFile(join(dir, 'config.json')) });
-  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, history: { read: async () => ({ step: 1, series: {} }) }, avatars, cameras, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
+  const server = createServer(createHandler({ mode: 'live', root: dir, auth, ha, history: { read: async () => ({ step: 1, series: {} }) }, energy: { snapshot: () => null }, costHistory: { read: async () => ({ days: {} }) }, avatars, cameras, calendars, configStore, log: { info() {}, warn() {}, error() {} } }));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const call = (method, path, caller, body) => new Promise((done) => {
     const req = request({ host: '127.0.0.1', port: server.address().port, path, method, headers: { 'x-caller': caller, 'content-type': 'application/json' } }, (res) => { res.resume(); res.on('end', () => done(res.statusCode)); });

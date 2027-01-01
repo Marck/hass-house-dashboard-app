@@ -12,7 +12,7 @@ export const CONFIG_MAX_BYTES = 200_000;
 const PRIVATE_PARTS = ['people', 'calendar'];
 const MANY = 3; // parts that change in one save; an edit by hand changes one or two
 
-/** The rooms without the private entities a person added to one or left out of it by hand; the same object when there are none. */
+/** The rooms without the private entities a person added to one, left out of it or placed in it by hand; the same object when there are none. */
 function guestRooms(rooms, isPrivate) {
   if (!rooms || typeof rooms !== 'object') return rooms;
   let changed = false;
@@ -22,6 +22,10 @@ function guestRooms(rooms, isPrivate) {
     for (const key of ['include', 'exclude']) {
       if (!Array.isArray(room[key]) || !room[key].some((e) => isPrivate(e))) continue;
       kept[key] = room[key].filter((e) => !isPrivate(e));
+      changed = true;
+    }
+    if (room.lamps && typeof room.lamps === 'object' && Object.keys(room.lamps).some((e) => isPrivate(e))) {
+      kept.lamps = Object.fromEntries(Object.entries(room.lamps).filter(([e]) => !isPrivate(e)));
       changed = true;
     }
     return [id, kept];

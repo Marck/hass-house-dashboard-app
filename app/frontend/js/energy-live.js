@@ -80,9 +80,8 @@ export function moneyEntities(states, names = {}, totals = []) {
 }
 
 /** What statistics together changed in a span: { value, since }. `since` (ms) only when one of them began later than the span did. */
-function counted(s, ids, span, now) {
-  const changed = (span === 'day' ? s.today : s[span]) || {}; // no month or year from a backend of before v0.34
-  const began = Math.max(...ids.map((id) => (s.since || {})[id] || 0));
+function counted(changed, ids, since, span, now) {
+  const began = Math.max(...ids.map((id) => since[id] || 0));
   return {
     value: sum(ids.map((id) => (Number.isFinite(changed[id]) ? changed[id] : null))),
     ...(span !== 'day' && began > spanStart(span, now).getTime() ? { since: began } : {}),
@@ -90,20 +89,22 @@ function counted(s, ids, span, now) {
 }
 
 /**
- * d.costs[span][slot]: what the Energy settings' prices make of today, this
- * month and this year, { value, currency, since }, or nothing without a price
- * there. What was fed back is a credit: negative.
+ * What the changes of a span (statistic id -> number) say for the costs: { used, costs }, each by slot. `used` is what
+ * the meters counted, with its unit: a price counts times this. `costs` is what the Energy settings' prices made of it,
+ * { value, currency, since }, or nothing without a price there. What was fed back is a credit: negative. `of` is d.costOf.
  */
-function buildCosts(s, states, span, now) {
-  const currency = (id) => currencyOf(states[id] && states[id].a && states[id].a.unit_of_measurement);
-  const out = {};
+export function costParts(of, changed, span, now) {
+  const used = {};
+  const costs = {};
   for (const slot of COST_SLOTS) {
-    const ids = (s.costs || {})[slot] || [];
-    if (!ids.length) continue;
-    const got = counted(s, ids, span, now);
-    out[slot] = { ...got, value: got.value !== null && slot === 'feed' ? 0 - got.value : got.value, currency: ids.map(currency).find(Boolean) || '' };
+    const meter = of.meters[slot];
+    if (meter.ids.length) used[slot] = { ...counted(changed, meter.ids, of.since, span, now), unit: meter.unit };
+    const own = of.priced[slot];
+    if (!own.ids.length) continue;
+    const got = counted(changed, own.ids, of.since, span, now);
+    costs[slot] = { ...got, value: got.value !== null && slot === 'feed' ? 0 - got.value : got.value, currency: own.currency };
   }
-  return out;
+  return { used, costs };
 }
 
 /** Forecast for today in kWh: all of today, and the part until now. `now` is a Date in the browser's time zone. */
@@ -222,11 +223,18 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
   const gas = s.gas.length ? { today: sum(s.gas.map((g) => today(g.energy))), unit: volume(s.gas[0].energy) } : null;
   const water = s.water.length ? { today: sum(s.water.map((w) => today(w.energy))), unit: 'm³', flow: flow(s.water[0].rate) } : null;
 
-  // What the meters counted per span, for the costs: a price counts times this.
-  const costMeters = { power: s.grid.flatMap((g) => g.import), feed: s.grid.flatMap((g) => g.export), gas: s.gas.map((g) => g.energy), water: s.water.map((w) => w.energy) };
-  const unitOf = { power: 'kWh', feed: 'kWh', gas: gas && gas.unit, water: 'm³' };
-  const used = (span) => Object.fromEntries(COST_SLOTS.filter((x) => costMeters[x].length).map((x) => [x, { ...counted(s, costMeters[x], span, countedAt), unit: unitOf[x] }]));
-  const perSpan = (of) => Object.fromEntries(COST_PERIODS.map((span) => [span, of(span)]));
+  // What the meters counted per span, and what it cost.
+  const currency = (ids) => ids.map((id) => currencyOf(states[id] && states[id].a && states[id].a.unit_of_measurement)).find(Boolean) || '';
+  const costOf = {
+    meters: {
+      power: { ids: s.grid.flatMap((g) => g.import), unit: 'kWh' }, feed: { ids: s.grid.flatMap((g) => g.export), unit: 'kWh' },
+      gas: { ids: s.gas.map((g) => g.energy), unit: gas && gas.unit }, water: { ids: s.water.map((w) => w.energy), unit: 'm³' },
+    },
+    priced: Object.fromEntries(COST_SLOTS.map((x) => [x, (s.costs || {})[x] || []]).map(([x, ids]) => [x, { ids, currency: currency(ids) }])),
+    since: s.since || {},
+  };
+  // No month or year from a backend of before v0.34.
+  const spans = COST_PERIODS.map((span) => [span, costParts(costOf, (span === 'day' ? s.today : s[span]) || {}, span, countedAt)]);
 
   return {
     energy: {
@@ -253,8 +261,9 @@ export function buildEnergy(snap, states, map, names = {}, now = new Date(), dev
       consumption: { today: consumed, top },
     },
     utilities: gas || water ? { gas, water } : null,
-    used: perSpan(used),
-    costs: perSpan((span) => buildCosts(s, states, span, countedAt)),
+    costOf, // the statistics behind them, for the days and months before (cost-bars.js)
+    used: Object.fromEntries(spans.map(([span, parts]) => [span, parts.used])),
+    costs: Object.fromEntries(spans.map(([span, parts]) => [span, parts.costs])),
     countedAt,
   };
 }

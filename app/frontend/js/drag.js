@@ -1,5 +1,5 @@
-// Dragging in the editors: a card to another place, and a room or part over the
-// floor's grid. By finger, pen or mouse; everything it does has buttons as well.
+// Dragging in the editors: a card to another place, a room or part over the
+// floor's grid, and a lamp inside its room. By finger, pen or mouse; everything it does has buttons as well.
 // main.js says what a drop means. The decisions are pure so they can be tested.
 
 /** Below this distance it is a tap. */
@@ -21,7 +21,10 @@ export function draggedPos([x, y, w, h], dx, dy, sizing) {
   return sizing ? [x, y, Math.max(1, w + half(dx)), Math.max(1, h + half(dy))] : [x + half(dx), y + half(dy), w, h];
 }
 
-export function enableDrag(root, { card, plan, planFree }) {
+/** Where a lamp is after a drag over dx, dy grid units: inside its room. [x, y] on the grid. */
+export const draggedLamp = ([x, y], dx, dy, [rx, ry, w, h]) => [Math.max(rx, Math.min(rx + w, x + dx)), Math.max(ry, Math.min(ry + h, y + dy))];
+
+export function enableDrag(root, { card, plan, planFree, lamp }) {
   let drag = null;
 
   const mark = (el, cls) => {
@@ -61,6 +64,11 @@ export function enableDrag(root, { card, plan, planFree }) {
       overCard(x, y);
       return;
     }
+    if (drag.kind === 'lamp') {
+      drag.to = draggedLamp(drag.pos, (x - drag.x0) / drag.unit, (y - drag.y0 + window.scrollY - drag.scroll0) / drag.unit, drag.room);
+      Object.assign(drag.slot.style, { left: `${((drag.to[0] + drag.margin) / drag.cols) * 100}%`, top: `${((drag.to[1] + drag.margin) / drag.rows) * 100}%` });
+      return;
+    }
     const pos = draggedPos(drag.pos, (x - drag.x0) / drag.unit, (y - drag.y0 + window.scrollY - drag.scroll0) / drag.unit, drag.kind === 'size');
     if (drag.to && pos.join() === drag.to.join()) return;
     drag.to = pos;
@@ -85,7 +93,12 @@ export function enableDrag(root, { card, plan, planFree }) {
       return;
     }
     const back = was.slot.getAttribute('data-style');
-    if (!done || !was.to || !plan(was.slot.dataset.item, was.to)) was.slot.style.cssText = back;
+    const drop = () => {
+      if (was.kind !== 'lamp') return plan(was.slot.dataset.item, was.to);
+      const [x, y, w, h] = was.room;
+      return lamp(was.slot.dataset.item, [(was.to[0] - x) / w, (was.to[1] - y) / h]);
+    };
+    if (!done || !was.to || !drop()) was.slot.style.cssText = back;
   }
 
   root.addEventListener('pointerdown', (event) => {
@@ -97,7 +110,7 @@ export function enableDrag(root, { card, plan, planFree }) {
     drag = { kind, slot, x, y, x0: x, y0: y, scroll0: window.scrollY, id: event.pointerId, moving: false };
     if (kind !== 'card') {
       const { cols, rows, margin } = slot.parentNode.dataset;
-      Object.assign(drag, { cols: Number(cols), rows: Number(rows), margin: Number(margin), pos: slot.dataset.pos.split(',').map(Number), unit: slot.parentNode.clientWidth / Number(cols) });
+      Object.assign(drag, { cols: Number(cols), rows: Number(rows), margin: Number(margin), pos: slot.dataset.pos.split(',').map(Number), room: (slot.dataset.room || '').split(',').map(Number), unit: slot.parentNode.clientWidth / Number(cols) });
     }
     // Near the top or bottom edge the page scrolls along, so a card can go to a place that is not on the screen.
     drag.timer = window.setInterval(() => {
